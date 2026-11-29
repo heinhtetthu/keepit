@@ -1,4 +1,10 @@
 import os
+import time
+
+# Run the tests in the app's timezone, so date.today() in a test is the same day
+# the app calls "today" (TIMEZONE defaults to Asia/Yangon; CI runners use UTC).
+os.environ["TZ"] = os.getenv("TIMEZONE", "Asia/Yangon")
+time.tzset()
 
 ROOT = os.path.dirname(__file__)
 
