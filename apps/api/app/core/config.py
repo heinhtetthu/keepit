@@ -43,7 +43,8 @@ class Settings(BaseSettings):
     TRUST_PROXY_HEADERS: bool = False
     REQUIRE_ADMIN_MFA: bool = False
     BOOTSTRAP_ADMIN_PASSWORD: str = ""
-    DELETED_RECORD_RETENTION_DAYS: int = 30
+    # Days a trashed record must wait before a System Admin may purge it (0 = right away).
+    DELETED_RECORD_RETENTION_DAYS: int = 0
     DELIVERY_CONCURRENCY: int = 4
     ALLOWED_HOSTS: str = '*'
 

@@ -17,7 +17,7 @@ relabelled "Restored a previous version".
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, Iterable
 
@@ -217,10 +217,18 @@ def _describe(entity: str, log: AuditLog, changes: list[dict]) -> tuple[str, str
 
 
 def _stamp(d: date | datetime | None, fallback: datetime) -> datetime:
+    """Place a date-only event (assigned on, borrowed on) on the timeline.
+
+    Noon of that day in the workspace timezone, but never later than when the row
+    was recorded: an event entered today sorts at its real time instead of in the
+    future (noon UTC is still hours ahead in Asia/Yangon)."""
     if isinstance(d, datetime):
         return d
     if isinstance(d, date):
-        return datetime.combine(d, time(12), tzinfo=timezone.utc)
+        from zoneinfo import ZoneInfo
+        from app.core.config import get_settings
+        noon = datetime.combine(d, time(12), tzinfo=ZoneInfo(get_settings().TIMEZONE))
+        return min(noon, fallback) if fallback else noon
     return fallback
 
 

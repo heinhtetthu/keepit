@@ -15,6 +15,7 @@ from app.models.asset import Asset, AssetBorrow, AssetMaintenance, AssetRepair
 from app.schemas.asset import AssetFilters
 from app.services.asset import asset_filter_stmt
 from app.services.clock import today
+from app.services.fx import converter
 
 MAX_ROWS = 5000
 REPORTS = {
@@ -25,6 +26,20 @@ REPORTS = {
     "warranties": {"title": "Warranty expiry", "permission": "asset.view"},
     "holders": {"title": "Who holds what", "permission": "asset.view"},
 }
+
+
+def _tile(label, value, currency=None, hint=None) -> dict:
+    """A summary tile; money tiles carry their currency, and a hint explains the number."""
+    out = {"label": label, "value": value}
+    if currency:
+        out["currency"] = currency
+    if hint:
+        out["hint"] = hint
+    return out
+
+
+def _missing(n: int) -> str | None:
+    return f"{n} cost{'s' if n != 1 else ''} left out: no exchange rate" if n else None
 
 
 def _money(v) -> float:
@@ -55,14 +70,17 @@ async def inventory(db, f, start, end):
     by_status: dict[str, int] = {}
     for a in assets:
         by_status[a.assignment_status] = by_status.get(a.assignment_status, 0) + 1
-    total_cost = sum(_money(a.purchase_cost) for a in assets)
+    base, convert = await converter(db)
+    values = [convert(a.purchase_cost, a.currency, a.purchase_date) for a in assets if a.purchase_cost is not None]
+    missing = sum(v is None for v in values)
+    total_cost = sum(v for v in values if v is not None)
     return {
         "columns": [("asset", "Asset"), ("type", "Type"), ("serial", "Serial"), ("holder", "Holder"), ("business_unit", "Business unit"),
                     ("status", "Status"), ("condition", "Condition"), ("location", "Location"), ("purchased", "Purchased"),
                     ("cost", "Cost"), ("warranty_end", "Warranty ends")],
         "rows": rows,
-        "summary": [("Assets", len(assets)), ("Assigned", by_status.get("Assigned", 0)), ("Free", by_status.get("Unassigned", 0)),
-                    ("Purchase value", round(total_cost, 2))],
+        "summary": [("Assets", len(assets)), ("Assigned", by_status.get("Assigned", 0)), ("Available", by_status.get("Unassigned", 0), None, "Not assigned or lent"),
+                    ("Purchase value", round(total_cost, 2), base, _missing(missing))],
     }
 
 
@@ -85,18 +103,21 @@ async def repairs(db, f, start, end):
     rows = [{"date": _iso(r.repair_date), "asset": a.display_name, "asset_id": a.id, "type": a.asset_type, "issue": r.issue,
              "vendor": r.vendor, "status": r.status, "cost": _money(r.cost) if r.cost is not None else None, "currency": r.currency}
             for r, a in rows_db]
-    total = sum(_money(r.cost) for r, _ in rows_db)
+    base, convert = await converter(db)
+    converted = [convert(r.cost, r.currency, r.repair_date) for r, _ in rows_db if r.cost is not None]
+    total = sum(v for v in converted if v is not None)
+    missing = sum(v is None for v in converted)
     vendors: dict[str, float] = {}
     for r, _ in rows_db:
         if r.vendor:
-            vendors[r.vendor] = vendors.get(r.vendor, 0) + _money(r.cost)
+            vendors[r.vendor] = vendors.get(r.vendor, 0) + (convert(r.cost, r.currency, r.repair_date) or 0)
     top = max(vendors, key=vendors.get) if vendors else "-"
     return {
         "columns": [("date", "Date"), ("asset", "Asset"), ("type", "Type"), ("issue", "Issue"), ("vendor", "Vendor"),
                     ("status", "Status"), ("cost", "Cost")],
         "rows": rows,
         "summary": [("Repairs", len(rows)), ("In progress", sum(1 for r, _ in rows_db if r.status == "In Progress")),
-                    ("Total cost", round(total, 2)), ("Top vendor", top)],
+                    ("Total cost", round(total, 2), base, _missing(missing)), ("Top vendor", top)],
     }
 
 
@@ -212,7 +233,7 @@ async def build(db: AsyncSession, kind: str, f: AssetFilters, start: date | None
     data = await BUILDERS[kind](db, f, start, end)
     return {"kind": kind, "title": REPORTS[kind]["title"],
             "columns": [{"key": k, "label": label, "type": column_type(k)} for k, label in data["columns"]],
-            "rows": data["rows"], "summary": [{"label": label, "value": v} for label, v in data["summary"]],
+            "rows": data["rows"], "summary": [_tile(*t) for t in data["summary"]],
             "truncated": len(data["rows"]) >= MAX_ROWS, **({"window": data["window"]} if "window" in data else {})}
 
 

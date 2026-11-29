@@ -36,7 +36,7 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
     { to: '/record-types', icon: Shapes, label: 'Record Types', permission: 'record_type.view' },
   ] },
   { label: 'Insights', items: [
-    { to: '/reports', icon: FileBarChart, label: 'Reports', permission: 'report.view' },
+    { to: '/reports', icon: FileBarChart, label: 'Reports', permission: ['report.view', 'asset.view', 'itlog.view'] },
     { to: '/audit-logs', icon: ScrollText, label: 'Activity', permission: 'record.view' },
   ] },
 ]

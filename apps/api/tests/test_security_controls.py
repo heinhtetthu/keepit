@@ -144,3 +144,21 @@ async def test_classification_encrypts_history_and_expires_old_reports(client):
     integrity = (await client.get('/api/v1/security/audit-integrity', headers=headers)).json()
     assert integrity['invalid_ids'] == []
     assert (await client.get(f"/api/v1/reports/jobs/{job['id']}", headers=headers)).status_code == 400
+
+
+async def test_purge_right_after_delete_with_fresh_backup(client, monkeypatch):
+    from datetime import datetime, timezone
+    import app.services.operations as ops
+    monkeypatch.setattr(ops, 'backup_status', lambda: {'last_restore_verified': datetime.now(timezone.utc).isoformat()})
+    token = (await login(client)).json()['access_token']
+    headers = {'Authorization': f'Bearer {token}'}
+    rt = (await client.post('/api/v1/record-types', headers=headers, json={'name': 'Purge now'})).json()
+    rid = (await client.post(f"/api/v1/records/by-type/{rt['id']}", headers=headers, json={'name': 'Gone', 'values': []})).json()['id']
+    # Only trashed records can be purged.
+    assert (await client.post(f'/api/v1/records/{rid}/purge', headers=headers, json={'password': 'admin12345'})).status_code == 400
+    assert (await client.delete(f'/api/v1/records/{rid}', headers=headers)).status_code == 204
+    assert (await client.post(f'/api/v1/records/{rid}/purge', headers=headers, json={'password': 'admin12345'})).status_code == 204
+    from app.db.session import AsyncSessionLocal
+    from app.models.record import Record
+    async with AsyncSessionLocal() as db:
+        assert await db.get(Record, rid) is None

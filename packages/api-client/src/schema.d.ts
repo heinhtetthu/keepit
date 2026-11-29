@@ -2790,13 +2790,59 @@ export interface paths {
         };
         /** Get Currency */
         get: operations["get_currency_api_v1_settings_currency_get"];
-        /** Put Currency */
+        /**
+         * Put Currency
+         * @description Set the default currency and (optionally) today's rates. A currency left out of `rates`
+         *     stops being tracked: its history for this base currency is removed.
+         */
         put: operations["put_currency_api_v1_settings_currency_put"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rates
+         * @description Daily rate history for the current default currency, newest first.
+         */
+        get: operations["list_rates_api_v1_settings_exchange_rates_get"];
+        put?: never;
+        /**
+         * Record Rate
+         * @description Record (or correct) one currency's rate for one day.
+         */
+        post: operations["record_rate_api_v1_settings_exchange_rates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/exchange-rates/{rate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Rate */
+        delete: operations["delete_rate_api_v1_settings_exchange_rates__rate_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Rate */
+        patch: operations["update_rate_api_v1_settings_exchange_rates__rate_id__patch"];
         trace?: never;
     };
     "/api/v1/settings/timezones": {
@@ -4733,6 +4779,29 @@ export interface components {
             name?: string | null;
             /** Username */
             username?: string | null;
+        };
+        /** RateIn */
+        RateIn: {
+            /** Currency */
+            currency: string;
+            /** Note */
+            note?: string | null;
+            /** Rate */
+            rate: number | string;
+            /**
+             * Rate Date
+             * Format: date
+             */
+            rate_date: string;
+        };
+        /** RateUpdate */
+        RateUpdate: {
+            /** Note */
+            note?: string | null;
+            /** Rate */
+            rate?: number | string | null;
+            /** Rate Date */
+            rate_date?: string | null;
         };
         /** RecordCreate */
         RecordCreate: {
@@ -11959,6 +12028,138 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CurrencySettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rates_api_v1_settings_exchange_rates_get: {
+        parameters: {
+            query?: {
+                currency?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                /** @description Return the rate in effect on this date for each currency */
+                on?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_rate_api_v1_settings_exchange_rates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rate_api_v1_settings_exchange_rates__rate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rate_api_v1_settings_exchange_rates__rate_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateUpdate"];
             };
         };
         responses: {

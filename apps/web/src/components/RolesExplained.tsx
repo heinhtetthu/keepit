@@ -36,9 +36,9 @@ export default function RolesExplained() {
             </div>
           ))}
         </div>
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="max-h-[70vh] overflow-auto overscroll-contain rounded-xl border">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
+            <thead className="sticky top-0 z-10 bg-gray-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
               <tr><th className="whitespace-nowrap px-3 py-2">Can…</th>{levels.map((l) => <th key={l.key} className="whitespace-nowrap px-3 py-2 text-center">{l.title}</th>)}</tr>
             </thead>
             <tbody className="divide-y">

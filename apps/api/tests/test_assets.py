@@ -256,7 +256,7 @@ async def test_asset_filters_and_reports(client):
     inv = (await client.get("/api/v1/reports/assets/inventory", params={"asset_type": "Laptop"}, headers=h)).json()
     assert inv["summary"][0] == {"label": "Assets", "value": 1} and inv["rows"][0]["business_unit"] == "Finance"
     rep = (await client.get("/api/v1/reports/assets/repairs", headers=h)).json()
-    assert rep["rows"][0]["vendor"] == "Fixit" and {"label": "Total cost", "value": 40.0} in rep["summary"]
+    assert rep["rows"][0]["vendor"] == "Fixit" and any(t["label"] == "Total cost" and t["value"] == 40.0 and t["currency"] for t in rep["summary"])
     war = (await client.get("/api/v1/reports/assets/warranties", headers=h)).json()
     assert {r["state"] for r in war["rows"]} == {"Expired", "Within 30 days"}
     hold = (await client.get("/api/v1/reports/assets/holders", headers=h)).json()
@@ -283,3 +283,18 @@ async def test_asset_summary_sort_and_views(client):
     assert [x["name"] for x in (await client.get("/api/v1/views", params={"scope": "assets"}, headers=h)).json()] == ["Mine"]
     assert (await client.get("/api/v1/views", headers=h)).json() == []
     assert (await client.post("/api/v1/views", json={"name": "No type"}, headers=h)).status_code == 400
+
+
+async def test_report_totals_use_rate_of_the_day(client):
+    h = await _login(client)
+    await client.put("/api/v1/settings/currency", json={"default_currency": "MMK", "rates": {}}, headers=h)
+    for day, rate in (("2025-01-01", 2000), ("2025-06-01", 3000)):
+        assert (await client.post("/api/v1/settings/exchange-rates", json={"currency": "USD", "rate": rate, "rate_date": day}, headers=h)).status_code == 201
+    await _asset(client, h, serial_number="FX-1", purchase_cost="10", currency="USD", purchase_date="2025-03-01")
+    await _asset(client, h, serial_number="FX-2", purchase_cost="5", currency="USD", purchase_date="2025-07-01")
+    await _asset(client, h, serial_number="FX-3", purchase_cost="7", currency="EUR", purchase_date="2025-07-01")
+    inv = (await client.get("/api/v1/reports/assets/inventory", headers=h)).json()
+    tile = next(t for t in inv["summary"] if t["label"] == "Purchase value")
+    assert tile["value"] == 10 * 2000 + 5 * 3000 and tile["currency"] == "MMK"
+    assert tile["hint"] == "1 cost left out: no exchange rate"
+    assert any(t["label"] == "Available" for t in inv["summary"])

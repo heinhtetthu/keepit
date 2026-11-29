@@ -14,14 +14,15 @@ export default function ActivityLayout() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="flex shrink-0 items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><ScrollText className="h-5 w-5 text-gray-600" /></div>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">Activity</h1>
-          <p className="truncate text-sm text-gray-500">The audit trail, automatic renewals and deleted records.</p>
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><ScrollText className="h-5 w-5 text-gray-600" /></div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">Activity</h1>
+            <p className="truncate text-sm text-gray-500">The audit trail, automatic renewals and deleted records.</p>
+          </div>
         </div>
-      </div>
-      <nav aria-label="Activity sections" className="flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1 sm:self-start">
+      <nav aria-label="Activity sections" className="flex max-w-full shrink-0 gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1">
         {sections.filter(section => !section.systemAdminOnly || isSystemAdmin).map(section => (
           <NavLink key={section.to} to={section.to} end className={({ isActive }) => cn(
             'press whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
@@ -31,6 +32,7 @@ export default function ActivityLayout() {
           </NavLink>
         ))}
       </nav>
+      </div>
       <div className="min-h-0 min-w-0 flex-1"><Outlet /></div>
     </div>
   )

@@ -62,15 +62,25 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
     try { return JSON.parse(localStorage.getItem(startKey) || 'null') || {} } catch { return {} }
   }, [startKey])
   const quick = params.get('quick')
+  // Coming back from a record (or another page) restores the tab, filters, search, sort and page.
+  const sessionKey = `records-session:${user?.id}:${recordType.id}`
+  const session = useMemo((): (StartView & { search?: string; page?: number; archived?: boolean }) | null => {
+    if (quick) return null
+    try { return JSON.parse(sessionStorage.getItem(sessionKey) || 'null') } catch { return null }
+  }, [sessionKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const from = session ?? start
 
-  const [tab, setTab] = useState<Tab>(quick === 'expiring' || quick === 'expired' ? quick : start.tab || 'all')
-  const [filters, setFilters] = useState<FilterState>(start.filters || {})
-  const [sort, setSort] = useState(start.sort || sf.expiry?.slug || 'name')
-  const [order, setOrder] = useState<'asc' | 'desc'>(start.order || 'asc')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [tab, setTab] = useState<Tab>(quick === 'expiring' || quick === 'expired' ? quick : from.tab || 'all')
+  const [filters, setFilters] = useState<FilterState>(from.filters || {})
+  const [sort, setSort] = useState(from.sort || sf.expiry?.slug || 'name')
+  const [order, setOrder] = useState<'asc' | 'desc'>(from.order || 'asc')
+  const [search, setSearch] = useState(session?.search ?? '')
+  const [page, setPage] = useState(session?.page ?? 1)
   const [pageSize, setPageSize] = usePageSize('records')
-  const [includeArchived, setIncludeArchived] = useState(false)
+  const [includeArchived, setIncludeArchived] = useState(!!session?.archived)
+  useEffect(() => {
+    try { sessionStorage.setItem(sessionKey, JSON.stringify({ tab, filters, sort, order, search, page, archived: includeArchived })) } catch { /* storage unavailable */ }
+  }, [sessionKey, tab, filters, sort, order, search, page, includeArchived])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [form, setForm] = useState<{ record: RecordItem | null } | null>(null)
   const [showImport, setShowImport] = useState(false)
@@ -369,11 +379,11 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
       ) : recordsLoading && !recordsData ? (
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-12 rounded-lg bg-gray-100 animate-pulse" />)}</div>
       ) : (
-        <TableCard className="flex-1 min-h-0" footer={
+        <TableCard className="min-h-0 shrink" footer={
           <TablePager shown={recordsData?.items.length || 0} total={recordsData?.total || 0} noun="records" page={page} pages={recordsData?.total_pages || 1} onPage={setPage}
             pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1) }} />
         }>
-          <TableScrollArea className="flex-1 overflow-x-hidden">
+          <TableScrollArea className="overflow-x-hidden">
             <DynamicTable
               recordType={recordType}
               today={summary?.today}

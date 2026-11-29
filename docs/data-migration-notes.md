@@ -43,3 +43,25 @@ Same tables and columns (the baseline is Renewly's migration 0029 squashed). Cop
 3. Import AssetWise reference data → employees (merge) → users → assets → history tables → borrows → documents and files.
 4. Reconcile: compare counts per table, and check that every asset holder exists and every document file opens.
 5. Run `python -m app.seed`, send password reset links to AssetWise users, and switch DNS.
+
+
+## The import that was run (2026-11-29)
+
+`scripts/import_legacy.py` imported `assetwise_backup_2026-11-28_0900.sql` and
+`records_full_20261129.sql` into an empty Keepit. Restore both backups into the
+same server as `stage_assetwise` and `stage_records` (rename the `records`
+database in the Renewly dump first), then run
+`docker compose exec -T backend python - < scripts/import_legacy.py`.
+It wipes every Keepit table, so take a `pg_dump` first.
+
+Decisions taken with the owner:
+
+| Topic | Rule |
+|---|---|
+| Users | Merged by email. Renewly password hashes are reused. AssetWise-only users get a temporary password and must change it. `allen@aeqholdings.com` is the only System Admin; everyone else keeps the access their old roles gave (Super Admin/Admin to Records manager, Editor to Records editor, Viewer to Records viewer; System Admin/IT Staff/Viewer to Assets manager/editor/viewer). |
+| Employees | Matched by email, then by normalised name. AssetWise wins (status, dates, title, department, gender, regions, email); Renewly gives business units. Placeholder emails such as `test@javelinservices.com` are cleared. `Okulus` becomes `Okulus Offices`. Country is set to Myanmar when AssetWise lists regions. |
+| Dates | AssetWise stores days as UTC timestamps of Myanmar-local midnight; they are read in Asia/Yangon. |
+| Assets | Normalised from the JSON history arrays into assignments, repairs, maintenance and borrows; IT log borrows merged in. |
+| Records | Copied with their original ids. |
+| Not imported | Telegram bot token (encrypted with the old key), the AssetWise AI key, the 9 AssetWise documents (files not available), sessions and rate limits. |
+| Audit history | Both logs imported, AssetWise actions mapped to Keepit action names, every entry re-sealed. |

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Daily exchange rate history (`exchange_rates`, migration `0008_exchange_rate_history`): record rates per day, see trends and change, edit or delete entries, convert with the rate of any date (`/settings/exchange-rates`).
+- `scripts/import_legacy.py`: one-off import of the AssetWise and Renewly backups (see `docs/data-migration-notes.md`).
 - One shared table kit (`apps/web/src/components/data-table`: DataTable, TableToolbar, TableTabs, useTableState, filter helpers) now used by every list: assets, employees, business units, departments, IT logs, documents, notifications, record types, quick actions, reports, renewals, reminder rules, audit logs, auto-renewals, trash and users. Each has the records-style filter side panel, sort, column picker, saved views (any `scope`), rows per page (default 10) and a footer directly under the last row.
 - Renewals & Reminders redesign: summary tiles, timeline or table of upcoming renewals with quick renew, visual reminder rule builder with live Telegram preview (`GET /reminders/upcoming`).
 - Per-item history with field-level changes and "Restore this version" on asset, record and employee pages (`/history/{entity}/{id}`).
@@ -19,6 +21,9 @@
 - AI document extraction (endpoints, dialog, `extraction.run` permission, `extraction_runs` table via migration `0006_remove_extraction`, `pypdf`). The AI provider setting is now only for the assistant.
 
 ### Changed
+- Employees: Business units and Departments are a simple list (add, inline rename, switch, delete); Import and Add employee sit on the far right and Views sits next to Columns (`TableToolbar` gains `actions`).
+- Exchange rates no longer show errors before you type.
+- Browser smoke checks follow the current record list, Trash and two-factor screens.
 - Ask Keepit launcher is icon-only; assistant answers never contain em or en dashes, and none remain in the app text.
 - Pill tags never wrap; Quick Actions and Notifications use the same page padding as other pages.
 - Security workflow: disposable config is generated on the runner (fixes the root-owned `.env`), and tests no longer contain fixed secret-like literals.

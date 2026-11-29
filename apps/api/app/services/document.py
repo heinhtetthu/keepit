@@ -165,10 +165,14 @@ async def list_documents(db: AsyncSession, *, q: str | None = None, category: st
         stmt = stmt.where(Document.expiry_date >= expiry_from)
     if expiry_to:
         stmt = stmt.where(Document.expiry_date <= expiry_to)
-    if uploaded_from:
-        stmt = stmt.where(func.date(Document.created_at) >= uploaded_from)
-    if uploaded_to:
-        stmt = stmt.where(func.date(Document.created_at) <= uploaded_to)
+    if uploaded_from or uploaded_to:
+        # Compare upload days in the workspace timezone, not UTC.
+        from app.core.config import get_settings
+        local_day = func.date(func.timezone(get_settings().TIMEZONE, Document.created_at))
+        if uploaded_from:
+            stmt = stmt.where(local_day >= uploaded_from)
+        if uploaded_to:
+            stmt = stmt.where(local_day <= uploaded_to)
     if kinds := [c for c in (_kind_clause(k) for k in _csv(file_type)) if c is not None]:
         stmt = stmt.where(or_(*kinds))
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()

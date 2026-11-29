@@ -71,6 +71,7 @@ const ROUTE_PERMISSIONS: { path: string; permission: string | null }[] = [
   { path: '/employees', permission: 'employee.view' },
   { path: '/renewals', permission: 'reminder.view' },
   { path: '/reports', permission: 'report.view' },
+  { path: '/reports', permission: 'asset.view' },
   { path: '/notifications', permission: 'notification.view' },
   { path: '/record-types', permission: 'record_type.view' },
   { path: '/users', permission: 'user.view' },
@@ -140,7 +141,7 @@ export default function App() {
           <Route path="records/:typeSlug/:id" element={<RequirePermission permission="record.view"><RecordDetail /></RequirePermission>} />
           <Route path="renewals" element={<RequirePermission permission="reminder.view"><Renewals /></RequirePermission>} />
           <Route path="auto-renewals" element={<Navigate to="/audit-logs/auto-renewals" replace />} />
-          <Route path="reports" element={<RequirePermission permission="report.view"><Reports /></RequirePermission>} />
+          <Route path="reports" element={<RequirePermission permission={['report.view', 'asset.view', 'itlog.view']}><Reports /></RequirePermission>} />
           <Route path="notifications" element={<RequirePermission permission="notification.view"><Notifications /></RequirePermission>} />
           <Route path="record-types" element={<RequirePermission permission="record_type.view"><RecordTypes /></RequirePermission>} />
           <Route path="users" element={<Navigate to="/settings/users" replace />} />

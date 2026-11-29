@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Select } from '@/components/ui/select'
-import Modal from '@/components/ui/modal'
 import RowMenu from '@/components/ui/menu'
 import { toast } from '@/components/ui/toaster'
 import { useAuthStore } from '../store/auth'
@@ -19,6 +18,7 @@ import type { Employee } from '../types'
 import OffboardDialog from '../components/OffboardDialog'
 import EmployeeFormDialog from '../components/EmployeeFormDialog'
 import { useConfirm } from '@/components/assets/shared'
+import { Switch } from '@/components/DynamicTable'
 import {
   DataTable, EmptyRows, TableTabs, TableToolbar, TitleCell, clientRows, filterField, useTableState,
   type Column, type SortDef,
@@ -174,12 +174,11 @@ function EmployeeDirectory() {
       <TableTabs tabs={TABS.map((x) => ({ id: x.id, label: x.label, count: employees ? counts[x.id] : null }))} value={t.tab}
         onChange={(id) => { t.setTab(id); setSelected([]) }} />
 
-      <TableToolbar state={t} searchPlaceholder="Name, email, department, country…" filterFields={fields} sorts={SORTS} columns={COLUMNS}>
-        {canManage && <>
+      <TableToolbar state={t} searchPlaceholder="Name, email, department, country…" filterFields={fields} sorts={SORTS} columns={COLUMNS}
+        actions={canManage && <>
           <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Import</span></Button>
           <Button size="sm" onClick={() => setEditing('new')}><UserPlus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add employee</span></Button>
-        </>}
-      </TableToolbar>
+        </>} />
 
       <DataTable rows={view.rows} rowKey={(e) => e.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading} fetching={isFetching && !isLoading} error={error ? errorMessage(error) : null}
@@ -231,8 +230,8 @@ function EmployeeDirectory() {
 
 interface MasterRow { id: number; name: string; active: boolean; employees: number }
 
-/** Shared add / rename / delete table for the business unit and department master lists. */
-function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive, onSave, onDelete, deleteNote }: {
+/** Simple master list (business units, departments): add, rename inline, switch on/off, delete. */
+function MasterListTable({ noun, icon, rows, loading, error, withActive, onSave, onDelete, deleteNote }: {
   listKey: string
   noun: string
   icon: ReactNode
@@ -244,60 +243,59 @@ function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive
   onDelete: (id: number) => Promise<unknown>
   deleteNote: string
 }) {
-  const t = useTableState({ key: listKey, defaultSort: 'name', defaultColumns: withActive ? ['employees', 'status'] : ['employees'] })
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [adding, setAdding] = useState('')
-  const [renaming, setRenaming] = useState<MasterRow | null>(null)
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const lower = noun.toLowerCase()
-
-  const columns: Column<MasterRow>[] = [
-    { id: 'name', label: 'Name', sort: 'name', locked: true, render: (r) => <span className="font-medium text-gray-900">{r.name}</span> },
-    { id: 'employees', label: 'Employees', sort: 'employees', align: 'right', render: (r) => r.employees },
-    ...(withActive ? [{ id: 'status', label: 'Status', sort: 'status', render: (r: MasterRow) => <Badge variant={r.active ? 'success' : 'secondary'}>{r.active ? 'Active' : 'Inactive'}</Badge> }] : []),
-  ]
-  const sorts: SortDef[] = [{ id: 'name', label: 'Name' }, { id: 'employees', label: 'Employees', kind: 'number' }, ...(withActive ? [{ id: 'status', label: 'Status' }] : [])]
-  const fields = useMemo(() => (withActive ? [filterField('status', 'Status', 'select', ['Active', 'Inactive'])] : []), [withActive])
-  const value = (r: MasterRow, slug: string): unknown => (slug === 'status' ? (r.active ? 'Active' : 'Inactive') : (r as unknown as Record<string, unknown>)[slug])
-  const view = clientRows(rows, t, fields, value, (r) => r.name)
+  const shown = rows.filter((r) => r.name.toLowerCase().includes(search.trim().toLowerCase())).sort((x, y) => x.name.localeCompare(y.name))
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true)
     try { await fn(); toast.success(ok); return true } catch (e) { toast.error(apiMsg(e, `Could not save the ${lower}`)); return false } finally { setBusy(false) }
   }
   const add = async () => { const name = adding.trim(); if (name && await run(() => onSave(null, { name }), `${noun} ${name} added`)) setAdding('') }
+  const rename = async () => {
+    if (!editing) return
+    const name = editing.name.trim()
+    const before = rows.find((r) => r.id === editing.id)?.name
+    if (!name || name === before) { setEditing(null); return }
+    if (await run(() => onSave(editing.id, { name }), `${noun} renamed`)) setEditing(null)
+  }
+
+  const columns: Column<MasterRow>[] = [
+    { id: 'name', label: 'Name', locked: true, render: (r) => editing?.id === r.id ? (
+      <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void rename() }} onClick={(e) => e.stopPropagation()}>
+        <Input autoFocus className="h-8 max-w-xs" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+          onBlur={() => void rename()} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null) }} aria-label={`Rename ${r.name}`} />
+      </form>
+    ) : <span className="font-medium text-gray-900">{r.name}</span> },
+    { id: 'employees', label: 'Employees', align: 'right', render: (r) => r.employees },
+    ...(withActive ? [{ id: 'active', label: 'Active', align: 'right' as const, render: (r: MasterRow) => (
+      <Switch checked={r.active} label={`${r.name} active`} onChange={(v) => void run(() => onSave(r.id, { active: v }), `${r.name} ${v ? 'activated' : 'deactivated'}`)} />
+    ) }] : []),
+  ]
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <TableToolbar state={t} searchPlaceholder={`Search ${lower}s…`} filterFields={fields.length ? fields : undefined} sorts={sorts} columns={columns}>
-        <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); add() }}>
-          <Input className="h-9 w-48" placeholder={`New ${lower} name…`} value={adding} onChange={(e) => setAdding(e.target.value)} aria-label={`New ${lower} name`} />
-          <Button type="submit" size="sm" disabled={!adding.trim() || busy}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add</span></Button>
+    <div className="flex min-h-0 max-w-3xl flex-1 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
+          <Input className="h-9 min-w-[12rem] flex-1" placeholder={`Add a ${lower}…`} value={adding} onChange={(e) => setAdding(e.target.value)} aria-label={`New ${lower} name`} />
+          <Button type="submit" size="sm" disabled={!adding.trim() || busy}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />Add</Button>
         </form>
-      </TableToolbar>
-      <DataTable rows={view.rows} rowKey={(r) => r.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
-        loading={loading} error={error ? errorMessage(error) : null} rowClassName={(r) => !r.active && 'opacity-60'}
+        {rows.length > 8 && <Input className="h-9 w-48" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={`Search ${lower}s`} />}
+      </div>
+      <DataTable rows={shown} rowKey={(r) => r.id} columns={columns} loading={loading} error={error ? errorMessage(error) : null} dense
+        rowClassName={(r) => !r.active && 'opacity-60'}
         actions={(r) => (
-          <RowMenu label={`Actions for ${r.name}`} items={[
-            { label: 'Rename', icon: <Pencil />, onSelect: () => setRenaming(r) },
-            { label: r.active ? 'Deactivate' : 'Activate', icon: <CircleDot />, hidden: !withActive, onSelect: () => run(() => onSave(r.id, { active: !r.active }), `${r.name} ${r.active ? 'deactivated' : 'activated'}`) },
-            { label: 'Delete', icon: <Trash2 />, danger: true, divider: true, onSelect: () =>
-              confirm(`Delete ${lower}`, <>Delete <b>{r.name}</b>? {deleteNote}</>, () => onDelete(r.id).then(() => toast.success(`${r.name} deleted`)), 'Delete') },
-          ]} />
+          <div className="flex justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100">
+            <button className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label={`Rename ${r.name}`} title="Rename" onClick={() => setEditing({ id: r.id, name: r.name })}><Pencil className="h-3.5 w-3.5" /></button>
+            <button className="rounded-md p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${r.name}`} title="Delete"
+              onClick={() => confirm(`Delete ${lower}`, <>Delete <b>{r.name}</b>? {deleteNote}</>, () => onDelete(r.id).then(() => toast.success(`${r.name} deleted`)), 'Delete')}><Trash2 className="h-3.5 w-3.5" /></button>
+          </div>
         )}
-        empty={<EmptyRows icon={icon} title={rows.length ? `No ${lower}s match` : `No ${lower}s yet`} hint={rows.length ? 'Clear the search or filters.' : `Add your first ${lower} above.`} />}
-        pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: `${lower}s` }} />
-
-      {renaming && (
-        <Modal size="sm" title={`Rename ${lower}`} onClose={() => setRenaming(null)} footer={<>
-          <Button variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
-          <Button disabled={!renaming.name.trim() || busy} onClick={async () => { if (await run(() => onSave(renaming.id, { name: renaming.name.trim() }), `${noun} renamed`)) setRenaming(null) }}>Save</Button>
-        </>}>
-          <form onSubmit={async (e) => { e.preventDefault(); if (renaming.name.trim() && await run(() => onSave(renaming.id, { name: renaming.name.trim() }), `${noun} renamed`)) setRenaming(null) }}>
-            <Input autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} aria-label="Name" />
-          </form>
-        </Modal>
-      )}
+        empty={<EmptyRows icon={icon} title={rows.length ? `No ${lower}s match` : `No ${lower}s yet`} hint={rows.length ? 'Clear the search.' : `Type a name above and press Add.`} />} />
       {confirmDialog}
     </div>
   )
@@ -451,9 +449,9 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
                 ))}
               </div>
               {importPreview.preview_rows.length > 0 && (
-                <div className="overflow-x-auto">
+                <div className="max-h-64 overflow-auto overscroll-contain">
                   <table className="w-full text-xs">
-                    <thead className="border-b text-left text-gray-400">
+                    <thead className="sticky top-0 z-10 border-b bg-white text-left text-gray-400">
                       <tr><th className="py-1 pr-2">Name</th><th className="py-1 pr-2">Business unit</th><th className="py-1 pr-2">Department</th><th className="py-1 pr-2">Country</th><th className="py-1">Email</th></tr>
                     </thead>
                     <tbody className="divide-y">

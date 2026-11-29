@@ -5496,6 +5496,97 @@
     "title": "ProfileUpdateRequest",
     "type": "object"
    },
+   "RateIn": {
+    "properties": {
+     "currency": {
+      "maxLength": 10,
+      "minLength": 3,
+      "title": "Currency",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Rate"
+     },
+     "rate_date": {
+      "format": "date",
+      "title": "Rate Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "currency",
+     "rate",
+     "rate_date"
+    ],
+    "title": "RateIn",
+    "type": "object"
+   },
+   "RateUpdate": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "rate_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate Date"
+     }
+    },
+    "title": "RateUpdate",
+    "type": "object"
+   },
    "RecordCreate": {
     "properties": {
      "name": {
@@ -20215,6 +20306,7 @@
     ]
    },
    "put": {
+    "description": "Set the default currency and (optionally) today's rates. A currency left out of `rates`\nstops being tracked: its history for this base currency is removed.",
     "operationId": "put_currency_api_v1_settings_currency_put",
     "requestBody": {
      "content": {
@@ -20252,6 +20344,249 @@
      }
     ],
     "summary": "Put Currency",
+    "tags": [
+     "workspace"
+    ]
+   }
+  },
+  "/api/v1/settings/exchange-rates": {
+   "get": {
+    "description": "Daily rate history for the current default currency, newest first.",
+    "operationId": "list_rates_api_v1_settings_exchange_rates_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "currency",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Currency"
+      }
+     },
+     {
+      "in": "query",
+      "name": "date_from",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "in": "query",
+      "name": "date_to",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "description": "Return the rate in effect on this date for each currency",
+      "in": "query",
+      "name": "on",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Return the rate in effect on this date for each currency",
+       "title": "On"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Rates",
+    "tags": [
+     "workspace"
+    ]
+   },
+   "post": {
+    "description": "Record (or correct) one currency's rate for one day.",
+    "operationId": "record_rate_api_v1_settings_exchange_rates_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Record Rate",
+    "tags": [
+     "workspace"
+    ]
+   }
+  },
+  "/api/v1/settings/exchange-rates/{rate_id}": {
+   "delete": {
+    "operationId": "delete_rate_api_v1_settings_exchange_rates__rate_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rate_id",
+      "required": true,
+      "schema": {
+       "title": "Rate Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Rate",
+    "tags": [
+     "workspace"
+    ]
+   },
+   "patch": {
+    "operationId": "update_rate_api_v1_settings_exchange_rates__rate_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rate_id",
+      "required": true,
+      "schema": {
+       "title": "Rate Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Rate",
     "tags": [
      "workspace"
     ]

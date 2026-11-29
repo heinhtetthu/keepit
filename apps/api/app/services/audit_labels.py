@@ -139,6 +139,14 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "settings.branding_logo_removed": ("Removed logo", CHANGE),
     "settings.branding_favicon_removed": ("Removed browser icon", CHANGE),
     "settings.currency": ("Updated currency settings", CHANGE),
+    # Kept as-is from the AssetWise import (no Keepit equivalent).
+    "assetwise.preview-document": ("Previewed a document (AssetWise)", OTHER),
+    "assetwise.download-document": ("Downloaded a document (AssetWise)", OTHER),
+    "assetwise.public-borrow-request": ("Borrow request from the public form (AssetWise)", CHANGE),
+    "assetwise.restore-assignment-history": ("Restored an assignment entry (AssetWise)", CHANGE),
+    "assetwise.extract-document": ("Ran AI extraction on a document (AssetWise)", OTHER),
+    "settings.exchange_rate": ("Recorded an exchange rate", CHANGE),
+    "settings.exchange_rate_delete": ("Deleted an exchange rate", DELETION),
 }
 
 # Same raw action, different entity: record-type level create/delete/import.

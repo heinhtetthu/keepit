@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthStore } from '@/store/auth'
 import type { FilterState } from '@/components/FilterBar'
 import { usePageSize } from '@/components/table_shell'
@@ -25,6 +25,9 @@ export interface TableStateOptions {
   initial?: TableSnapshot
 }
 
+interface SessionState extends TableSnapshot { query?: string; page?: number; viewId?: number | null }
+const readSession = <T,>(k: string): T | null => { try { return JSON.parse(sessionStorage.getItem(k) || 'null') } catch { return null } }
+const writeSession = (k: string, v: unknown) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* storage unavailable */ } }
 const read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } }
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* storage unavailable */ } }
 
@@ -37,21 +40,32 @@ export function useTableState(o: TableStateOptions) {
   const userId = useAuthStore((s) => s.user?.id)
   const startKey = `table-start:${o.key}:${userId}`
   const colKey = `table-columns:${o.key}:${userId}`
-  const start = useMemo(() => o.initial ?? read<TableSnapshot>(startKey) ?? {}, [startKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sessionKey = `table-session:${o.key}:${userId}`
+  // Coming back to a list (from a detail page or another page) restores where you were.
+  const session = useMemo(() => (o.initial ? null : readSession<SessionState>(sessionKey)), [sessionKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const start = useMemo(() => o.initial ?? session ?? read<TableSnapshot>(startKey) ?? {}, [startKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tab, setTabState] = useState(start.tab ?? o.defaultTab ?? 'all')
   const [filters, setFiltersState] = useState<FilterState>(start.filters ?? {})
   const [sort, setSortState] = useState(start.sort ?? o.defaultSort)
   const [order, setOrderState] = useState<'asc' | 'desc'>(start.order ?? o.defaultOrder ?? 'asc')
   const [extras, setExtras] = useState<Record<string, boolean>>(start.extras ?? {})
-  const [query, setQuery] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [query, setQuery] = useState(session?.query ?? '')
+  const [search, setSearch] = useState((session?.query ?? '').trim())
+  const [page, setPage] = useState(session?.page ?? 1)
   const [pageSize, setPageSizeState] = usePageSize(o.key)
   const [columns, setColumnsState] = useState<string[]>(() => read<string[]>(colKey) ?? start.columns ?? o.defaultColumns ?? [])
-  const [viewId, setViewId] = useState<number | null>(null)
+  const [viewId, setViewId] = useState<number | null>(session?.viewId ?? null)
 
-  useEffect(() => { const t = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 250); return () => clearTimeout(t) }, [query])
+  const firstSearch = useRef(true)
+  useEffect(() => {
+    if (firstSearch.current) { firstSearch.current = false; return }  // keep a restored page number
+    const t = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 250)
+    return () => clearTimeout(t)
+  }, [query])
+  useEffect(() => {
+    writeSession(sessionKey, { tab, filters, sort, order, extras, query, page, viewId })
+  }, [sessionKey, tab, filters, sort, order, extras, query, page, viewId])
 
   const touch = () => { setPage(1); setViewId(null) }
   const setColumns = (next: string[]) => { setColumnsState(next); write(colKey, next) }

@@ -65,9 +65,10 @@ and paginated; no automatic audit purge is enabled.
 ## Recovery and report limits
 
 Delete moves records to Trash. Restore keeps their values and history. Archived
-records remain in their type's Include archived view. Administrator permanent
-deletion requires a 30-day recovery window and a restore-verified backup within
-two days. It removes record values and history, retaining audit entries.
+records remain in their type's Include archived view. A System Admin can
+delete a trashed record permanently right away (set `DELETED_RECORD_RETENTION_DAYS`
+to require a waiting period). It needs the record name, password, authenticator
+code if enabled, and a restore-verified backup from the last two days. It removes record values and history, retaining audit entries.
 
 Reports generate durable background jobs with owner/type permission checks at
 creation, execution and download. Files are encrypted and expire after 24 hours.

@@ -1,18 +1,22 @@
 """Settings and summaries added by the merge: AI provider, currency and
 exchange rates, asset alert digest, asset dashboard, unified search."""
 
+from datetime import date
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, has_permission, require_permission, require_superuser
-from app.core.exceptions import ValidationException
+from app.core.exceptions import NotFoundException, ValidationException
 from app.db.session import get_db
 from app.models.asset import Asset
 from app.models.document import Document
 from app.models.employee import Employee
 from app.models.settings import SystemSetting
+from app.models.exchange_rate import ExchangeRate
 from app.core.config import get_settings
 from app.services.audit import log_audit
 
@@ -138,17 +142,74 @@ async def ai_test(data: AIProbe, db: AsyncSession = DB, user=Depends(require_sup
 
 
 # ---------------------------------------------------------------- currency
+# Rates are a daily history (exchange_rates): one row per currency per day,
+# read as "1 <currency> = <rate> <base currency>". The current rate of a
+# currency is its latest entry on or before today.
 class CurrencySettings(BaseModel):
     default_currency: str = Field(min_length=3, max_length=10)
     rates: dict[str, float] = Field(default_factory=dict, description="Units of default currency per 1 unit of code")
     rates_updated_at: dict[str, str] | None = Field(default=None, description="Ignored on write; the server records when each rate changed")
 
 
+class RateIn(BaseModel):
+    currency: str = Field(min_length=3, max_length=10)
+    rate: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+    rate_date: date
+    note: str | None = Field(default=None, max_length=500)
+
+
+class RateUpdate(BaseModel):
+    rate: Decimal | None = Field(default=None, gt=0, max_digits=20, decimal_places=6)
+    rate_date: date | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _today_local() -> date:
+    from app.services.clock import today
+    return today()
+
+
+async def _default_currency(db) -> str:
+    return (await _get(db, "default_currency", "USD") or "USD").upper()
+
+
+async def _latest(db, base: str, on: date | None = None) -> dict[str, ExchangeRate]:
+    """Latest entry per currency on or before `on` (default today)."""
+    on = on or _today_local()
+    rows = (await db.execute(select(ExchangeRate).where(ExchangeRate.base_currency == base, ExchangeRate.rate_date <= on)
+                             .order_by(ExchangeRate.currency, ExchangeRate.rate_date.desc(), ExchangeRate.id.desc()))).scalars().all()
+    out: dict[str, ExchangeRate] = {}
+    for r in rows:
+        out.setdefault(r.currency, r)
+    return out
+
+
 async def _currency_payload(db) -> dict:
-    import json
-    return {"default_currency": await _get(db, "default_currency", "USD"),
-            "rates": json.loads(await _get(db, "exchange_rates", "{}")),
-            "rates_updated_at": json.loads(await _get(db, "exchange_rates_updated", "{}"))}
+    base = await _default_currency(db)
+    latest = await _latest(db, base)
+    return {"default_currency": base,
+            "rates": {c: float(r.rate) for c, r in latest.items()},
+            "rates_updated_at": {c: r.updated_at.isoformat(timespec="seconds") for c, r in latest.items()},
+            "rates_date": {c: r.rate_date.isoformat() for c, r in latest.items()}}
+
+
+def _rate_view(r: ExchangeRate, names: dict[int, str]) -> dict:
+    return {"id": r.id, "currency": r.currency, "base_currency": r.base_currency, "rate": float(r.rate), "rate_date": r.rate_date.isoformat(),
+            "note": r.note, "created_by": names.get(r.created_by) if r.created_by else None,
+            "updated_at": r.updated_at.isoformat(timespec="seconds") if r.updated_at else None}
+
+
+async def _upsert_rate(db, base: str, code: str, rate: Decimal, day: date, note: str | None, user_id: int) -> ExchangeRate:
+    row = (await db.execute(select(ExchangeRate).where(ExchangeRate.currency == code, ExchangeRate.base_currency == base,
+                                                       ExchangeRate.rate_date == day))).scalar_one_or_none()
+    if row is None:
+        row = ExchangeRate(currency=code, base_currency=base, rate=rate, rate_date=day, note=note, created_by=user_id)
+        db.add(row)
+    else:
+        row.rate, row.note = rate, note if note is not None else row.note
+    await db.flush()
+    await db.refresh(row)
+    return row
 
 
 @router.get("/settings/currency")
@@ -158,22 +219,98 @@ async def get_currency(db: AsyncSession = DB, user=Depends(get_current_user)):
 
 @router.put("/settings/currency")
 async def put_currency(data: CurrencySettings, db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
-    import json
-    from datetime import datetime, timezone
+    """Set the default currency and (optionally) today's rates. A currency left out of `rates`
+    stops being tracked: its history for this base currency is removed."""
     default = data.default_currency.strip().upper()
     rates = {k.strip().upper()[:10]: float(v) for k, v in data.rates.items() if k.strip() and k.strip().upper() != default}
     if any(not v > 0 or v == float("inf") for v in rates.values()):
         raise ValidationException("Exchange rates must be positive")
-    before = await _currency_payload(db)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    same_base = before["default_currency"] == default
-    updated = {code: (before["rates_updated_at"].get(code) if same_base and before["rates"].get(code) == rate else None) or now
-               for code, rate in rates.items()}
     await _put(db, "default_currency", default, "Default currency")
-    await _put(db, "exchange_rates", json.dumps(rates), "Exchange rates to default currency")
-    await _put(db, "exchange_rates_updated", json.dumps(updated) if updated else "", "When each exchange rate last changed")
+    latest = await _latest(db, default)
+    today = _today_local()
+    for code, rate in rates.items():
+        if code not in latest or float(latest[code].rate) != rate:
+            await _upsert_rate(db, default, code, Decimal(str(rate)), today, None, user.id)
+    for code in set(latest) - set(rates):
+        for row in (await db.execute(select(ExchangeRate).where(ExchangeRate.currency == code, ExchangeRate.base_currency == default))).scalars():
+            await db.delete(row)
+    await db.flush()
     await log_audit(db, "settings.currency", "settings", None, "Currency", new_values={"default": default, "rates": rates}, user_id=user.id)
-    return {"default_currency": default, "rates": rates, "rates_updated_at": updated}
+    return await _currency_payload(db)
+
+
+@router.get("/settings/exchange-rates")
+async def list_rates(currency: str | None = Query(None, max_length=200), date_from: date | None = None, date_to: date | None = None,
+                     on: date | None = Query(None, description="Return the rate in effect on this date for each currency"),
+                     db: AsyncSession = DB, user=Depends(get_current_user)):
+    """Daily rate history for the current default currency, newest first."""
+    from app.models.user import User
+    base = await _default_currency(db)
+    if on:
+        rows = list((await _latest(db, base, on)).values())
+    else:
+        q = select(ExchangeRate).where(ExchangeRate.base_currency == base)
+        codes = [c.strip().upper() for c in (currency or "").split(",") if c.strip()]
+        if codes:
+            q = q.where(ExchangeRate.currency.in_(codes))
+        if date_from:
+            q = q.where(ExchangeRate.rate_date >= date_from)
+        if date_to:
+            q = q.where(ExchangeRate.rate_date <= date_to)
+        rows = (await db.execute(q.order_by(ExchangeRate.rate_date.desc(), ExchangeRate.currency).limit(5000))).scalars().all()
+    ids = {r.created_by for r in rows if r.created_by}
+    names = dict((await db.execute(select(User.id, User.name).where(User.id.in_(ids)))).all()) if ids else {}
+    return {"base_currency": base, "items": [_rate_view(r, names) for r in rows]}
+
+
+@router.post("/settings/exchange-rates", status_code=201)
+async def record_rate(data: RateIn, db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
+    """Record (or correct) one currency's rate for one day."""
+    base = await _default_currency(db)
+    code = data.currency.strip().upper()
+    if code == base:
+        raise ValidationException(f"{code} is the default currency; its rate is always 1")
+    if data.rate_date > _today_local():
+        raise ValidationException("A rate can't be recorded for a future date")
+    row = await _upsert_rate(db, base, code, data.rate, data.rate_date, (data.note or "").strip() or None, user.id)
+    await log_audit(db, "settings.exchange_rate", "settings", row.id, f"{code} rate", user_id=user.id,
+                    new_values={"currency": code, "rate": float(data.rate), "date": data.rate_date.isoformat(), "base": base})
+    return _rate_view(row, {user.id: user.name})
+
+
+@router.patch("/settings/exchange-rates/{rate_id}")
+async def update_rate(rate_id: int, data: RateUpdate, db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
+    row = await db.get(ExchangeRate, rate_id)
+    if row is None:
+        raise NotFoundException("Exchange rate not found")
+    old = {"rate": float(row.rate), "date": row.rate_date.isoformat(), "note": row.note}
+    if data.rate_date and data.rate_date > _today_local():
+        raise ValidationException("A rate can't be recorded for a future date")
+    if data.rate_date and data.rate_date != row.rate_date:
+        clash = (await db.execute(select(ExchangeRate.id).where(ExchangeRate.currency == row.currency, ExchangeRate.base_currency == row.base_currency,
+                                                                ExchangeRate.rate_date == data.rate_date, ExchangeRate.id != row.id))).first()
+        if clash:
+            raise ValidationException(f"There is already a {row.currency} rate for {data.rate_date.isoformat()}")
+        row.rate_date = data.rate_date
+    if data.rate is not None:
+        row.rate = data.rate
+    if "note" in data.model_fields_set:
+        row.note = (data.note or "").strip() or None
+    await db.flush()
+    await db.refresh(row)
+    await log_audit(db, "settings.exchange_rate", "settings", row.id, f"{row.currency} rate", user_id=user.id, old_values=old,
+                    new_values={"rate": float(row.rate), "date": row.rate_date.isoformat(), "note": row.note})
+    return _rate_view(row, {})
+
+
+@router.delete("/settings/exchange-rates/{rate_id}", status_code=204)
+async def delete_rate(rate_id: int, db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
+    row = await db.get(ExchangeRate, rate_id)
+    if row is None:
+        raise NotFoundException("Exchange rate not found")
+    await log_audit(db, "settings.exchange_rate_delete", "settings", row.id, f"{row.currency} rate", user_id=user.id,
+                    old_values={"rate": float(row.rate), "date": row.rate_date.isoformat()})
+    await db.delete(row)
 
 
 # ---------------------------------------------------------------- asset alerts

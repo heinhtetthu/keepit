@@ -166,7 +166,7 @@ export function MoreMenu({ toggles, children }: { toggles?: { id: string; label:
  * The standard list toolbar: search, Filters (right-side panel), Sort, Columns, Views and ⋮,
  * with active-filter chips underneath. Leave out any part a list does not need.
  */
-export function TableToolbar({ state, searchPlaceholder, filterFields, sorts, columns, views = true, more, children }: {
+export function TableToolbar({ state, searchPlaceholder, filterFields, sorts, columns, views = true, more, children, actions }: {
   state: TableState
   searchPlaceholder?: string
   filterFields?: RecordField[]
@@ -176,6 +176,8 @@ export function TableToolbar({ state, searchPlaceholder, filterFields, sorts, co
   more?: ReactNode
   /** Extra controls, placed after the standard ones. */
   children?: ReactNode
+  /** Page buttons (Import, Add…), pinned to the far right. */
+  actions?: ReactNode
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-2">
@@ -187,6 +189,7 @@ export function TableToolbar({ state, searchPlaceholder, filterFields, sorts, co
         {children}
         {views && <ViewsMenu state={state} />}
         {more}
+        {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
       </div>
       {filterFields && <ActiveFilters simple fields={filterFields} value={state.filters} onChange={state.setFilters} />}
     </div>

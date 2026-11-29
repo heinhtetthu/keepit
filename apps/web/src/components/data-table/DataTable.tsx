@@ -73,7 +73,7 @@ export default function DataTable<T>({
     <TableCard className={cn('shrink', className)} header={header} footer={pager && (
       <TablePager shown={rows.length} total={pager.total} noun={pager.noun} page={pager.page} pages={pager.pages} onPage={pager.onPage} pageSize={pager.pageSize} onPageSize={pager.onPageSize} />
     )}>
-      <TableScrollArea className={cn('min-h-0', maxHeight)}>
+      <TableScrollArea className={cn('min-h-0', maxHeight)} fit={!maxHeight}>
         <table className={cn('w-full text-sm transition-opacity', fetching && 'opacity-70')}>
           <thead className="sticky top-0 z-20 bg-gray-50/95 text-left text-[11px] font-medium uppercase tracking-wider text-gray-500 backdrop-blur">
             <tr className="border-b">

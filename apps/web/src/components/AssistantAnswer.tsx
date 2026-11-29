@@ -30,8 +30,8 @@ function MarkdownText({ text }: { text: string }) {
       const rows: string[][] = []
       i += 2
       while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]))
-      blocks.push(<div key={i} role="region" aria-label="Answer table" tabIndex={0} className="max-w-full overflow-x-auto rounded-md border bg-white">
-        <table className="w-full text-left text-xs"><thead className="bg-gray-50"><tr>{headers.map((h, k) => <th key={k} scope="col" className="border-b px-3 py-2 font-semibold">{inline(h)}</th>)}</tr></thead>
+      blocks.push(<div key={i} role="region" aria-label="Answer table" tabIndex={0} className="max-h-72 max-w-full overflow-auto overscroll-contain rounded-md border bg-white">
+        <table className="w-full text-left text-xs"><thead className="sticky top-0 bg-gray-50"><tr>{headers.map((h, k) => <th key={k} scope="col" className="border-b px-3 py-2 font-semibold">{inline(h)}</th>)}</tr></thead>
           <tbody>{rows.map((row, n) => <tr key={n} className="border-b last:border-0">{headers.map((_, k) => <td key={k} className="px-3 py-2 align-top">{inline(row[k] || '')}</td>)}</tr>)}</tbody></table>
       </div>)
     } else if (listLine(line)) {
@@ -62,9 +62,9 @@ export default function AssistantAnswer({ text, table }: { text: string; table?:
   return <div className="min-w-0 space-y-3 break-words leading-relaxed" data-testid="assistant-answer">
     {table ? <>
       <p className="font-medium">{table.summary}</p>
-      <div role="region" aria-label="Renewal records" tabIndex={0} className="max-w-full overflow-x-auto rounded-md border bg-white">
+      <div role="region" aria-label="Renewal records" tabIndex={0} className="max-h-72 max-w-full overflow-auto overscroll-contain rounded-md border bg-white">
         <table className="w-full text-left text-xs"><caption className="sr-only">Records with matching renewal dates</caption>
-          <thead className="bg-gray-50"><tr>{['Record', 'Type', 'Renewal date'].map(h => <th key={h} scope="col" className="border-b px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 bg-gray-50"><tr>{['Record', 'Type', 'Renewal date'].map(h => <th key={h} scope="col" className="border-b px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
           <tbody>{table.rows.map((row, i) => <tr key={i} className="border-b last:border-0">
             <td className="min-w-[9rem] px-3 py-2 align-top">{/^\/records\/[a-z0-9_-]+\/\d+$/.test(row.url) ? <Link to={row.url} className="font-medium text-primary underline underline-offset-2">{row.name}</Link> : row.name}</td>
             <td className="min-w-[7rem] px-3 py-2 align-top">{row.type}</td><td className="whitespace-nowrap px-3 py-2 align-top">{row.date}</td>

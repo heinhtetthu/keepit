@@ -44,7 +44,14 @@ function useAssetFilterFields() {
 /** Quick Assign (new hire), Reassignment (move between people), Offboarding (exit checklist). */
 export default function QuickActions() {
   const [sp, setSp] = useSearchParams()
-  const tab = (sp.get('tab') as Tab) || 'assign'
+  const can = useCan()
+  // Assigning and reassigning are asset work; offboarding is for anyone who can act on assets, seats or people.
+  const tabs = [
+    ...(can('asset.edit') ? [{ id: 'assign', label: 'Quick assign' }, { id: 'reassign', label: 'Reassign' }] : []),
+    ...(can('asset.edit') || can('record.edit') || can('employee.manage') ? [{ id: 'offboard', label: 'Offboarding' }] : []),
+  ]
+  const asked = sp.get('tab') as Tab | null
+  const tab = (tabs.some((t) => t.id === asked) ? asked : tabs[0]?.id) as Tab
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -56,7 +63,7 @@ export default function QuickActions() {
           </div>
         </div>
       </div>
-      <TableTabs value={tab} onChange={(t) => setSp({ tab: t }, { replace: true })} tabs={[{ id: 'assign', label: 'Quick assign' }, { id: 'reassign', label: 'Reassign' }, { id: 'offboard', label: 'Offboarding' }]} />
+      {tabs.length > 1 && <TableTabs value={tab} onChange={(t) => setSp({ tab: t }, { replace: true })} tabs={tabs} />}
       {tab === 'assign' && <QuickAssign preselected={(sp.get('assets') ?? '').split(',').filter(Boolean).map(Number)} />}
       {tab === 'reassign' && <Reassign />}
       {tab === 'offboard' && <Offboard />}

@@ -52,7 +52,9 @@ export interface AssetSummary {
 
 export interface SearchHit { kind: 'type' | 'record' | 'asset' | 'employee' | 'document'; title: string; subtitle?: string; url: string; id?: number; icon?: string | null }
 
-export interface CurrencySettings { default_currency: string; rates: Record<string, number>; rates_updated_at?: Record<string, string> }
+/** One currency's rate on one day: 1 `currency` = `rate` `base_currency`. */
+export interface ExchangeRateEntry { id: number; currency: string; base_currency: string; rate: number; rate_date: string; note: string | null; created_by: string | null; updated_at: string | null }
+export interface CurrencySettings { default_currency: string; rates: Record<string, number>; rates_updated_at?: Record<string, string>; rates_date?: Record<string, string> }
 
 export type AssetReportKind = 'inventory' | 'repairs' | 'maintenance' | 'borrows' | 'warranties' | 'holders'
 export interface AssetReport {
@@ -60,7 +62,7 @@ export interface AssetReport {
   title: string
   columns: { key: string; label: string; type?: 'text' | 'choice' | 'date' | 'money' | 'number' }[]
   rows: Record<string, string | number | null>[]
-  summary: { label: string; value: string | number }[]
+  summary: { label: string; value: string | number; currency?: string; hint?: string }[]
   truncated: boolean
   window?: { from: string; to: string }
 }

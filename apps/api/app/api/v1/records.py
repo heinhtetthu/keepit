@@ -47,7 +47,7 @@ async def purge_record(record_id: int, data: Verify, db: AsyncSession = Depends(
     if not record: raise NotFoundException('Record not found')
     now = datetime.now(timezone.utc)
     if record.archived or not record.deleted_at or record.deleted_at + timedelta(days=get_settings().DELETED_RECORD_RETENTION_DAYS) > now:
-        raise ValidationException('Only trashed records past the minimum recovery window can be permanently deleted')
+        raise ValidationException('Only records in Trash can be deleted permanently' if not record.deleted_at or record.archived else 'This record is still inside the recovery window and cannot be deleted permanently yet')
     try:
         verified = datetime.fromisoformat(backup_status().get('last_restore_verified'))
         if now - verified > timedelta(days=2): raise ValueError()
@@ -72,7 +72,8 @@ async def trash(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=
     return {'items': [{'id': r.id, 'name': r.name, 'type': name, 'deleted_at': r.deleted_at,
                        'record_type_id': r.record_type_id, 'purge_eligible_at': r.deleted_at + timedelta(days=days)} for r, name in rows],
             'total': count, 'page': page, 'page_size': page_size, 'retention_days': days,
-            'policy': 'Records stay recoverable until an administrator explicitly purges them after the retention window. No automatic purge.'}
+            'policy': ('Deleted records stay here until someone restores them or a System Admin deletes them permanently. Nothing is purged automatically.'
+                       + (f' Permanent deletion is possible {days} days after a record was deleted.' if days else ''))}
 
 
 @router.post('/{record_id}/fields/{field_id}/reveal')

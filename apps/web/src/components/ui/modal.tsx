@@ -15,17 +15,23 @@ export default function Modal({ title, subtitle, onClose, children, footer, size
 }) {
   const [closing, setClosing] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  // Callers often pass a new onClose on every render; keep the latest in a ref so the
+  // effect below runs once. (Re-running it re-focused the first field on every keystroke.)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
   const close = useCallback(() => {
     setClosing(true)
-    window.setTimeout(onClose, 140)
-  }, [onClose])
+    window.setTimeout(() => onCloseRef.current(), 140)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    panel.current?.querySelector<HTMLElement>('input,textarea,button:not([aria-label="Close"])')?.focus({ preventScroll: true })
+    if (!panel.current?.contains(document.activeElement)) {
+      panel.current?.querySelector<HTMLElement>('[autofocus],input,textarea,button:not([aria-label="Close"])')?.focus({ preventScroll: true })
+    }
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [close])
 

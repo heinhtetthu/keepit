@@ -135,3 +135,31 @@ async def test_ai_provider_settings_models_and_test(client, monkeypatch):
     cleared = (await client.put("/api/v1/settings/ai", json={"provider": "openai", "model": "gpt-5-mini", "api_key": ""}, headers=h)).json()
     assert cleared["provider"] == "openai" and cleared["base_url"] == "https://api.openai.com/v1"
     assert (await client.post("/api/v1/settings/ai/models", json={}, headers=h)).json()["source"] in ("static", "live")
+
+
+async def test_exchange_rate_history(client):
+    r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    await client.put("/api/v1/settings/currency", json={"default_currency": "MMK", "rates": {}}, headers=h)
+    from datetime import date, timedelta
+    d0 = date.today() - timedelta(days=10)
+    for i, rate in enumerate([2100, 2150, 2200]):
+        res = await client.post("/api/v1/settings/exchange-rates", json={"currency": "usd", "rate": rate, "rate_date": (d0 + timedelta(days=i)).isoformat()}, headers=h)
+        assert res.status_code == 201, res.text
+    hist = (await client.get("/api/v1/settings/exchange-rates", headers=h)).json()
+    assert hist["base_currency"] == "MMK" and [x["rate"] for x in hist["items"]] == [2200, 2150, 2100]
+    assert (await client.get("/api/v1/settings/currency", headers=h)).json()["rates"] == {"USD": 2200.0}
+    on = (await client.get("/api/v1/settings/exchange-rates", params={"on": (d0 + timedelta(days=1)).isoformat()}, headers=h)).json()
+    assert on["items"][0]["rate"] == 2150
+    # Same day again corrects the entry instead of adding one.
+    await client.post("/api/v1/settings/exchange-rates", json={"currency": "USD", "rate": 2210, "rate_date": (d0 + timedelta(days=2)).isoformat()}, headers=h)
+    items = (await client.get("/api/v1/settings/exchange-rates", headers=h)).json()["items"]
+    assert len(items) == 3 and items[0]["rate"] == 2210
+    first = items[-1]["id"]
+    assert (await client.patch(f"/api/v1/settings/exchange-rates/{first}", json={"rate": 2000, "note": "bank"}, headers=h)).json()["note"] == "bank"
+    assert (await client.patch(f"/api/v1/settings/exchange-rates/{first}", json={"rate_date": items[0]["rate_date"]}, headers=h)).status_code == 400
+    assert (await client.post("/api/v1/settings/exchange-rates", json={"currency": "MMK", "rate": 1, "rate_date": d0.isoformat()}, headers=h)).status_code == 400
+    future = (date.today() + timedelta(days=3)).isoformat()
+    assert (await client.post("/api/v1/settings/exchange-rates", json={"currency": "THB", "rate": 60, "rate_date": future}, headers=h)).status_code == 400
+    assert (await client.delete(f"/api/v1/settings/exchange-rates/{first}", headers=h)).status_code == 204
+    assert len((await client.get("/api/v1/settings/exchange-rates", headers=h)).json()["items"]) == 2

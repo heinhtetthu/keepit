@@ -30,3 +30,7 @@ data/
 # Local tooling
 .claude/
 *.tsbuildinfo
+
+# Database backups and dumps (personal data; never commit)
+/*.sql
+*.dump

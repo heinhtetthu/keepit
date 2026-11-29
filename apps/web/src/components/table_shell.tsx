@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import Combobox from '@/components/ui/combobox'
@@ -10,7 +10,7 @@ import Combobox from '@/components/ui/combobox'
  * The parent page keeps its own layout; use `maxH` classes for embedded cards
  * or `flex-1 min-h-0` inside a full-height flex page.
  */
-export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100]
+export const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100]
 
 /** localStorage-backed rows-per-page. */
 /** localStorage-backed rows-per-page; every list starts at 10. */
@@ -57,16 +57,49 @@ export function TableCard({ children, header, footer, className }: {
 }
 
 /** Scroll container for the table body - the window itself never scrolls for table content. */
-export function TableScrollArea({ children, className }: {
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn('min-h-0 overflow-auto overscroll-contain', className)}>
-      {children}
-    </div>
-  )
+/**
+ * Caps a table's rows area at the space left on screen, so a long table scrolls
+ * inside itself (sticky header, footer always visible) instead of running off
+ * the page. Keeps at least 16rem so short screens can still scroll the page.
+ */
+function useFitToScreen(el: HTMLDivElement | null, enabled: boolean) {
+  const [max, setMax] = useState<number>()
+  useLayoutEffect(() => {
+    if (!enabled || !el) return
+    const measure = () => {
+      const card = el.parentElement
+      const below = card ? Math.max(0, card.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom) : 0
+      const bar = document.querySelector('[data-bottom-nav]')?.getBoundingClientRect()
+      const floor = bar && bar.height > 0 ? bar.top : window.innerHeight
+      setMax(Math.max(256, Math.floor(floor - el.getBoundingClientRect().top - below - 16)))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    const host = el.parentElement?.parentElement
+    if (host) ro.observe(host)
+    window.addEventListener('resize', measure)
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
+  }, [el, enabled])
+  return enabled && max ? { maxHeight: max } : undefined
 }
+
+/** Scrollable rows area of a table card. By default it fits the screen; pass fit={false} for embedded tables with their own max height. */
+export const TableScrollArea = forwardRef<HTMLDivElement, { children: ReactNode; className?: string; style?: CSSProperties; fit?: boolean }>(
+  function TableScrollArea({ children, className, style, fit = true }, ref) {
+    const [el, setEl] = useState<HTMLDivElement | null>(null)
+    const fitted = useFitToScreen(el, fit)
+    const setRef = (node: HTMLDivElement | null) => {
+      setEl(node)
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+    }
+    return (
+      <div ref={setRef} style={{ ...fitted, ...style }} className={cn('min-h-0 overflow-auto overscroll-contain', className)}>
+        {children}
+      </div>
+    )
+  },
+)
 
 export function RowsPerPageSelect({ value, onChange }: {
   value: number

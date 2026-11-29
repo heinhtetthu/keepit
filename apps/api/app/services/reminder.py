@@ -294,10 +294,14 @@ async def get_reminder_logs(db: AsyncSession, page: int = 1, page_size: int = 25
         conditions.append(ReminderLog.record_id.in_(select(Record.id).where(Record.record_type_id.in_(record_type_ids))))
     if recipient_ids:
         conditions.append(ReminderLog.recipient_id.in_(recipient_ids))
-    if date_from:
-        conditions.append(func.date(func.coalesce(ReminderLog.sent_at, ReminderLog.scheduled_date)) >= date_from)
-    if date_to:
-        conditions.append(func.date(func.coalesce(ReminderLog.sent_at, ReminderLog.scheduled_date)) <= date_to)
+    if date_from or date_to:
+        from app.core.config import get_settings
+        # Days in the workspace timezone (sent_at is a UTC timestamp, scheduled_date a local day).
+        day = func.coalesce(func.date(func.timezone(get_settings().TIMEZONE, ReminderLog.sent_at)), ReminderLog.scheduled_date)
+        if date_from:
+            conditions.append(day >= date_from)
+        if date_to:
+            conditions.append(day <= date_to)
     if allowed_type_ids is not None:
         type_subquery = select(Record.id)
         if allowed_type_ids:

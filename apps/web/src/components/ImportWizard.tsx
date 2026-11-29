@@ -284,9 +284,9 @@ export default function ImportWizard({ recordType, onClose }: Props) {
               </div>
 
               {/* Row preview */}
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="max-h-72 overflow-auto overscroll-contain rounded-lg border">
                 <table className="w-full text-sm min-w-[480px]">
-                  <thead className="bg-gray-50 border-b text-xs text-gray-500">
+                  <thead className="sticky top-0 z-10 bg-gray-50 border-b text-xs text-gray-500">
                     <tr>
                       <th className="px-2.5 py-2 text-left w-10">#</th>
                       <th className="px-2.5 py-2 text-left w-10"></th>

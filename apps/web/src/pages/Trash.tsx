@@ -73,16 +73,19 @@ export default function Trash() {
   })
 
   const all = data?.items ?? NONE
+  // With no recovery window (the default) every trashed record can be purged, so the window tab, filter and column go away.
+  const windowed = (data?.retention_days ?? 0) > 0
   const fields = useMemo(() => [
     filterField('type', 'Type', 'select', [...new Set(all.map((r) => r.type))].sort()),
     filterField('deleted_at', 'Deleted', 'date'),
-    filterField('eligible', 'Past the recovery window', 'boolean'),
-  ], [all])
+    ...(windowed ? [filterField('eligible', 'Past the recovery window', 'boolean')] : []),
+  ], [all, windowed])
   const tabs = useMemo(() => {
     const base = filterRows(all, t.filters, fields, get)
     return [{ id: 'all', label: 'All', count: base.length }, { id: 'eligible', label: 'Past recovery window', count: base.filter(eligible).length, tone: 'text-amber-700' }]
   }, [all, t.filters, fields])
-  const tab = (t.tab === 'eligible' ? 'eligible' : 'all') as Tab
+  const tab = (windowed && t.tab === 'eligible' ? 'eligible' : 'all') as Tab
+  const columns = windowed ? COLUMNS : COLUMNS.filter((c) => c.id !== 'purge_eligible_at')
   const view = clientRows(tab === 'eligible' ? all.filter(eligible) : all, t, fields, get, (r) => `${r.name} ${r.type}`)
   const canRestore = can('record.delete')
 
@@ -99,13 +102,13 @@ export default function Trash() {
         <h2 className="text-lg font-semibold">Trash</h2>
         <p className="mt-1 text-sm text-gray-500">Deleted records stay recoverable here. Archived records remain in Records, under Include archived.</p>
       </div>
-      {data && <p className="shrink-0 rounded-lg border bg-sky-50 px-3 py-2 text-sm text-gray-700">Minimum recovery window: {data.retention_days} days. {data.policy}</p>}
+      {data && <p className="shrink-0 rounded-lg border bg-sky-50 px-3 py-2 text-sm text-gray-700">{data.policy}</p>}
 
-      <TableTabs tabs={tabs} value={tab} onChange={t.setTab} />
+      {windowed && <TableTabs tabs={tabs} value={tab} onChange={t.setTab} />}
 
-      <TableToolbar state={t} searchPlaceholder="Record or type…" filterFields={fields} sorts={SORTS} columns={COLUMNS} />
+      <TableToolbar state={t} searchPlaceholder="Record or type…" filterFields={fields} sorts={windowed ? SORTS : SORTS.filter((x) => x.id !== 'purge_eligible_at')} columns={columns} />
 
-      <DataTable rows={view.rows} rowKey={(r) => r.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
+      <DataTable rows={view.rows} rowKey={(r) => r.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading} fetching={isFetching && !isLoading} error={error ? `Trash could not load. ${errorMessage(error)}` : null}
         actions={canRestore || user?.is_superuser ? rowMenu : undefined}
         empty={<EmptyRows icon={<Trash2 className="h-9 w-9" />} title={all.length ? 'Nothing matches' : 'Trash is empty'} hint={all.length ? 'Try another tab or clear the filters.' : undefined} />}

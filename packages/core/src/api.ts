@@ -92,6 +92,10 @@ export function createApi(t: Transport) {
     settings: {
       currency: () => get<T.CurrencySettings>('/settings/currency'),
       saveCurrency: (body: T.CurrencySettings) => put<T.CurrencySettings>('/settings/currency', body),
+      exchangeRates: (params: QueryParams = {}) => get<{ base_currency: string; items: T.ExchangeRateEntry[] }>('/settings/exchange-rates', params),
+      recordRate: (body: { currency: string; rate: number; rate_date: string; note?: string | null }) => post<T.ExchangeRateEntry>('/settings/exchange-rates', body),
+      updateRate: (id: number, body: { rate?: number; rate_date?: string; note?: string | null }) => patch<T.ExchangeRateEntry>(`/settings/exchange-rates/${id}`, body),
+      deleteRate: (id: number) => del(`/settings/exchange-rates/${id}`),
       ai: () => get<{ base_url: string; model: string; has_key: boolean; ready: boolean }>('/settings/ai'),
       saveAi: (body: { base_url: string; model: string; api_key?: string }) => put<{ ready: boolean }>('/settings/ai', body),
       alerts: () => get<{ bot_id: number | null; days: number }>('/settings/asset-alerts'),

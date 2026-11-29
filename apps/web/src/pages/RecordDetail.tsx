@@ -352,9 +352,9 @@ export default function RecordDetail() {
         ) : renewals.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-gray-400">{record.reminder_field_id ? 'No renewals yet.' : 'This record type has no expiry field.'}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[60vh] overflow-auto overscroll-contain">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-gray-500">
+              <thead className="sticky top-0 z-10 bg-white text-left text-xs text-gray-500">
                 <tr className="border-b">
                   <th className="px-4 py-2 font-medium">Renewed</th>
                   <th className="px-4 py-2 font-medium">New expiry</th>

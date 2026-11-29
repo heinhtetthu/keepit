@@ -18,7 +18,7 @@ RECORD_EDIT = RECORD_VIEW + ["record.create", "record.edit", "report.export"]
 RECORD_MANAGE = RECORD_EDIT + ["record.delete", "reminder.create", "reminder.edit", "reminder.delete",
                                "record_type.edit", "field.create", "field.edit", "field.delete"]
 
-WORKSPACE_ADMIN = ["user.view", "user.create", "user.edit", "user.delete", "settings.view", "settings.edit", "notification.view"]
+WORKSPACE_ADMIN = ["user.view", "user.create", "user.edit", "user.delete", "settings.view", "settings.edit"]
 ASSISTANT = ["assistant.use"]
 
 LEVEL_NAMES = {0: "none", 1: "viewer", 2: "editor", 3: "manager"}

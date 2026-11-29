@@ -241,7 +241,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         {error && <p className="text-red-600">{error}</p>}
         {rows.length > 0 && (
           <div className="max-h-56 overflow-auto rounded border">
-            <table className="w-full text-xs"><thead className="bg-gray-50"><tr>{['Type', 'Brand', 'Model', 'Serial', 'Specs'].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}</tr></thead>
+            <table className="w-full text-xs"><thead className="sticky top-0 bg-gray-50"><tr>{['Type', 'Brand', 'Model', 'Serial', 'Specs'].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}</tr></thead>
               <tbody>{rows.slice(0, 50).map((r, i) => <tr key={i} className="border-t"><td className="px-2 py-1">{r.asset_type}</td><td className="px-2 py-1">{r.brand}</td><td className="px-2 py-1">{r.model}</td><td className="px-2 py-1">{r.serial_number}</td><td className="px-2 py-1 text-gray-500">{Object.keys(r.specs ?? {}).join(', ')}</td></tr>)}</tbody>
             </table>
           </div>

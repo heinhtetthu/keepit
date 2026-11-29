@@ -217,7 +217,11 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
       <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
         {(data?.summary ?? [{ label: '', value: '' }, { label: '', value: '' }, { label: '', value: '' }]).map((s, i) => (
           <div key={i} className={cn('rounded-xl border bg-white px-3.5 py-2.5 shadow-soft', !data && 'skeleton h-14 border-0')}>
-            {data && <><p className="truncate text-xs text-gray-500">{s.label}</p><p className="truncate text-lg font-semibold tabular-nums text-gray-900">{typeof s.value === 'number' && /cost|value/i.test(s.label) ? formatMoney(s.value) : s.value}</p></>}
+            {data && <>
+              <p className="truncate text-xs text-gray-500">{s.label}</p>
+              <p className="truncate text-lg font-semibold tabular-nums text-gray-900">{typeof s.value === 'number' && s.currency ? formatMoney(s.value, s.currency) : s.value}</p>
+              {s.hint && <p className="truncate text-[11px] text-gray-400" title={s.hint}>{s.hint}</p>}
+            </>}
           </div>
         ))}
       </div>
