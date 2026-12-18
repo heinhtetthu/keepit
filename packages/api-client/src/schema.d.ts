@@ -276,6 +276,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/spec-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spec Values
+         * @description Every specification value already used, per key, most used first (for the spec dropdowns).
+         */
+        get: operations["spec_values_api_v1_assets_spec_values_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/summary": {
         parameters: {
             query?: never;
@@ -2090,7 +2110,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Bots */
+        /**
+         * List Bots
+         * @description Bot names (tokens are masked). Also read by Settings for the asset digest bot.
+         */
         get: operations["list_bots_api_v1_reminders_bots_get"];
         put?: never;
         /** Create Bot */
@@ -3281,6 +3304,8 @@ export interface components {
             assignment_status: "Assigned" | "Unassigned" | "Borrowed";
             /** Assignments */
             assignments: components["schemas"]["AssetAssignmentResponse"][];
+            /** Borrower Name */
+            borrower_name?: string | null;
             /** Borrows */
             borrows: components["schemas"]["BorrowResponse"][];
             /** Brand */
@@ -3365,6 +3390,8 @@ export interface components {
              * @enum {string}
              */
             assignment_status: "Assigned" | "Unassigned" | "Borrowed";
+            /** Borrower Name */
+            borrower_name?: string | null;
             /** Brand */
             brand?: string | null;
             /**
@@ -6443,6 +6470,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spec_values_api_v1_assets_spec_values_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string[];
+                    };
                 };
             };
         };

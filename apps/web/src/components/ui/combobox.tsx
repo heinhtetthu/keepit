@@ -57,10 +57,16 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
     return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place) }
   }, [open])
 
+  // Focus the search box once the list has rendered (it appears after its position is measured).
+  const placed = !!rect
+  useEffect(() => {
+    if (!open || !placed) return
+    if (input.current) input.current.focus({ preventScroll: true })
+    else panel.current?.focus({ preventScroll: true })
+  }, [open, placed])
+
   useEffect(() => {
     if (!open) return
-    if (input.current) input.current.focus()
-    else panel.current?.focus()
     const away = (e: MouseEvent) => {
       if (panel.current?.contains(e.target as Node) || btn.current?.contains(e.target as Node)) return
       setOpen(false)

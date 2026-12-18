@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useRememberedParams } from '@/lib/session-state'
 import { ArrowLeftRight, ClipboardCheck, CornerDownLeft, ExternalLink, Pencil, Plus, RotateCcw, Trash2, Wrench } from 'lucide-react'
 import {
   BODY_CONDITIONS, REPAIR_STATUSES, errorMessage, formatDate, formatMoney, useAssetMutation, useBorrows, useEmployees,
@@ -36,6 +37,7 @@ const assetLink = (id: number, label: ReactNode) => (
 
 export default function ITLogs() {
   const [sp, setSp] = useSearchParams()
+  useRememberedParams('it-logs', ['tab'])
   const section = (['borrows', 'repairs', 'maintenance'].includes(sp.get('tab') ?? '') ? sp.get('tab') : 'borrows') as Section
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">

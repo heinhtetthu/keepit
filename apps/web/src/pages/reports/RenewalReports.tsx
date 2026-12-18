@@ -1,3 +1,4 @@
+import { useSessionState } from '@/lib/session-state'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -97,9 +98,9 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
   const [job, setJob] = useState<string | null>(initialJob)
   const [queueing, setQueueing] = useState(false)
   const [error, setError] = useState('')
-  const [start, setStart] = useState(ym(yearsAgo(1)))
-  const [end, setEnd] = useState(ym(new Date()))
-  const [product, setProduct] = useState('')
+  const [start, setStart] = useSessionState('allocation-start', () => ym(yearsAgo(1)))
+  const [end, setEnd] = useSessionState('allocation-end', () => ym(new Date()))
+  const [product, setProduct] = useSessionState('allocation-product', '')
   const t = useTableState({ key: 'rpt-allocation', defaultSort: 'name', defaultTab: 'seats',
     defaultColumns: [...SEAT_COLUMNS, ...UNIT_COLUMNS].map((c) => c.id) })
 
@@ -226,7 +227,7 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
 function ExportRecords({ recordTypes, picker }: { recordTypes: RecordType[]; picker?: ReactNode }) {
   const client = useQueryClient()
   const canExport = useAuthStore((s) => s.hasPermission('report.export'))
-  const [selectedType, setSelectedType] = useState<number | null>(null)
+  const [selectedType, setSelectedType] = useSessionState<number | null>('export-type', null)
   const [downloading, setDownloading] = useState<'pdf' | 'excel' | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const download = async (format: 'pdf' | 'excel') => {

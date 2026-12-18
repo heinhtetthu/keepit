@@ -87,6 +87,7 @@ class AssetResponse(AssetBase):
     display_name: str
     employee_id: int | None
     employee: EmployeeRef | None = None
+    borrower_name: str | None = None
     assignment_status: AssignmentStatus
     condition_status: ConditionStatus
     created_at: datetime

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useRememberedParams, useSessionState } from '@/lib/session-state'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, Boxes, CalendarClock, ChevronDown, ClipboardCheck, Download, FileDown, Handshake, Laptop,
@@ -39,6 +40,7 @@ const ASSET_KINDS = new Set(['inventory', 'repairs', 'maintenance', 'borrows', '
 export default function Reports() {
   const has = useAuthStore((s) => s.hasPermission)
   const [sp, setSp] = useSearchParams()
+  useRememberedParams('reports', ['report'])
   const available = REPORTS.filter((r) => has(r.permission))
   const current = available.find((r) => r.key === sp.get('report')) ?? available[0]
 
@@ -147,8 +149,8 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
   const kind = def.key as AssetReportKind
   const setup = SETUP[kind]
   const t = useTableState({ key: `rpt-${kind}`, defaultSort: setup.sort, defaultOrder: setup.order, defaultColumns: setup.columns })
-  const [period, setPeriod] = useState(kind === 'warranties' ? 'next90' : def.dated ? '90' : 'all')
-  const [custom, setCustom] = useState({ from: '', to: '' })
+  const [period, setPeriod] = useSessionState(`report-period:${kind}`, kind === 'warranties' ? 'next90' : def.dated ? '90' : 'all')
+  const [custom, setCustom] = useSessionState(`report-custom:${kind}`, { from: '', to: '' })
   const [exporting, setExporting] = useState(false)
   const dates = period === 'custom' ? { from: custom.from || undefined, to: custom.to || undefined } : rangeDates(period)
   const params = def.dated ? dates : {}

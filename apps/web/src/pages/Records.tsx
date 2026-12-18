@@ -79,8 +79,8 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
   const [pageSize, setPageSize] = usePageSize('records')
   const [includeArchived, setIncludeArchived] = useState(!!session?.archived)
   useEffect(() => {
-    try { sessionStorage.setItem(sessionKey, JSON.stringify({ tab, filters, sort, order, search, page, archived: includeArchived })) } catch { /* storage unavailable */ }
-  }, [sessionKey, tab, filters, sort, order, search, page, includeArchived])
+    if (user?.id) try { sessionStorage.setItem(sessionKey, JSON.stringify({ tab, filters, sort, order, search, page, archived: includeArchived })) } catch { /* storage unavailable */ }
+  }, [user?.id, sessionKey, tab, filters, sort, order, search, page, includeArchived])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [form, setForm] = useState<{ record: RecordItem | null } | null>(null)
   const [showImport, setShowImport] = useState(false)

@@ -92,3 +92,13 @@ run the matching previous images against it, verify health and sample records,
 then switch the local app. Preserve the failed database for investigation. A
 database restore loses writes after its backup; reconcile those before resuming.
 Do not run destructive pytest schema-reset fixtures against the app database.
+
+## Forgotten password (break glass)
+
+If nobody can sign in as a System Admin, an operator with shell access runs:
+
+```bash
+docker compose exec backend python -m app.tools.reset_password allen@aeqholdings.com
+```
+
+It prints a new temporary password once (Keepit asks for a new one at sign-in), signs the account out everywhere and records the reset in the audit log.

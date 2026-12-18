@@ -9,7 +9,7 @@ export const DOCUMENT_CATEGORIES = ['Invoice', 'Warranty', 'Purchase Order', 'Re
 export const VENDOR_CATEGORIES = ['Repair Shop', 'Laptop/Phone Distributor', 'Gadget Store', 'Electronics Store', 'Authorized Reseller', 'Computer Store', 'Mobile Store', 'Other'] as const
 export const GENDERS = ['Male', 'Female', 'Other'] as const
 
-export const SPEC_LABELS: Record<string, string> = { cpu: 'CPU', gpu: 'GPU', ram: 'RAM', storage: 'Storage', screenSize: 'Screen Size' }
+export const SPEC_LABELS: Record<string, string> = { cpu: 'CPU', gpu: 'GPU', ram: 'RAM', storage: 'Storage', screenSize: 'Screen Size', os: 'Operating System' }
 export const DEFAULT_SPEC_KEYS = Object.keys(SPEC_LABELS)
 export const specLabel = (key: string) => SPEC_LABELS[key] ?? key
 

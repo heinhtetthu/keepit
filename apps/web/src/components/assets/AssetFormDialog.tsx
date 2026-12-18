@@ -1,6 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Wand2 } from 'lucide-react'
-import { DEFAULT_SPEC_KEYS, errorMessage, specLabel, todayISO, useApi, useAssetMutation, useCurrency, useReference, useSerialSettings, useTemplates, type Asset, type AssetCreate } from '@workspace/core'
+import { DEFAULT_SPEC_KEYS, errorMessage, specLabel, specOptions, todayISO, useApi, useAssetMutation, useCurrency, useReference, useSerialSettings, useTemplates, type Asset, type AssetCreate } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,8 @@ export default function AssetFormDialog({ asset, onClose, onSaved }: { asset?: A
     warranty_end_date: asset.warranty_end_date, notes: asset.notes,
   } : { asset_type: '', specs: {}, currency: undefined })
   const [extraKey, setExtraKey] = useState('')
+  // Values already used in this workspace, offered first in each spec dropdown.
+  const { data: usedSpecs = {} } = useQuery({ queryKey: ['asset-spec-values'], queryFn: () => api.assets.specValues(), staleTime: 5 * 60_000 })
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   const specKeys = useMemo(() => {
@@ -65,7 +68,11 @@ export default function AssetFormDialog({ asset, onClose, onSaved }: { asset?: A
             )}
           </div>
         </Field>
-        <Field label="Location"><Combobox value={form.location ?? null} onChange={(v) => set('location', v)} options={opts('location')} allowCustom placeholder="Location" /></Field>
+        {asset && (asset.assignment_status === 'Assigned' || asset.assignment_status === 'Borrowed') ? (
+          <Field label="Location" hint="Assigned and borrowed assets are with a person, so they have no location.">
+            <Input disabled value={`With ${asset.assignment_status === 'Assigned' ? asset.employee?.name ?? 'the holder' : asset.borrower_name ?? 'the borrower'}`} />
+          </Field>
+        ) : <Field label="Location"><Combobox value={form.location ?? null} onChange={(v) => set('location', v)} options={opts('location')} allowCustom placeholder="Location" /></Field>}
         <Field label="Supplier"><Combobox value={form.supplier ?? null} onChange={(v) => set('supplier', v)} options={opts('vendor')} allowCustom placeholder="Vendor" /></Field>
         <Field label="Purchase date"><Input type="date" value={form.purchase_date ?? ''} max={todayISO()} onChange={(e) => set('purchase_date', e.target.value || null)} /></Field>
         <Field label="Warranty ends"><Input type="date" value={form.warranty_end_date ?? ''} onChange={(e) => set('warranty_end_date', e.target.value || null)} /></Field>
@@ -83,7 +90,9 @@ export default function AssetFormDialog({ asset, onClose, onSaved }: { asset?: A
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {specKeys.map((k) => (
             <Field key={k} label={specLabel(k)}>
-              <Input value={form.specs[k] ?? ''} onChange={(e) => set('specs', { ...form.specs, [k]: e.target.value })} />
+              <Combobox value={form.specs[k] || null} allowCustom placeholder={`Choose or type ${specLabel(k)}`} searchPlaceholder="Search or type a value…"
+                options={specOptions(k, usedSpecs[k] ?? []).map((v) => ({ value: v, label: v }))}
+                onChange={(v) => set('specs', { ...form.specs, [k]: v ?? '' })} />
             </Field>
           ))}
         </div>

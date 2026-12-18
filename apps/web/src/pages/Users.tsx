@@ -327,7 +327,7 @@ export default function Users() {
 
   const rowMenu = (u: UserRow) => (
     <RowMenu items={[
-      { label: 'Access', icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !canEdit },
+      { label: 'Access', icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !me?.is_superuser },  // only system administrators change access
       { label: 'Edit user', icon: <Pencil />, onSelect: () => openEdit(u), hidden: !canEdit },
       { label: 'Delete user', icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id,
         onSelect: () => { if (confirm(`Delete user "${u.name}"? This cannot be undone.`)) deleteMutation.mutate(u.id) } },

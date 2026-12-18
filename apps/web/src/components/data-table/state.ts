@@ -64,8 +64,8 @@ export function useTableState(o: TableStateOptions) {
     return () => clearTimeout(t)
   }, [query])
   useEffect(() => {
-    writeSession(sessionKey, { tab, filters, sort, order, extras, query, page, viewId })
-  }, [sessionKey, tab, filters, sort, order, extras, query, page, viewId])
+    if (userId) writeSession(sessionKey, { tab, filters, sort, order, extras, query, page, viewId })
+  }, [userId, sessionKey, tab, filters, sort, order, extras, query, page, viewId])
 
   const touch = () => { setPage(1); setViewId(null) }
   const setColumns = (next: string[]) => { setColumnsState(next); write(colKey, next) }

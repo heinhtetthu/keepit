@@ -1,9 +1,9 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Text, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Text, select, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
 from app.db.legacy import LegacyMixin, legacy_unique
@@ -136,3 +136,12 @@ class AssetSerialSetting(Base, TimestampMixin):
     next_number: Mapped[int] = mapped_column(BigInteger, default=1, nullable=False)
     # Pending number handed out by Generate, consumed when an asset is saved with it.
     reserved_number: Mapped[int | None] = mapped_column(BigInteger)
+
+
+# Who has a borrowed asset right now (read-only; the open borrow's borrower).
+Asset.borrower_name = column_property(
+    select(AssetBorrow.borrower_name)
+    .where(AssetBorrow.asset_id == Asset.id, AssetBorrow.returned_date.is_(None), AssetBorrow.deleted_at.is_(None))
+    .order_by(AssetBorrow.borrowed_date.desc(), AssetBorrow.id.desc())
+    .limit(1).correlate_except(AssetBorrow).scalar_subquery()
+)

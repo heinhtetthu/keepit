@@ -49,6 +49,8 @@ function toParams(f: FilterState): Record<string, string | undefined> {
 }
 
 const dash = <span className="text-gray-400">-</span>
+/** Assigned and borrowed assets are with a person, not at a location. */
+const withHolder = (a: Asset) => (a.assignment_status === 'Assigned' ? a.employee?.name ?? 'the holder' : a.assignment_status === 'Borrowed' ? a.borrower_name ?? 'the borrower' : null)
 const COLUMNS: Column<Asset>[] = [
   { id: 'asset', label: 'Asset', sort: 'brand', locked: true, render: (a) => <TitleCell title={[a.brand, a.model].filter(Boolean).join(' ') || a.asset_type} sub={a.serial_number ?? undefined} /> },
   { id: 'asset_type', label: 'Type', sort: 'asset_type', render: (a) => a.other_type_name || a.asset_type },
@@ -56,7 +58,7 @@ const COLUMNS: Column<Asset>[] = [
     ? <Link className="hover:text-primary hover:underline" to={`/employees/${a.employee.id}`} onClick={(e) => e.stopPropagation()}>{a.employee.name}</Link> : dash },
   { id: 'status', label: 'Status', sort: 'assignment_status', render: (a) => (
     <div className="flex gap-1"><AssignmentBadge status={a.assignment_status} />{a.condition_status !== 'Operational' && <ConditionBadge status={a.condition_status} />}</div>) },
-  { id: 'location', label: 'Location', sort: 'location', render: (a) => a.location || dash },
+  { id: 'location', label: 'Location', sort: 'location', render: (a) => withHolder(a) ? <span className="text-gray-500">With {withHolder(a)}</span> : a.location || dash },
   { id: 'warranty', label: 'Warranty', sort: 'warranty_end_date', render: (a) => {
     if (!a.warranty_end_date) return dash
     const left = daysUntil(a.warranty_end_date)

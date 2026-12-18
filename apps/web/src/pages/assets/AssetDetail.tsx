@@ -48,7 +48,7 @@ export default function AssetDetail() {
   const openBorrow = a.borrows.find((b) => !b.returned_date)
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="space-y-4">
       <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800"><ArrowLeft className="h-4 w-4" />Back</button>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0">
@@ -76,7 +76,8 @@ export default function AssetDetail() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2"><CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-3">
           <Info label="Holder">{a.employee ? <Link className="text-primary hover:underline" to={`/employees/${a.employee.id}`}>{a.employee.name}</Link> : '-'}</Info>
-          <Info label="Location">{a.location || '-'}</Info>
+          <Info label="Location">{a.assignment_status === 'Assigned' ? <span className="text-gray-500">With {a.employee?.name ?? 'the holder'}</span>
+            : a.assignment_status === 'Borrowed' ? <span className="text-gray-500">With {a.borrower_name ?? 'the borrower'}</span> : a.location || '-'}</Info>
           <Info label="Supplier">{a.supplier || '-'}</Info>
           <Info label="Purchased">{formatDate(a.purchase_date)}</Info>
           <Info label="Cost">{formatMoney(a.purchase_cost, a.currency)}</Info>

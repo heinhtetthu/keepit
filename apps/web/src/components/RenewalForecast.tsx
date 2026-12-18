@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useSessionState } from '@/lib/session-state'
+import { useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { CalendarClock, Download } from 'lucide-react'
@@ -119,9 +120,9 @@ const TAB_SORT: Record<string, [string, 'asc' | 'desc']> = { renewals: ['renewal
 export default function RenewalForecast({ recordTypes, picker }: { recordTypes: RecordType[]; picker?: ReactNode }) {
   const { hasPermission, user } = useAuthStore()
   const canLink = hasPermission('record.view')
-  const [months, setMonths] = useState(12)
-  const [start, setStart] = useState('')
-  const [repeat, setRepeat] = useState(true)
+  const [months, setMonths] = useSessionState('forecast-months', 12)
+  const [start, setStart] = useSessionState('forecast-start', '')
+  const [repeat, setRepeat] = useSessionState('forecast-repeat', true)
   const t = useTableState({ key: 'rpt-forecast', defaultSort: 'renewal_date', defaultTab: 'renewals',
     defaultColumns: ['renewal_date', 'type_name', 'business_unit', 'vendor', 'amount', 'basis', 'g_currency', 'g_amount', 'g_renewals'] })
   const params = { months, start: start || undefined, repeat_cycles: repeat }

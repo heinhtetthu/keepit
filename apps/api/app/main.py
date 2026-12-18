@@ -19,11 +19,17 @@ async def lifespan(app: FastAPI):
     yield
 
 
+# Interactive API docs and the public schema are for development only; production
+# does not hand out a map of the API (pnpm gen:api calls app.openapi() directly).
+_public_docs = settings.APP_ENV != "production"
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
     description="Generic Record Management & Renewal Platform API",
     lifespan=lifespan,
+    docs_url="/docs" if _public_docs else None,
+    redoc_url="/redoc" if _public_docs else None,
+    openapi_url="/openapi.json" if _public_docs else None,
 )
 
 app.add_middleware(

@@ -64,7 +64,7 @@ CATALOG = {
         ],
     },
     "workspace": {"title": "Workspace admin", "permissions": WORKSPACE_ADMIN,
-                  "description": "Manage users and their access, workspace settings, currency, notifications and system health. On its own it does not open assets or records."},
+                  "description": "Manage users (their details, not their access), workspace settings, currency, Telegram and digest settings, and system health. On its own it does not open assets, records or reminder deliveries; only a system administrator changes access."},
     "assistant": {"title": "AI assistant", "permissions": ASSISTANT,
                   "description": "May send questions to the configured AI provider. Built-in assistant answers work for everyone."},
     "superuser": {"title": "System administrator",

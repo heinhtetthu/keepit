@@ -1,3 +1,4 @@
+import { useSessionState } from '@/lib/session-state'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
@@ -69,7 +70,7 @@ const ActivePill = ({ active, off = 'Paused' }: { active: boolean; off?: string 
 export default function Notifications() {
   const qc = useQueryClient()
   const { hasPermission, user } = useAuthStore()
-  const [section, setSection] = useState<Section>('activity')
+  const [section, setSection] = useSessionState<Section>('notifications-section', 'activity')
   const [recipientForm, setRecipientForm] = useState<NotificationRecipient | 'new' | null>(null)
   const [botForm, setBotForm] = useState<TelegramBot | 'new' | null>(null)
   const canManageBots = hasPermission('reminder.create')

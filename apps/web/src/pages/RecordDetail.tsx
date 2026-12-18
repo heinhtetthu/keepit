@@ -182,7 +182,7 @@ export default function RecordDetail() {
   const shownHistoryTab = !tracked && historyTab === 'ownership' ? 'renewals' : historyTab
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-4">
       {record.archived && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
           This record is archived and hidden from normal lists.

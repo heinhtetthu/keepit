@@ -1,5 +1,6 @@
 ﻿import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useRememberedParams } from '@/lib/session-state'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlarmClock, BellRing, CalendarRange, ListChecks, Repeat, TriangleAlert, type LucideIcon } from 'lucide-react'
 import api from '@/lib/api'
@@ -20,6 +21,7 @@ export default function Renewals() {
   const qc = useQueryClient()
   const { hasPermission, user } = useAuthStore()
   const [sp, setSp] = useSearchParams()
+  useRememberedParams('renewals', ['tab', 'type'])
   const canSeeRecords = hasPermission('record.view')
   const section: Section = sp.get('tab') === 'rules' || !canSeeRecords ? 'rules' : 'upcoming'
   const typeParam = Number(sp.get('type')) || null

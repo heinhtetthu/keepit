@@ -4,7 +4,7 @@ from datetime import date, datetime
 from types import SimpleNamespace
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_permission, require_superuser
+from app.api.deps import require_any_permission, require_permission, require_superuser
 from app.db.session import get_db
 from app.models.reminder import ReminderRule
 from app.schemas.common import PaginatedResponse
@@ -183,7 +183,9 @@ async def send_test(recipient_id: int, db: AsyncSession = Depends(get_db, scope=
 
 
 @router.get("/bots", response_model=list[TelegramBotResponse])
-async def list_bots(active_only: bool = False, db: AsyncSession = Depends(get_db, scope="function"), _=Depends(require_permission("notification.view"))):
+async def list_bots(active_only: bool = False, db: AsyncSession = Depends(get_db, scope="function"),
+                    _=Depends(require_any_permission("notification.view", "settings.view"))):
+    """Bot names (tokens are masked). Also read by Settings for the asset digest bot."""
     return await reminder_service.get_bots(db, active_only)
 
 

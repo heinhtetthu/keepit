@@ -79,15 +79,18 @@ const ROUTE_PERMISSIONS: { path: string; permission: string | null }[] = [
 ]
 
 function useFirstAllowedPath() {
+  // Subscribe to the user so the answer updates once their permissions have loaded.
+  const user = useAuthStore((s) => s.user)
   const hasPermission = useAuthStore((s) => s.hasPermission)
+  if (!user) return null
   const first = ROUTE_PERMISSIONS.find((r) => !r.permission || hasPermission(r.permission))
   return first?.path || '/settings'
 }
 
-/** Sends the user to the first page they are allowed to open. */
+/** Sends the user to the first page they are allowed to open (once they have loaded). */
 function HomeRedirect() {
   const firstAllowed = useFirstAllowedPath()
-  return <Navigate to={firstAllowed} replace />
+  return firstAllowed ? <Navigate to={firstAllowed} replace /> : null
 }
 
 /** Hides a route entirely when the signed-in user lacks its permission. */
@@ -95,8 +98,10 @@ function RequirePermission({ permission, children }: { permission: string | stri
   const allowed = useAuthStore(({ hasPermission }) => !permission || (Array.isArray(permission) ? permission.some(hasPermission) : hasPermission(permission)))
   const navigate = useNavigate()
   const firstAllowed = useFirstAllowedPath()
+  const loaded = useAuthStore((s) => !!s.user)
 
   if (allowed) return <>{children}</>
+  if (!loaded) return null  // permissions not loaded yet: don't flash "Access denied"
 
   return (
     <div className="mx-auto mt-12 max-w-md rounded-lg border bg-white p-6 text-center shadow-sm">
@@ -104,7 +109,7 @@ function RequirePermission({ permission, children }: { permission: string | stri
       <p className="mt-1.5 text-sm text-gray-500">You don&apos;t have permission to view this page.</p>
       <button
         className="mt-4 rounded-md border border-input bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-        onClick={() => navigate(firstAllowed)}
+        onClick={() => navigate(firstAllowed ?? '/settings')}
       >
         Go back
       </button>

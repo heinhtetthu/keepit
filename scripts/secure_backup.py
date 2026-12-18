@@ -124,6 +124,15 @@ def verify(source):
         run('psql', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', f'DROP DATABASE IF EXISTS {database} WITH (FORCE)')
 
 
+def _due(interval: int) -> bool:
+    """True when no backup has succeeded within `interval` seconds."""
+    try:
+        last = datetime.fromisoformat(json.loads((ROOT / 'status.json').read_text())['last_success'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
+    return (datetime.now(timezone.utc) - last).total_seconds() >= interval
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--loop', action='store_true')
@@ -138,20 +147,25 @@ def main():
         restore(args.restore, args.database)
         print('Restore completed with integrity and SQL error checks.')
         return
+    interval = int(os.getenv('BACKUP_INTERVAL_SECONDS', '86400'))
+    check = int(os.getenv('BACKUP_CHECK_SECONDS', '900'))
     while True:
-        try:
-            result = backup()
-            if args.verify or args.loop:
-                verify(result)
-        except Exception as exc:
-            # Avoid provider/environment messages containing credentials.
-            state(error=type(exc).__name__, last_failure=datetime.now(timezone.utc).isoformat())
-            if not args.loop:
-                raise RuntimeError('Backup/restore verification failed; inspect local service logs') from None
-            print('Backup/restore verification failed:', type(exc).__name__, flush=True)
+        # The loop wakes every `check` seconds and backs up once `interval` has passed since the
+        # last success by the wall clock, so a sleeping laptop or a failed attempt never skips days.
+        if not args.loop or _due(interval):
+            try:
+                result = backup()
+                if args.verify or args.loop:
+                    verify(result)
+            except Exception as exc:
+                # Avoid provider/environment messages containing credentials.
+                state(error=type(exc).__name__, last_failure=datetime.now(timezone.utc).isoformat())
+                if not args.loop:
+                    raise RuntimeError('Backup/restore verification failed; inspect local service logs') from None
+                print('Backup/restore verification failed:', type(exc).__name__, flush=True)
         if not args.loop:
             break
-        time.sleep(int(os.getenv('BACKUP_INTERVAL_SECONDS', '86400')))
+        time.sleep(check)
 
 
 if __name__ == '__main__':

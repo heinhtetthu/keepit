@@ -298,3 +298,40 @@ async def test_report_totals_use_rate_of_the_day(client):
     assert tile["value"] == 10 * 2000 + 5 * 3000 and tile["currency"] == "MMK"
     assert tile["hint"] == "1 cost left out: no exchange rate"
     assert any(t["label"] == "Available" for t in inv["summary"])
+
+
+async def test_assigned_asset_has_no_location(client):
+    h = await _login(client)
+    emp = await _employee(client, h, name="Loc Holder")
+    a = await _asset(client, h, serial_number="LOC-1", location="Head Office")
+    assert a["location"] == "Head Office"
+    r = await client.post(f"/api/v1/assets/{a['id']}/assign", json={"employee_id": emp["id"], "location": "Ignored"}, headers=h)
+    assert r.status_code == 200 and r.json()["location"] is None
+    r = await client.patch(f"/api/v1/assets/{a['id']}", json={"location": "Store room"}, headers=h)
+    assert r.json()["location"] is None
+    r = await client.post(f"/api/v1/assets/{a['id']}/assign", json={"employee_id": None, "location": "Store room"}, headers=h)
+    assert r.json()["assignment_status"] == "Unassigned" and r.json()["location"] == "Store room"
+    b = await _asset(client, h, serial_number="LOC-2", location="Head Office", employee_id=emp["id"])
+    assert b["location"] is None
+
+
+async def test_borrowed_asset_shows_borrower_not_location(client):
+    h = await _login(client)
+    a = await _asset(client, h, serial_number="BRW-1", location="Store room")
+    b = await client.post("/api/v1/borrows", json={"asset_id": a["id"], "borrower_name": "Guest Visitor", "borrowed_date": TODAY.isoformat()}, headers=h)
+    assert b.status_code == 201, b.text
+    got = (await client.get(f"/api/v1/assets/{a['id']}", headers=h)).json()
+    assert got["assignment_status"] == "Borrowed" and got["location"] is None and got["borrower_name"] == "Guest Visitor"
+    listed = next(x for x in (await client.get("/api/v1/assets", params={"q": "BRW-1"}, headers=h)).json()["items"])
+    assert listed["borrower_name"] == "Guest Visitor"
+    assert (await client.post(f"/api/v1/borrows/{b.json()['id']}/return", json={}, headers=h)).status_code == 200
+    assert (await client.get(f"/api/v1/assets/{a['id']}", headers=h)).json()["borrower_name"] is None
+
+
+async def test_spec_values_for_dropdowns(client):
+    h = await _login(client)
+    await _asset(client, h, serial_number="SPEC-1", specs={"cpu": "Intel Core i5-1235U", "ram": "16GB"})
+    await _asset(client, h, serial_number="SPEC-2", specs={"cpu": "Intel Core i5-1235U", "ram": " "})
+    await _asset(client, h, serial_number="SPEC-3", specs={"cpu": "Apple M3"})
+    vals = (await client.get("/api/v1/assets/spec-values", headers=h)).json()
+    assert vals["cpu"][0] == "Intel Core i5-1235U" and "Apple M3" in vals["cpu"] and vals["ram"] == ["16GB"]

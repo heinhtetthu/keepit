@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { useRememberedParams } from '@/lib/session-state'
 import { Users } from 'lucide-react'
 import EmployeesPanel, { type EmployeesSection } from '../Employees'
 import { useCan } from '@/components/assets/shared'
@@ -14,6 +15,7 @@ const SECTIONS: { key: EmployeesSection; label: string }[] = [
 export default function EmployeesPage() {
   const can = useCan()
   const [sp, setSp] = useSearchParams()
+  useRememberedParams('employees-page', ['tab'])
   const manage = can('employee.manage')
   const asked = sp.get('tab') as EmployeesSection | null
   const tab: EmployeesSection = manage && asked && SECTIONS.some((s) => s.key === asked) ? asked : 'employees'
@@ -34,7 +36,7 @@ export default function EmployeesPage() {
         {manage && (
           <div role="tablist" className="flex rounded-lg bg-gray-100 p-1 text-sm">
             {SECTIONS.map((s) => (
-              <button key={s.key} role="tab" aria-selected={tab === s.key} onClick={() => setSp(s.key === 'employees' ? {} : { tab: s.key }, { replace: true })}
+              <button key={s.key} role="tab" aria-selected={tab === s.key} onClick={() => setSp({ tab: s.key }, { replace: true })}
                 className={cn('press whitespace-nowrap rounded-md px-3 py-1.5 font-medium', tab === s.key ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>
                 {s.label}
               </button>

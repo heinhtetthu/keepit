@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import { CoreProvider } from '@workspace/core'
 import App from './App'
+import ErrorBoundary from './components/ErrorBoundary'
 import { coreApi } from './lib/core'
 import '@fontsource-variable/inter'
 import './index.css'
@@ -26,7 +27,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <CoreProvider api={coreApi}>
         <BrowserRouter>
-          <App />
+          <ErrorBoundary><App /></ErrorBoundary>
         </BrowserRouter>
       </CoreProvider>
     </QueryClientProvider>

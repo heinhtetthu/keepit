@@ -1,3 +1,4 @@
+import { useSessionState } from '@/lib/session-state'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -231,7 +232,7 @@ function EmployeeDirectory() {
 interface MasterRow { id: number; name: string; active: boolean; employees: number }
 
 /** Simple master list (business units, departments): add, rename inline, switch on/off, delete. */
-function MasterListTable({ noun, icon, rows, loading, error, withActive, onSave, onDelete, deleteNote }: {
+function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive, onSave, onDelete, deleteNote }: {
   listKey: string
   noun: string
   icon: ReactNode
@@ -245,7 +246,7 @@ function MasterListTable({ noun, icon, rows, loading, error, withActive, onSave,
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [adding, setAdding] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useSessionState(`${listKey}-search`, '')
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const lower = noun.toLowerCase()

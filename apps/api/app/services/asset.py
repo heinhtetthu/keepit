@@ -139,6 +139,18 @@ async def list_assets(db: AsyncSession, f: "s.AssetFilters", *, sort: str = "cre
             "total_pages": max(1, ceil(total / page_size))}
 
 
+async def spec_values(db: AsyncSession) -> dict[str, list[str]]:
+    """Distinct spec values per key across live assets, most used first."""
+    from sqlalchemy import text as sql
+    rows = (await db.execute(sql(
+        "SELECT s.key, s.value, count(*) AS n FROM assets a, jsonb_each_text(a.specs) AS s(key, value) "
+        "WHERE a.deleted_at IS NULL AND btrim(s.value) <> '' GROUP BY s.key, s.value ORDER BY s.key, n DESC, s.value"))).all()
+    out: dict[str, list[str]] = {}
+    for key, value, _ in rows:
+        out.setdefault(key, []).append(value.strip())
+    return out
+
+
 async def asset_summary(db: AsyncSession) -> dict[str, int]:
     """Counts behind the asset list's preset tabs."""
     from datetime import timedelta
@@ -325,6 +337,8 @@ async def update_asset(db: AsyncSession, asset_id: int, data: s.AssetUpdate, use
         setattr(asset, k, v)
     if changes.get("condition_status") == "Written-Off" and asset.employee_id:
         await _close_assignment(db, asset, _today(), user_id)
+    if asset.assignment_status in ("Assigned", "Borrowed"):
+        asset.location = None  # with its holder or borrower
     await db.flush()
     if "serial_number" in changes:
         await _consume_serial(db, asset.asset_type, asset.serial_number)
@@ -368,6 +382,7 @@ async def _open_assignment(db: AsyncSession, asset: Asset, emp: Employee, on: da
                            assigned_from=on, remark=remark, created_by=user_id))
     asset.employee_id = emp.id
     asset.assignment_status = "Assigned"
+    asset.location = None  # an assigned asset is with its holder, not at a location
 
 
 async def assign_asset(db: AsyncSession, asset_id: int, data: s.AssignRequest, user_id: int, audit: bool = True) -> Asset:
@@ -390,8 +405,8 @@ async def assign_asset(db: AsyncSession, asset_id: int, data: s.AssignRequest, u
             raise ValidationException("Cannot assign to an inactive employee")
         await _open_assignment(db, asset, emp, on, data.remark, user_id)
         new_holder = emp.name
-    if data.location is not None:
-        asset.location = data.location or None
+    if data.location is not None and not new_holder:
+        asset.location = data.location or None  # where an unassigned asset is kept now
     await db.flush()
     if audit:
         action = "asset.assign" if new_holder else "asset.unassign"
@@ -599,6 +614,7 @@ async def create_borrow(db: AsyncSession, data: s.BorrowCreate, user_id: int) ->
     db.add(row)
     if asset:
         asset.assignment_status = "Borrowed"
+        asset.location = None  # with the borrower
     await db.flush()
     await log_audit(db, "borrow.create", "borrow", row.id, row.item_name,
                     new_values={"borrower": row.borrower_name, "asset_id": row.asset_id,
@@ -693,6 +709,7 @@ async def update_borrow(db: AsyncSession, borrow_id: int, data: s.BorrowUpdate, 
         if target.assignment_status != "Unassigned" or target.condition_status != "Operational":
             raise ValidationException("That asset is not available to lend: it is assigned, borrowed, in repair or written off")
         target.assignment_status = "Borrowed"
+        target.location = None  # with the borrower
     for k, v in changes.items():
         setattr(row, k, v)
     await db.flush()
@@ -742,6 +759,8 @@ async def restore_borrow(db: AsyncSession, borrow_id: int, user_id: int) -> Asse
             raise ConflictException("The asset is no longer available; mark the entry returned first")
         if asset:
             asset.assignment_status = "Borrowed"
+            asset.location = None  # with the borrower
+        asset.location = None  # with the borrower
     row.deleted_at = None
     await log_audit(db, "borrow.restore", "borrow", row.id, row.item_name, user_id=user_id)
     return row

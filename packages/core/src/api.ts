@@ -13,6 +13,7 @@ export function createApi(t: Transport) {
     assets: {
       list: (params: QueryParams = {}) => get<T.Page<T.Asset>>('/assets', params),
       tabCounts: () => get<T.AssetTabCounts>('/assets/summary'),
+      specValues: () => get<Record<string, string[]>>('/assets/spec-values'),
       get: (id: number) => get<T.AssetDetail>(`/assets/${id}`),
       create: (body: T.AssetCreate) => post<T.Asset>('/assets', body),
       update: (id: number, body: T.AssetUpdate) => patch<T.Asset>(`/assets/${id}`, body),

@@ -162,3 +162,18 @@ async def test_purge_right_after_delete_with_fresh_backup(client, monkeypatch):
     from app.models.record import Record
     async with AsyncSessionLocal() as db:
         assert await db.get(Record, rid) is None
+
+
+async def test_break_glass_password_reset(client, capsys):
+    from app.tools.reset_password import main as reset
+    token = (await login(client)).json()['access_token']
+    headers = {'Authorization': f'Bearer {token}'}
+    assert await reset('admin') == 0
+    out = capsys.readouterr().out
+    temp = next(line.strip() for line in out.splitlines() if line.strip().startswith('Kp-'))
+    assert (await client.get('/api/v1/auth/me', headers=headers)).status_code == 401  # old sessions revoked
+    r = await client.post('/api/v1/auth/login', json={'identifier': 'admin', 'password': temp})
+    assert r.status_code == 200
+    me = await client.get('/api/v1/auth/me', headers={'Authorization': f"Bearer {r.json()['access_token']}"})
+    assert me.json()['must_change_password'] is True
+    assert await reset('nobody-here') == 1

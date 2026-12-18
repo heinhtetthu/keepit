@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `python -m app.tools.reset_password <email-or-username>`: break-glass password reset from the server shell (new temporary password, must be changed at next sign-in, other sessions revoked, audited).
 - Daily exchange rate history (`exchange_rates`, migration `0008_exchange_rate_history`): record rates per day, see trends and change, edit or delete entries, convert with the rate of any date (`/settings/exchange-rates`).
 - `scripts/import_legacy.py`: one-off import of the AssetWise and Renewly backups (see `docs/data-migration-notes.md`).
 - One shared table kit (`apps/web/src/components/data-table`: DataTable, TableToolbar, TableTabs, useTableState, filter helpers) now used by every list: assets, employees, business units, departments, IT logs, documents, notifications, record types, quick actions, reports, renewals, reminder rules, audit logs, auto-renewals, trash and users. Each has the records-style filter side panel, sort, column picker, saved views (any `scope`), rows per page (default 10) and a footer directly under the last row.
@@ -21,6 +22,17 @@
 - AI document extraction (endpoints, dialog, `extraction.run` permission, `extraction_runs` table via migration `0006_remove_extraction`, `pypdf`). The AI provider setting is now only for the assistant.
 
 ### Changed
+- Borrowed assets also have no location; lists, the asset page and the form show "With <holder or borrower>" (migration `0010_borrowed_assets_no_location`, `borrower_name` on assets).
+- Asset specs are searchable dropdowns: values already used plus a built-in catalogue of CPUs, GPUs, RAM, storage, screen sizes and operating systems (`GET /assets/spec-values`); custom values still allowed.
+- Searchable dropdowns focus their search box as soon as they open.
+- Backups run once a day by the wall clock (checked every 15 minutes), so a sleeping machine or a failed attempt no longer skips days; Postgres restarts automatically.
+- Production hides the interactive API docs and schema.
+- A crash on one page shows a recovery screen instead of a blank app, and a banner appears while the server or network is unreachable.
+- `cross-spawn` pinned to a patched version.
+- Assigned assets have no location (they are with the holder); assigning clears it and migration `0009_assigned_assets_no_location` cleans existing data.
+- Detail pages (asset, record, employee) use the same full-width padding as list pages.
+- Every page remembers its tab, report, period and search for the browser session, including tabs kept in the address bar.
+- Only system administrators see the Access action; Settings can read bot names for the asset digest; the start page and protected pages wait for the user to load.
 - Employees: Business units and Departments are a simple list (add, inline rename, switch, delete); Import and Add employee sit on the far right and Views sits next to Columns (`TableToolbar` gains `actions`).
 - Exchange rates no longer show errors before you type.
 - Browser smoke checks follow the current record list, Trash and two-factor screens.

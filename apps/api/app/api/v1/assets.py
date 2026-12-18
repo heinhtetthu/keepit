@@ -23,6 +23,12 @@ async def list_assets(
     return await svc.list_assets(db, filters, sort=sort, order=order, page=page, page_size=page_size)
 
 
+@router.get("/spec-values")
+async def spec_values(db: AsyncSession = DB, user=Depends(require_permission("asset.view"))) -> dict[str, list[str]]:
+    """Every specification value already used, per key, most used first (for the spec dropdowns)."""
+    return await svc.spec_values(db)
+
+
 @router.get("/summary", response_model=s.AssetTabCounts)
 async def asset_summary(db: AsyncSession = DB, user=Depends(require_permission("asset.view"))):
     return await svc.asset_summary(db)

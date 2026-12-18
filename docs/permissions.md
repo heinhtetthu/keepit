@@ -36,7 +36,7 @@ The level sets the **most** a person may do. Each record type is then Hidden, Vi
 
 | Switch | Grants |
 |---|---|
-| Workspace admin | Users, workspace settings, currency, notifications, system health. It doesn't open assets or records by itself. |
+| Workspace admin | Users (details, not access), workspace settings, currency, Telegram and digest settings, system health. It doesn't open assets, records or the reminder delivery log by itself. |
 | AI assistant | May send open-ended questions to the configured AI provider. Built-in answers work for everyone. |
 | System administrator | Everything, including every record type, audit logs, purging and history corrections. |
 

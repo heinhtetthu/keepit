@@ -488,6 +488,17 @@
       "title": "Assignments",
       "type": "array"
      },
+     "borrower_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Borrower Name"
+     },
      "borrows": {
       "items": {
        "$ref": "#/components/schemas/BorrowResponse"
@@ -802,6 +813,17 @@
       ],
       "title": "Assignment Status",
       "type": "string"
+     },
+     "borrower_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Borrower Name"
      },
      "brand": {
       "anyOf": [
@@ -10449,6 +10471,40 @@
     ]
    }
   },
+  "/api/v1/assets/spec-values": {
+   "get": {
+    "description": "Every specification value already used, per key, most used first (for the spec dropdowns).",
+    "operationId": "spec_values_api_v1_assets_spec_values_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "title": "Response Spec Values Api V1 Assets Spec Values Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Spec Values",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
   "/api/v1/assets/summary": {
    "get": {
     "operationId": "asset_summary_api_v1_assets_summary_get",
@@ -17120,6 +17176,7 @@
   },
   "/api/v1/reminders/bots": {
    "get": {
+    "description": "Bot names (tokens are masked). Also read by Settings for the asset digest bot.",
     "operationId": "list_bots_api_v1_reminders_bots_get",
     "parameters": [
      {

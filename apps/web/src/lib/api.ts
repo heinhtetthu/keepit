@@ -17,9 +17,19 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Tell the UI when the server is unreachable (network error or gateway/unavailable) and when it is back.
+let serverDown = false
+const markServer = (down: boolean) => {
+  if (down === serverDown) return
+  serverDown = down
+  window.dispatchEvent(new Event(down ? 'keepit:server-down' : 'keepit:server-up'))
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => { markServer(false); return response },
   async (error) => {
+    const status = error.response?.status
+    markServer(!error.response ? error.code !== 'ERR_CANCELED' : status === 502 || status === 503 || status === 504)
     // FastAPI returns {"detail": {"error": {...}}} - normalize for the UI readers.
     const body = error.response?.data
     if (body && typeof body === 'object' && body?.detail?.error?.message) {

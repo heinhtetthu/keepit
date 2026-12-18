@@ -28,7 +28,7 @@ export default function EmployeeDetail() {
   const e = data.employee
   const extra = e as { department?: string | null; country?: string | null }
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="space-y-4">
       <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800"><ArrowLeft className="h-4 w-4" />Back</button>
       <Card><CardContent className="flex flex-wrap items-center gap-4 p-4">
         <Avatar name={e.name} size="lg" />
