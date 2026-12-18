@@ -16,6 +16,7 @@ const EmployeeDetail = lazy(() => import('./pages/assets/EmployeeDetail'))
 const EmployeesPage = lazy(() => import('./pages/assets/EmployeesPage'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const Signup = lazy(() => import('./pages/Signup'))
+const AcceptInvite = lazy(() => import('./pages/AcceptInvite'))
 const VerifyEmail = lazy(() => import('./pages/Signup').then((m) => ({ default: m.VerifyEmail })))
 const Records = lazy(() => import('./pages/Records'))
 const RecordDetail = lazy(() => import('./pages/RecordDetail'))
@@ -132,7 +133,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/accept-invite" element={<ResetPassword />} />
+        <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>

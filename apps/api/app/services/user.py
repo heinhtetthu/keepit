@@ -54,14 +54,26 @@ async def update_profile(db: AsyncSession, user: User, data) -> User:
 
 
 async def email_taken(db: AsyncSession, email: str, except_id: int | None = None) -> bool:
-    """Emails identify an account across every workspace, but a workspace can only
-    see its own users; a database function answers yes/no for all of them."""
+    """Is this email used by anyone, in any workspace? (A workspace can only see its
+    own users; a database function answers yes/no for all of them.)"""
     return bool((await db.execute(select(func.keepit_email_taken(email, except_id)))).scalar())
 
 
+async def _email_in_workspace(db: AsyncSession, email: str, except_id: int | None = None) -> bool:
+    q = select(User.id).where(User.workspace_id == current_workspace_id(db), func.lower(User.email) == email.lower())
+    if except_id:
+        q = q.where(User.id != except_id)
+    return (await db.execute(q)).first() is not None
+
+
 async def create_user(db: AsyncSession, data: UserCreate) -> User:
-    if await email_taken(db, data.email):
-        raise ConflictException("Email already registered")
+    from app.services.identity import used_elsewhere
+    data.email = data.email.strip().lower()
+    if await _email_in_workspace(db, data.email):
+        raise ConflictException("Someone in this workspace already uses that email")
+    if data.password and await used_elsewhere(db, data.email, current_workspace_id(db)):
+        # They have their own Keepit password; they join by accepting an invitation.
+        raise ConflictException("This person already uses Keepit in another workspace. Leave the password blank to invite them.")
     existing_name = await db.execute(select(User).where(User.workspace_id == current_workspace_id(db), User.username == data.username))
     if existing_name.scalar_one_or_none():
         raise ConflictException(f"Username '{data.username}' is already taken")
@@ -85,10 +97,14 @@ async def update_user(db: AsyncSession, user_id: int, data: UserUpdate) -> User:
     user = await get_user(db, user_id)
     await db.refresh(user, with_for_update=True)
     user.session_version += 1
-    if data.email and data.email != user.email:
+    from app.services.identity import used_elsewhere
+    shared = await used_elsewhere(db, user.email, user.workspace_id)
+    if data.email and data.email.strip().lower() != user.email.lower():
+        if shared:
+            raise ConflictException("This person also uses Keepit in another workspace, so only they can change their email.")
         if await email_taken(db, data.email, except_id=user_id):
-            raise ConflictException("Email already registered")
-        user.email = data.email
+            raise ConflictException("That email already has a Keepit account. Add them by invitation instead.")
+        user.email = data.email.strip().lower()
     if data.username and data.username != user.username:
         existing_name = await db.execute(select(User).where(User.workspace_id == user.workspace_id, User.username == data.username, User.id != user_id))
         if existing_name.scalar_one_or_none():
@@ -99,6 +115,8 @@ async def update_user(db: AsyncSession, user_id: int, data: UserUpdate) -> User:
     if data.is_active is not None:
         user.is_active = data.is_active
     if data.password is not None:
+        if shared:
+            raise ConflictException("This person also uses Keepit in another workspace, so they manage their own password.")
         user.hashed_password = hash_password(data.password)
         # An admin-set password is temporary: the user must choose their own.
         user.must_change_password = True
@@ -120,10 +138,14 @@ async def change_password(db: AsyncSession, user_id: int, current_password: str,
     user = result.scalar_one_or_none()
     if not user or not verify_password(current_password, user.hashed_password):
         raise ConflictException("Current password is incorrect")
+    old_hash = user.hashed_password
     user.hashed_password = hash_password(new_password)
     user.must_change_password = False
     user.session_version += 1
     await db.flush()
+    # The same password in every workspace this person belongs to.
+    from app.services.identity import sync_identity
+    await sync_identity(db, user, old_hash=old_hash, sign_out=True)
 
 
 async def delete_user(db: AsyncSession, user_id: int) -> None:

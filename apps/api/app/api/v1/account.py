@@ -8,7 +8,7 @@ from html import escape
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from webauthn import (generate_authentication_options, generate_registration_options, options_to_json,
@@ -170,7 +170,10 @@ async def request_password_reset(data: ResetRequest, request: Request, db: Async
     await limit(db, f"reset-ip:{ip}", maximum=20)
     await limit(db, f"reset-account:{data.email.lower()}", maximum=5)
     s = get_settings()
-    user = (await db.execute(select(User).where(func.lower(User.email) == data.email.lower()))).scalar_one_or_none()
+    # One email may belong to several workspaces; the reset applies to all of them.
+    from app.services.identity import rows_for_email
+    rows = await rows_for_email(db, data.email)
+    user = next((r for r in rows if r.is_active and not r.invitation_pending), None) or next((r for r in rows if r.is_active), None)
     if user and user.is_active:
         raw = secrets.token_urlsafe(32)
         await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
@@ -202,6 +205,9 @@ async def confirm_password_reset(data: ResetConfirm, request: Request, db: Async
     user.invitation_pending = False
     user.session_version += 1  # sign out everywhere
     row.used_at = datetime.now(timezone.utc)
+    # The link proves they own the email: the new password applies in every workspace they belong to.
+    from app.services.identity import sync_identity
+    await sync_identity(db, user, old_hash=None, everywhere=True, sign_out=True)
     await use_workspace(db, user.workspace_id)
     if accepting:
         await log_audit(db, "user.invite_accept", "user", user.id, user.email, user_id=user.id, details="Invitation accepted")

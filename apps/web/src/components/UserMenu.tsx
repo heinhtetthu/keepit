@@ -5,6 +5,7 @@ import { ThemeSegmented } from './ThemeToggle'
 import Popover from '@/components/ui/popover'
 import api from '@/lib/api'
 import { useAuthStore } from '../store/auth'
+import WorkspaceSwitcher from './WorkspaceSwitcher'
 
 /** Top-bar user profile menu: My Profile · Change password · Sign out. */
 export default function UserMenu() {
@@ -26,7 +27,7 @@ export default function UserMenu() {
   return (
     <Popover
       align="right"
-      panelClassName="w-64 p-1.5"
+      panelClassName="w-72 p-1.5"
       trigger={
         <button
           className="press ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-gradient text-primary-foreground ring-2 ring-transparent transition-shadow hover:ring-primary/30"
@@ -51,6 +52,7 @@ export default function UserMenu() {
             <p className="truncate text-xs text-gray-500">{user?.email}</p>
             <ThemeSegmented className="mt-2.5" />
           </div>
+          <WorkspaceSwitcher close={close} />
           {/* Account-level settings - available to every signed-in user */}
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"

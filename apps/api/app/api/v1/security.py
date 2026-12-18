@@ -76,6 +76,8 @@ async def enable(data: Verify, response: Response, request: Request, db: AsyncSe
     from sqlalchemy import update
     await db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != request.state.session_id).values(revoked_at=datetime.now(timezone.utc)))
     response.headers['Cache-Control'] = 'no-store'
+    from app.services.identity import sync_identity
+    await sync_identity(db, user, old_hash=user.hashed_password, sign_out=True)  # same authenticator in every workspace
     await log_audit(db, 'mfa.enable', 'user', user.id, user_id=user.id)
     return {'enabled': True, 'recovery_codes': codes}
 
@@ -93,5 +95,7 @@ async def disable(data: Verify, request: Request, db: AsyncSession = Depends(get
     from app.models.session import AuthSession
     from sqlalchemy import update
     await db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != request.state.session_id).values(revoked_at=datetime.now(timezone.utc)))
+    from app.services.identity import sync_identity
+    await sync_identity(db, user, old_hash=user.hashed_password, sign_out=True)
     await log_audit(db, 'mfa.disable', 'user', user.id, user_id=user.id)
     return {'enabled': False}

@@ -90,6 +90,40 @@
     "title": "AISettings",
     "type": "object"
    },
+   "AcceptIn": {
+    "properties": {
+     "otp": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Otp"
+     },
+     "password": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "AcceptIn",
+    "type": "object"
+   },
    "AccessProfile": {
     "properties": {
      "assets": {
@@ -4892,6 +4926,17 @@
       "minLength": 1,
       "title": "Password",
       "type": "string"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
      }
     },
     "required": [
@@ -5258,6 +5303,21 @@
      }
     },
     "title": "MessageTemplateUpdate",
+    "type": "object"
+   },
+   "NewWorkspaceIn": {
+    "properties": {
+     "company_name": {
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Company Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "company_name"
+    ],
+    "title": "NewWorkspaceIn",
     "type": "object"
    },
    "NotificationRecipientCreate": {
@@ -8860,6 +8920,19 @@
     "title": "SwapRequest",
     "type": "object"
    },
+   "SwitchIn": {
+    "properties": {
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "workspace_id"
+    ],
+    "title": "SwitchIn",
+    "type": "object"
+   },
    "TelegramBotCreate": {
     "properties": {
      "active": {
@@ -9505,7 +9578,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.0.0"
+  "version": "3.1.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -12285,6 +12358,89 @@
     ]
    }
   },
+  "/api/v1/auth/invitations/accept": {
+   "post": {
+    "description": "Accept: new people choose a password; people who already use Keepit confirm\ntheirs (and their authenticator), and keep it. Signs them into the workspace.",
+    "operationId": "accept_invitation_api_v1_auth_invitations_accept_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AcceptIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept Invitation",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/invitations/{token}": {
+   "get": {
+    "description": "What the accept page shows: which workspace, and whether they already have an account.",
+    "operationId": "invitation_api_v1_auth_invitations__token__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invitation",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
   "/api/v1/auth/login": {
    "post": {
     "operationId": "login_api_v1_auth_login_post",
@@ -12768,6 +12924,123 @@
      }
     },
     "summary": "Status",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/switch-workspace": {
+   "post": {
+    "description": "Sign into another of this person's workspaces (a new session there).",
+    "operationId": "switch_workspace_api_v1_auth_switch_workspace_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SwitchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Switch Workspace",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/workspaces": {
+   "get": {
+    "description": "Every workspace this person belongs to; ``current`` marks the one in use.",
+    "operationId": "my_workspaces_api_v1_auth_workspaces_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "My Workspaces",
+    "tags": [
+     "auth"
+    ]
+   },
+   "post": {
+    "description": "Create another Free workspace with the signed-in person as its admin, and switch to it.",
+    "operationId": "create_my_workspace_api_v1_auth_workspaces_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewWorkspaceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create My Workspace",
     "tags": [
      "auth"
     ]

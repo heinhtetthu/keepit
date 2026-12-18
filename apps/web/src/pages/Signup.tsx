@@ -5,23 +5,17 @@ import api from '@/lib/api'
 import { useAuthStore } from '@/store/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { BrandLogo, useBrandName } from '@/lib/branding'
+import { CardContent, CardHeader } from '@/components/ui/card'
+import { PRODUCT_NAME } from '@/lib/branding'
+import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
 
 const errorOf = (err: any, fallback: string) => err?.response?.data?.error?.message
   || err?.response?.data?.detail?.[0]?.msg || fallback
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-gray-50 p-4">
-      <Card className="w-full max-w-md animate-scale-in">{children}</Card>
-    </div>
-  )
-}
+const Shell = AuthLayout
 
 /** Create a company workspace on the Free plan. The workspace is made once the emailed link is opened. */
 export default function Signup() {
-  const brand = useBrandName()
   const [form, setForm] = useState({ company_name: '', name: '', email: '', password: '', accept_terms: false })
   const [sent, setSent] = useState('')
   const [error, setError] = useState('')
@@ -32,8 +26,8 @@ export default function Signup() {
   if (sent) {
     return (
       <Shell>
-        <CardContent className="space-y-3 p-8 text-center">
-          <MailCheck className="mx-auto h-10 w-10 text-primary" />
+        <CardContent className="space-y-3 p-8 text-center lg:text-left">
+          <MailCheck className="mx-auto h-10 w-10 text-primary lg:mx-0" />
           <h1 className="text-xl font-semibold">Check your email</h1>
           <p className="text-sm text-gray-600">{sent}</p>
           <p className="text-xs text-gray-500">Nothing there? Check spam, or <button className="text-primary hover:underline" onClick={() => setSent('')}>try again</button>.</p>
@@ -43,13 +37,7 @@ export default function Signup() {
   }
   return (
     <Shell>
-      <CardHeader>
-        <div className="flex flex-col items-center gap-2 pt-2">
-          <BrandLogo className="h-12 w-12" />
-          <CardTitle className="text-2xl">Create your workspace</CardTitle>
-          <p className="text-center text-sm text-gray-500">Start free on {brand}. Upgrade to Pro when you need more.</p>
-        </div>
-      </CardHeader>
+      <CardHeader><AuthHeading title="Create your workspace" subtitle={`Start free on ${PRODUCT_NAME}. Upgrade to Pro when you need more.`} /></CardHeader>
       <CardContent>
         <form className="space-y-3" onSubmit={async (e) => {
           e.preventDefault()
@@ -99,7 +87,7 @@ export function VerifyEmail() {
   }, [token, login, navigate])
   return (
     <Shell>
-      <CardContent className="space-y-3 p-8 text-center">
+      <CardContent className="space-y-3 p-8 text-center lg:text-left">
         {error ? (
           <>
             <h1 className="text-xl font-semibold">Could not confirm your email</h1>
@@ -108,7 +96,7 @@ export function VerifyEmail() {
           </>
         ) : (
           <>
-            <CheckCircle2 className="mx-auto h-10 w-10 animate-pop-in text-primary" />
+            <CheckCircle2 className="mx-auto h-10 w-10 animate-pop-in text-primary lg:mx-0" />
             <p className="text-sm text-gray-600">Setting up your workspace…</p>
           </>
         )}

@@ -88,5 +88,8 @@ export function BrandLogo({ className }: { className?: string }) {
 }
 
 export function useBrandName() {
-  return useBranding().data?.app_name || 'Keepit'
+  return useBranding().data?.app_name || PRODUCT_NAME
 }
+
+/** The product itself (sign-up and plan wording), never a workspace's own name. */
+export const PRODUCT_NAME = 'Keepit'

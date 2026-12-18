@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.2.0 - 2026-12-19
+
+One email in several workspaces.
+
+### Added
+- One person can belong to several companies with one email and password: for example an editor or viewer in a client's workspace and the admin of their own. Each workspace keeps its own user row (role, access, sessions); rows with the same email and the same password hash are one person (`app/services/identity.py`).
+- After signing in, people with more than one workspace choose where to go. The account menu lists their workspaces (role and plan) to switch between, and has "Create a workspace" for another Free workspace with them as admin.
+- Inviting someone who already uses Keepit: the email says so, and they accept at `/accept-invite` with the password (and authenticator code) they already have, then land signed in. New people choose a password there and also land signed in.
+- `GET /auth/workspaces`, `POST /auth/switch-workspace`, `POST /auth/workspaces`, `GET /auth/invitations/{token}`, `POST /auth/invitations/accept`; `workspace_id` on `POST /auth/login`.
+
+### Changed
+- Emails are unique within a workspace instead of across Keepit, and stored in lower case (migration `0016_shared_email`).
+- A password change, password reset or authenticator change applies in every workspace the person belongs to.
+- Admins cannot set the password or change the email of someone who also uses another workspace, and adding such a person with a password is refused: they are invited instead. A row an admin made with a password they know never joins up with the person's other workspaces.
+- Signing up with an email that already has an account says to sign in and use "Create a workspace".
+- The sign-up, accept-invitation and reset-password pages share the sign-in page's design (`components/AuthLayout.tsx`).
+
 ## 3.1.0 - 2026-12-19
 
 Self-service sign-up, email invitations and Free/Pro plans (phases 2 and 3 of the SaaS plan).
@@ -17,7 +34,6 @@ Self-service sign-up, email invitations and Free/Pro plans (phases 2 and 3 of th
 - The worker skips Telegram reminders and the asset digest for Free workspaces, and existing API tokens stop working while a workspace is on Free.
 
 ### Not yet
-- One email in several workspaces (with a workspace picker) is still to come; for now an email belongs to one workspace.
 - Paying for Pro (QR codes and slip upload) is phase 4; until then the platform admin sets the plan.
 
 ## 3.0.0 - 2026-12-18

@@ -6,8 +6,11 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { KeyRound } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { BrandLogo, useBrandName } from '@/lib/branding'
+import { CardHeader, CardContent } from '@/components/ui/card'
+import { useBrandName } from '@/lib/branding'
+import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
+import { WorkspaceList } from '@/components/WorkspaceSwitcher'
+import type { Membership } from '@/lib/workspaces'
 
 export default function Login() {
   const [identifier, setIdentifier] = useState('')
@@ -21,10 +24,14 @@ export default function Login() {
   const brand = useBrandName()
   const navigate = useNavigate()
 
+  const [choices, setChoices] = useState<Membership[] | null>(null)
   const finish = async (access_token: string) => {
     localStorage.setItem('access_token', access_token)
     const meRes = await api.get('/auth/me')
     login(meRes.data, access_token, '')
+    // One email can belong to several companies: let them pick where to go.
+    const spaces: Membership[] = await api.get('/auth/workspaces').then((r) => r.data).catch(() => [])
+    if (spaces.length > 1) { setChoices(spaces); return }
     navigate('/dashboard')
   }
 
@@ -71,31 +78,15 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[1.05fr_1fr]">
-      {/* Brand panel */}
-      <section className="relative hidden overflow-hidden bg-brand-gradient p-12 text-[#ffffffd9] lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-[#ffffff26] blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 right-0 h-[30rem] w-[30rem] rounded-full bg-[#0000001f] blur-3xl" />
-        <div className="relative flex items-center gap-3"><span className="rounded-2xl bg-[#ffffff] p-1.5 shadow-lift"><BrandLogo className="h-8 w-8" /></span><span className="text-xl font-semibold tracking-tight text-[#ffffff]">{brand}</span></div>
-        <div className="relative mt-auto max-w-md space-y-6">
-          <h2 className="text-4xl font-semibold leading-tight tracking-tight text-[#ffffff]">Everything your company owns.<br /><span className="text-[#ffffffb3]">Who has it. When it renews.</span></h2>
-          <ul className="space-y-3 text-sm text-[#ffffffcc]">
-            {['Devices, licenses, subscriptions and domains in one place', 'Assignments, repairs, borrows and offboarding in a few clicks', 'Reminders before anything expires, with documents attached'].map((t, i) => (
-              <li key={t} style={{ animationDelay: `${150 + i * 90}ms` }} className="flex animate-page-in items-start gap-3 [animation-fill-mode:both]"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ffffff]" />{t}</li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative mt-12 text-xs text-[#ffffffa6]">Secure by default: passkeys, MFA and a tamper-evident audit log.</p>
-      </section>
-      <div className="flex items-center justify-center p-4 sm:p-8">
-      <Card className="w-full max-w-md animate-scale-in border-0 shadow-none sm:border sm:shadow-pop">
-        <CardHeader>
-          <div className="flex flex-col items-center gap-2 pt-2 lg:items-start">
-            <BrandLogo className="h-12 w-12 lg:hidden" />
-            <CardTitle className="text-2xl">Welcome back</CardTitle>
-            <p className="text-sm text-gray-500">Sign in to {brand}</p>
-          </div>
-        </CardHeader>
+    <AuthLayout>
+        {choices ? (<>
+          <CardHeader><AuthHeading title="Choose a workspace" subtitle="Your email belongs to more than one company." /></CardHeader>
+          <CardContent>
+            <WorkspaceList items={choices} onPicked={(w) => { if (w.current) navigate('/dashboard') }} />
+            <p className="mt-4 text-xs text-gray-500">You can switch any time from your account menu.</p>
+          </CardContent>
+        </>) : (<>
+        <CardHeader><AuthHeading title="Welcome back" subtitle={`Sign in to ${brand}`} /></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && <div className="animate-pop-in rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -166,8 +157,7 @@ export default function Login() {
             </form>
           )}
         </CardContent>
-      </Card>
-      </div>
-    </div>
+        </>)}
+    </AuthLayout>
   )
 }

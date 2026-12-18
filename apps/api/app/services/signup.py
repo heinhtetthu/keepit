@@ -79,7 +79,7 @@ async def start_signup(db: AsyncSession, *, email: str, name: str, company_name:
     await check_email_domain(email)
     if not await _email_free(db, email):
         # Say so plainly: the person can sign in or reset their password instead.
-        raise ConflictException("That email already has a Keepit account. Sign in, or reset your password.")
+        raise ConflictException("That email already has a Keepit account. Sign in, then choose \"Create a workspace\" from your account menu.")
     await db.execute(delete(SignupRequest).where(SignupRequest.email == email, SignupRequest.used_at.is_(None)))
     raw, digest = _token()
     db.add(SignupRequest(email=email, name=name.strip(), company_name=company_name.strip(), hashed_password=hash_password(password),
@@ -117,7 +117,6 @@ def _username_from(email: str) -> str:
 
 async def confirm_signup(db: AsyncSession, raw: str) -> User:
     """Create the workspace and its first admin. Runs in system context (before sign-in)."""
-    from app.seed import provision_workspace
     row = (await db.execute(select(SignupRequest).where(SignupRequest.token_hash == sha256(raw.encode()).hexdigest())
                             .with_for_update())).scalar_one_or_none()
     if row is None or row.used_at or row.expires_at < datetime.now(timezone.utc):
@@ -125,18 +124,32 @@ async def confirm_signup(db: AsyncSession, raw: str) -> User:
     if not await _email_free(db, row.email):
         raise ConflictException("That email already has a Keepit account. Sign in instead.")
     row.used_at = datetime.now(timezone.utc)
-    slug = await _free_slug(db, row.company_name)
-    _, user = await provision_workspace(db, row.company_name, slug, {
-        "email": row.email, "username": _username_from(row.email), "name": row.name, "hashed_password": row.hashed_password})
-    # The company name is also the workspace's display name in the app.
-    from app.models.settings import SystemSetting
-    db.add(SystemSetting(key="app_name", value=row.company_name, description="Workspace name"))
-    from app.services.audit import log_audit
-    await log_audit(db, "workspace.create", "workspace", user.workspace_id, row.company_name, user_id=user.id,
-                    details="Workspace created by self-service sign-up")
-    await db.flush()
+    user = await create_workspace(db, row.company_name, email=row.email, name=row.name, hashed_password=row.hashed_password,
+                                  username=_username_from(row.email), details="Workspace created by self-service sign-up")
     from app.services.user import get_user
     return await get_user(db, user.id)
+
+
+async def create_workspace(db: AsyncSession, company_name: str, *, email: str, name: str, hashed_password: str,
+                           username: str, details: str, copy_from: User | None = None) -> User:
+    """A new Free workspace with this person as its admin. Leaves the session scoped
+    to the new workspace. ``copy_from``: the person's existing row, whose
+    authenticator app carries over (they are the same person)."""
+    from app.db.session import use_workspace
+    from app.seed import provision_workspace
+    await use_workspace(db, None)  # only system jobs create workspaces
+    slug = await _free_slug(db, company_name)
+    _, user = await provision_workspace(db, company_name, slug, {
+        "email": email, "username": username, "name": name, "hashed_password": hashed_password})
+    if copy_from is not None:
+        user.mfa_secret, user.mfa_recovery_hashes, user.mfa_last_step = copy_from.mfa_secret, copy_from.mfa_recovery_hashes, copy_from.mfa_last_step
+    # The company name is also the workspace's display name in the app.
+    from app.models.settings import SystemSetting
+    db.add(SystemSetting(key="app_name", value=company_name, description="Workspace name"))
+    from app.services.audit import log_audit
+    await log_audit(db, "workspace.create", "workspace", user.workspace_id, company_name, user_id=user.id, details=details)
+    await db.flush()
+    return user
 
 
 # ------------------------------------------------------------------ invitations
@@ -152,6 +165,19 @@ async def send_invitation(db: AsyncSession, user: User, inviter: User) -> None:
     company = (await db.execute(select(SystemSetting.value).where(
         SystemSetting.workspace_id == user.workspace_id, SystemSetting.key == "app_name"))).scalar() or s.APP_NAME
     link = _link("/accept-invite", raw)
+    from app.services.identity import used_elsewhere
+    if await used_elsewhere(db, user.email, user.workspace_id):
+        # They already use Keepit: they accept with the password they have.
+        await send_email(
+            user.email, f"{inviter.name} invited you to {company} on {s.APP_NAME}",
+            f"<p>Hi {escape(user.name)},</p><p>{escape(inviter.name)} invited you to the {escape(company)} workspace on {escape(s.APP_NAME)}.</p>"
+            f"<p><a href=\"{escape(link)}\">Accept the invitation</a> with your usual {escape(s.APP_NAME)} password. "
+            "After that you can switch between your workspaces from your account menu.</p>"
+            f"<p>The link expires in {s.INVITE_LINK_TTL_DAYS} days.</p>",
+            f"{inviter.name} invited you to {company} on {s.APP_NAME}. Accept with your usual password: {link}\n"
+            f"The link expires in {s.INVITE_LINK_TTL_DAYS} days.",
+            workspace_id=user.workspace_id)
+        return
     await send_email(
         user.email, f"{inviter.name} invited you to {company} on {s.APP_NAME}",
         f"<p>Hi {escape(user.name)},</p><p>{escape(inviter.name)} invited you to the {escape(company)} workspace on {escape(s.APP_NAME)}.</p>"

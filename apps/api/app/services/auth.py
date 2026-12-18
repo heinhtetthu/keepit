@@ -19,29 +19,47 @@ from app.services.audit import log_audit
 _DUMMY_HASH = hash_password('not-a-real-user-password')
 
 
-async def _load_by_identifier(db: AsyncSession, identifier: str) -> User | None:
-    """Match a user by email address (case-insensitive). Emails are unique across
-    all workspaces; usernames only within one, so they are not accepted here."""
+async def _candidates(db: AsyncSession, identifier: str) -> list[User]:
+    """Accepted user rows with this email (case-insensitive), most recently used
+    first. One person may have a row in several workspaces; usernames are unique
+    only within one, so they are not accepted here."""
     ident = identifier.strip().lower()
     if "@" not in ident:
-        return None
+        return []
     result = await db.execute(
-        select(User).where(func.lower(User.email) == ident)
+        select(User).where(func.lower(User.email) == ident, User.invitation_pending.is_(False))
+        .order_by(User.last_login.desc().nulls_last(), User.id)
         .with_for_update().options(selectinload(User.roles).selectinload(Role.permissions))
     )
-    return result.scalar_one_or_none()
+    return list(result.scalars())
 
 
 async def authenticate_user(db: AsyncSession, data: LoginRequest) -> User:
-    user = await _load_by_identifier(db, data.identifier)
-    valid = verify_password(data.password, user.hashed_password if user else _DUMMY_HASH)
-    if not user or not valid:
+    rows = await _candidates(db, data.identifier)
+    if data.workspace_id is not None:
+        rows = [r for r in rows if r.workspace_id == data.workspace_id]
+    # Prefer active rows; check each distinct password hash once (normally there is one).
+    rows.sort(key=lambda r: not r.is_active)
+    user, tried = None, set()
+    for row in rows:
+        if row.hashed_password in tried:
+            continue
+        tried.add(row.hashed_password)
+        if verify_password(data.password, row.hashed_password):
+            user = row
+            break
+    if not rows:
+        verify_password(data.password, _DUMMY_HASH)  # same timing as a wrong password
+    if not user:
         raise UnauthorizedException("Invalid email or password")
     if not user.is_active:
         raise ForbiddenException("User account is deactivated")
     if user.mfa_secret:
         from app.services.mfa import verify
         verify(user, data.otp)
+        # A used recovery code or time step is used up on the person's other rows too.
+        from app.services.identity import sync_identity
+        await sync_identity(db, user, old_hash=user.hashed_password)
     elif user.is_superuser and get_settings().REQUIRE_ADMIN_MFA:
         raise ForbiddenException('Administrator MFA must be enrolled before enforced login is enabled')
     return user
@@ -54,11 +72,12 @@ async def login(db: AsyncSession, data: LoginRequest) -> dict:
 
 async def start_session(db: AsyncSession, user: User, method: str = "password") -> dict:
     """Issue a new refresh session + token pair (password, passkey, ...)."""
-    user.last_login = datetime.now(timezone.utc)
-    await db.flush()
-    # From here on the request works inside the user's workspace.
+    # From here on the request works inside the user's workspace (set first: switching
+    # workspace signs into a row the current scope cannot write).
     from app.db.session import set_rls_context
     await set_rls_context(db, user)
+    user.last_login = datetime.now(timezone.utc)
+    await db.flush()
     await log_audit(db, "login", "auth", user.id, user.email, user_id=user.id, details=f"User logged in ({method})")
     session = AuthSession(
         id=token_urlsafe(32), user_id=user.id, version=user.session_version,

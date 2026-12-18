@@ -53,10 +53,13 @@ class Role(OptionalWorkspaceMixin, Base, TimestampMixin):
 class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "users"
     # Email identifies the account everywhere (sign-in); a username only within its workspace.
-    __table_args__ = (legacy_unique("users"), UniqueConstraint("workspace_id", "username", name="uq_users_username"))
+    # One person may have a row in several workspaces (app/services/identity.py):
+    # emails and usernames are unique within a workspace.
+    __table_args__ = (legacy_unique("users"), UniqueConstraint("workspace_id", "username", name="uq_users_username"),
+                      UniqueConstraint("workspace_id", "email", name="uq_users_email"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     username: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)

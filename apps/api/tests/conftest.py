@@ -27,6 +27,7 @@ if not TEST_DATABASE_URL:
         collect_ignore = [
         os.path.join(ROOT, "test_auth.py"),
         os.path.join(ROOT, "test_signup_and_plans.py"),
+        os.path.join(ROOT, "test_shared_email.py"),
         os.path.join(ROOT, "test_records.py"),
         os.path.join(ROOT, "test_reminders.py"),
         os.path.join(ROOT, "test_exports.py"),
