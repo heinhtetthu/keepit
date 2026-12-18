@@ -13,8 +13,9 @@ from app.db.session import current_workspace_id
 
 
 async def get_users(db: AsyncSession, page: int = 1, page_size: int = 25, search: str | None = None):
-    query = select(User).options(selectinload(User.roles).selectinload(Role.permissions))
-    count_query = select(func.count(User.id))
+    # Keepit support rows (staff working in this workspace) are not the customer's users.
+    query = select(User).where(User.support_for_id.is_(None)).options(selectinload(User.roles).selectinload(Role.permissions))
+    count_query = select(func.count(User.id)).where(User.support_for_id.is_(None))
     if search:
         query = query.where(User.name.ilike(f"%{search}%") | User.email.ilike(f"%{search}%"))
         count_query = count_query.where(User.name.ilike(f"%{search}%") | User.email.ilike(f"%{search}%"))

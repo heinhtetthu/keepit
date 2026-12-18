@@ -12,6 +12,10 @@ interface User {
   /** {record_type_id: 'view' | 'edit'}; null = edit everywhere (system administrator). */
   record_type_access?: Record<string, 'view' | 'edit'> | null
   roles: string[]
+  /** Keepit staff: may open the platform console. */
+  is_platform_admin?: boolean
+  /** Set while Keepit staff work inside this workspace as support. */
+  support?: { staff_name: string; reason: string; expires_at: string; workspace_name: string } | null
 }
 
 interface AuthState {

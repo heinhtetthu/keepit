@@ -7,6 +7,7 @@ import ActivityLayout from './components/ActivityLayout'
 import Login from './pages/Login'
 import { BrandingEffect } from './lib/branding'
 const Home = lazy(() => import('./pages/Home'))
+const Platform = lazy(() => import('./pages/platform/Platform'))
 const Assets = lazy(() => import('./pages/assets/Assets'))
 const AssetDetail = lazy(() => import('./pages/assets/AssetDetail'))
 const ITLogs = lazy(() => import('./pages/assets/ITLogs'))
@@ -164,6 +165,9 @@ export default function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="settings/:section" element={<Settings />} />
           <Route path="system-guide" element={<SystemGuide />} />
+          <Route path="platform" element={<Platform />} />
+          <Route path="platform/workspaces/:id" element={<Platform />} />
+          <Route path="platform/:tab" element={<Platform />} />
           <Route path="trash" element={<Navigate to="/audit-logs/trash" replace />} />
           <Route path="*" element={<NotFound />} />
         </Route>

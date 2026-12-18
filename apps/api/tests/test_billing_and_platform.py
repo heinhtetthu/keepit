@@ -1,0 +1,182 @@
+"""Manual payment (phase 4) and the platform admin console (phase 5)."""
+import re
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import select
+
+from app.core.config import get_settings
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+
+
+@pytest.fixture
+def mail(monkeypatch):
+    sent = []
+
+    async def fake_send(to, subject, html, text, workspace_id=None):
+        sent.append({"to": to, "subject": subject, "text": text})
+    for target in ("app.services.signup.send_email", "app.services.billing.send_email"):
+        monkeypatch.setattr(target, fake_send)
+    monkeypatch.setattr(get_settings(), "SIGNUP_CHECK_MX", False)
+    monkeypatch.setattr(get_settings(), "PLATFORM_ADMIN_MFA", False)
+    return sent
+
+
+def _h(r) -> dict:
+    assert r.status_code in (200, 201), r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+async def _staff(client, capsys) -> dict:
+    from app.tools.create_platform_admin import create
+    assert await create("ops@keepit.example.com", "ops", "Ops Person") == 0
+    pw = capsys.readouterr().out.split("Temporary password:")[1].split()[0]
+    return _h(await client.post("/api/v1/auth/login", json={"identifier": "ops@keepit.example.com", "password": pw}))
+
+
+async def _customer(client, mail, email="owner@acmepay.example.com") -> tuple[dict, int]:
+    r = await client.post("/api/v1/auth/signup", json={"company_name": "Acme Pay", "name": "Ola Owner", "email": email,
+                                                       "password": "acme-pay-password", "accept_terms": True})
+    assert r.status_code == 200, r.text
+    token = re.search(r"token=([\w-]+)", mail[-1]["text"]).group(1)
+    h = _h(await client.post("/api/v1/auth/signup/confirm", json={"token": token}))
+    ws = (await client.get("/api/v1/workspace/plan", headers=h)).json()["workspace"]["id"]
+    return h, ws
+
+
+async def _method(client, staff) -> int:
+    r = await client.post("/api/v1/platform/payment-methods", json={"kind": "kbzpay", "label": "KBZPay", "account_name": "Keepit Co",
+                                                                    "account_number": "09 000 000"}, headers=staff)
+    assert r.status_code == 201, r.text
+    mid = r.json()["id"]
+    r = await client.put(f"/api/v1/platform/payment-methods/{mid}/qr", files={"file": ("qr.png", PNG, "image/png")}, headers=staff)
+    assert r.status_code == 200 and r.json()["has_qr"]
+    return mid
+
+
+async def _pay(client, h, mid, ref="TX-1"):
+    return await client.post("/api/v1/billing/payments", data={"method_id": str(mid), "reference": ref},
+                             files={"slip": ("slip.png", PNG, "image/png")}, headers=h)
+
+
+async def _set_workspace(ws_id: int, **values):
+    from app.db.session import AsyncSessionLocal
+    from app.models.workspace import Workspace
+    async with AsyncSessionLocal() as db:
+        w = await db.get(Workspace, ws_id)
+        for k, v in values.items():
+            setattr(w, k, v)
+        await db.commit()
+
+
+async def test_customer_pays_and_staff_approves(client, mail, capsys):
+    staff = await _staff(client, capsys)
+    customer, ws = await _customer(client, mail)
+    mid = await _method(client, staff)
+    info = (await client.get("/api/v1/billing", headers=customer)).json()
+    assert info["price"]["amount"] == 2_000_000 and info["methods"][0]["has_qr"] and info["can_pay"]
+    assert (await client.get(f"/api/v1/billing/methods/{mid}/qr", headers=customer)).content == PNG
+    # Customers never reach the console.
+    assert (await client.get("/api/v1/platform/payments", headers=customer)).status_code == 403
+    # A bad file is refused; a good slip waits for review and staff are told.
+    r = await client.post("/api/v1/billing/payments", data={"method_id": str(mid)}, files={"slip": ("x.exe", b"MZ", "application/x-msdownload")}, headers=customer)
+    assert r.status_code == 400
+    r = await _pay(client, customer, mid)
+    assert r.status_code == 201 and r.json()["status"] == "pending" and r.json()["amount"] == 2_000_000
+    assert any(m["to"] == "ops@keepit.example.com" and "Acme Pay" in m["subject"] for m in mail)
+    assert (await _pay(client, customer, mid)).status_code == 409  # one at a time
+    # A new price applies from the next payment, not the one already sent.
+    assert (await client.post("/api/v1/platform/prices", json={"amount": 2_500_000, "note": "Inflation"}, headers=staff)).status_code == 201
+    queue = (await client.get("/api/v1/platform/payments", headers=staff)).json()
+    pid = next(p["id"] for p in queue if p["workspace_id"] == ws)
+    assert (await client.get(f"/api/v1/platform/payments/{pid}/slip", headers=staff)).content == PNG
+    r = await client.post(f"/api/v1/platform/payments/{pid}/approve", json={}, headers=staff)
+    assert r.status_code == 200, r.text
+    paid = r.json()
+    assert paid["amount"] == 2_000_000 and re.fullmatch(r"KP-\d{4}-\d{5}", paid["receipt_number"])
+    plan = (await client.get("/api/v1/workspace/plan", headers=customer)).json()
+    assert plan["plan"] == "pro"
+    assert datetime.fromisoformat(plan["expires_at"]) > datetime.now(timezone.utc) + timedelta(days=360)
+    pdf = await client.get(f"/api/v1/billing/payments/{pid}/receipt", headers=customer)
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    assert any("approved" in m["text"] for m in mail if m["to"] == "owner@acmepay.example.com")
+    # The next payment is at the new price; a rejected one says why.
+    r = await _pay(client, customer, mid, "TX-2")
+    assert r.json()["amount"] == 2_500_000
+    r = await client.post(f"/api/v1/platform/payments/{r.json()['id']}/reject", json={"reason": "Slip is unreadable"}, headers=staff)
+    assert r.status_code == 200 and r.json()["status"] == "rejected"
+
+
+async def test_grace_then_archive_then_renewal_restores(client, mail, capsys, monkeypatch):
+    from app.db.session import AsyncSessionLocal
+    from app.services import billing, plans
+    staff = await _staff(client, capsys)
+    customer, ws = await _customer(client, mail, "owner@lapsed.example.com")
+    mid = await _method(client, staff)
+    await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=1))
+    for n in range(3):
+        assert (await client.post("/api/v1/assets", json={"asset_type": "Laptop", "name": f"L{n}"}, headers=customer)).status_code == 201
+    monkeypatch.setitem(plans.FREE_LIMITS, "assets", 2)
+    # Ended two days ago: still Pro (grace), a notice goes out, nothing is archived.
+    await _set_workspace(ws, plan_expires_at=datetime.now(timezone.utc) - timedelta(days=2))
+    async with AsyncSessionLocal() as db:
+        assert (await billing.run_billing_cycle(db))["archived"] == 0
+        await db.commit()
+    plan = (await client.get("/api/v1/workspace/plan", headers=customer)).json()
+    assert plan["plan"] == "pro" and plan["in_grace"]
+    assert (await client.get("/api/v1/assets", headers=customer)).status_code == 200
+    # Grace over and over the Free limits: the whole workspace is archived (data kept).
+    await _set_workspace(ws, plan_expires_at=datetime.now(timezone.utc) - timedelta(days=8))
+    async with AsyncSessionLocal() as db:
+        assert (await billing.run_billing_cycle(db))["archived"] == 1
+        await db.commit()
+    r = await client.get("/api/v1/assets", headers=customer)
+    assert r.status_code == 423 and r.json()["detail"]["error"]["code"] == "WORKSPACE_ARCHIVED"
+    assert (await client.get("/api/v1/workspace/plan", headers=customer)).json()["status"] == "archived"
+    assert any("archived" in m["subject"] for m in mail if m["to"] == "owner@lapsed.example.com")
+    # Renewing restores everything.
+    pid = (await _pay(client, customer, mid)).json()["id"]
+    assert (await client.post(f"/api/v1/platform/payments/{pid}/approve", json={}, headers=staff)).status_code == 200
+    r = await client.get("/api/v1/assets", headers=customer)
+    assert r.status_code == 200 and r.json()["total"] == 3
+
+
+async def test_support_visit_suspension_and_console_guards(client, mail, capsys, monkeypatch):
+    from app.db.session import AsyncSessionLocal
+    from app.models.audit import AuditLog
+    staff = await _staff(client, capsys)
+    customer, ws = await _customer(client, mail, "owner@helpme.example.com")
+    listed = (await client.get("/api/v1/platform/workspaces?search=helpme", headers=staff)).json()
+    assert [w["id"] for w in listed] == [ws] and listed[0]["owner_email"] == "owner@helpme.example.com"
+    assert (await client.get(f"/api/v1/platform/workspaces/{ws}", headers=staff)).json()["usage"]["users"] == 1
+    # A reason is required; then staff work inside the workspace with full access.
+    assert (await client.post(f"/api/v1/platform/workspaces/{ws}/access", json={"reason": "help"}, headers=staff)).status_code == 422
+    inside = _h(await client.post(f"/api/v1/platform/workspaces/{ws}/access", json={"reason": "Customer asked for help with imports"}, headers=staff))
+    me = (await client.get("/api/v1/auth/me", headers=inside)).json()
+    assert me["is_superuser"] and me["support"]["reason"].startswith("Customer asked") and not me["is_platform_admin"]
+    assert (await client.post("/api/v1/assets", json={"asset_type": "Laptop", "name": "Fixed by support"}, headers=inside)).status_code == 201
+    assert (await client.get("/api/v1/platform/overview", headers=inside)).status_code == 403  # not the console
+    users = (await client.get("/api/v1/users", headers=customer)).json()
+    rows = users["items"] if isinstance(users, dict) else users
+    assert all(not u["email"].startswith("keepit-support") for u in rows)  # hidden from the customer's user list
+    async with AsyncSessionLocal() as db:
+        log = (await db.execute(select(AuditLog).where(AuditLog.workspace_id == ws, AuditLog.action == "support.access"))).scalar_one()
+        assert "Customer asked for help with imports" in log.details
+    back = _h(await client.post("/api/v1/platform/support/exit", headers=inside))
+    assert (await client.get("/api/v1/auth/me", headers=back)).json()["is_platform_admin"]
+    assert (await client.get("/api/v1/assets", headers=inside)).status_code == 401  # the visit's session is over
+    # Suspension locks the customer out; reactivation lets them back in.
+    assert (await client.post(f"/api/v1/platform/workspaces/{ws}/status", json={"status": "suspended", "reason": "Unpaid invoice dispute"}, headers=back)).status_code == 200
+    r = await client.get("/api/v1/assets", headers=customer)
+    assert r.status_code == 423 and r.json()["detail"]["error"]["code"] == "WORKSPACE_SUSPENDED"
+    assert (await client.post(f"/api/v1/platform/workspaces/{ws}/status", json={"status": "active", "reason": "Resolved"}, headers=back)).status_code == 200
+    assert (await client.get("/api/v1/assets", headers=customer)).status_code == 200
+    # Plan changes by hand are logged for the customer too.
+    r = await client.post(f"/api/v1/platform/workspaces/{ws}/plan", json={"action": "extend", "days": 30, "reason": "Trial for a pilot"}, headers=back)
+    assert r.status_code == 200 and r.json()["plan"] == "pro"
+    # An authenticator app is required for the console.
+    monkeypatch.setattr(get_settings(), "PLATFORM_ADMIN_MFA", True)
+    r = await client.get("/api/v1/platform/overview", headers=back)
+    assert r.status_code == 403 and r.json()["detail"]["error"]["code"] == "MFA_SETUP_REQUIRED"

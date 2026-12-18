@@ -5,6 +5,7 @@ from app.api.v1 import inbox
 from app.api.v1 import sso
 from app.api.v1 import signup
 from app.api.v1 import memberships
+from app.api.v1 import billing, platform
 from app.api.v1 import departments
 from app.api.v1 import security
 from app.api.v1 import operations
@@ -50,3 +51,5 @@ api_router.include_router(inbox.router)
 api_router.include_router(sso.router)
 api_router.include_router(signup.router)
 api_router.include_router(memberships.router)
+api_router.include_router(billing.router)
+api_router.include_router(platform.router)

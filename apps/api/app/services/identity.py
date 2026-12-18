@@ -101,13 +101,12 @@ async def memberships(db: AsyncSession, user: User) -> list[dict]:
         rows = (await db.execute(
             select(User, Workspace).join(Workspace, Workspace.id == User.workspace_id)
             .where(_same_email(user.email), User.is_active.is_(True), User.invitation_pending.is_(False),
-                   Workspace.status == "active",
                    or_(User.id == user.id, User.hashed_password == user.hashed_password))
             .order_by(Workspace.name)
         )).all()
     from app.services.plans import effective_plan
     return [{"workspace_id": w.id, "name": w.name, "slug": w.slug, "plan": effective_plan(w),
-             "is_admin": u.is_superuser, "current": u.id == user.id} for u, w in rows]
+             "is_admin": u.is_superuser, "current": u.id == user.id, "status": w.status} for u, w in rows]
 
 
 async def row_in_workspace(db: AsyncSession, user: User, workspace_id: int) -> User | None:

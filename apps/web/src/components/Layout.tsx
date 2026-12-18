@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Database, RefreshCw, FileBarChart, Bell, Settings, ScrollText, BookOpen,
-  Laptop, Wrench, Zap, FileText, Users, PanelLeftClose, PanelLeftOpen, X, Plus, Menu, Search, Shapes,
+  Laptop, Wrench, Zap, FileText, Users, PanelLeftClose, PanelLeftOpen, X, Plus, Menu, Search, Shapes, Building,
 } from 'lucide-react'
 import { BrandLogo, useBrandName } from '@/lib/branding'
 import { useAuthStore } from '../store/auth'
@@ -18,6 +18,7 @@ import ErrorBoundary from './ErrorBoundary'
 import ConnectionBanner from './ConnectionBanner'
 import UpgradeDialog from './UpgradeDialog'
 import { CreateWorkspaceDialog } from './WorkspaceSwitcher'
+import { LockedWorkspace, WorkspaceBanners, useWorkspaceLock } from './WorkspaceStatus'
 import NotificationBell from './NotificationBell'
 import { Toaster } from './ui/toaster'
 import { cn } from '@/lib/utils'
@@ -52,6 +53,7 @@ const PAGES: { prefix: string; label: string }[] = [
   { prefix: '/assets', label: 'Assets' }, { prefix: '/it-logs', label: 'IT Logs' }, { prefix: '/quick-actions', label: 'Quick Actions' },
   { prefix: '/documents', label: 'Documents' },
   { prefix: '/employees', label: 'Employees' },
+  { prefix: '/platform', label: 'Platform' },
 ]
 
 export default function Layout() {
@@ -62,6 +64,7 @@ export default function Layout() {
   const { hasPermission, user } = useAuthStore()
   const openCreate = useCreateMenu((s) => s.setOpen)
   const brand = useBrandName()
+  const lock = useWorkspaceLock()
 
   useEffect(() => { try { localStorage.setItem('sidebar-collapsed', collapsed ? '1' : '0') } catch { /* ignore */ } }, [collapsed])
   useEffect(() => { setDrawer(false); setMobileSearch(false) }, [location.pathname])
@@ -69,7 +72,7 @@ export default function Layout() {
 
   const allowed = (p: string | string[]) => (Array.isArray(p) ? p.some(hasPermission) : hasPermission(p))
   const groups = navGroups.map((g) => ({ ...g, items: g.items.filter((i) => allowed(i.permission)) })).filter((g) => g.items.length)
-  const canCreate = ['record.create', 'asset.create', 'itlog.manage', 'employee.manage', 'document.upload'].some(hasPermission)
+  const canCreate = !lock && ['record.create', 'asset.create', 'itlog.manage', 'employee.manage', 'document.upload'].some(hasPermission)
 
   useEffect(() => {
     const path = location.pathname
@@ -119,6 +122,7 @@ export default function Layout() {
         ))}
       </nav>
       <div className={cn('space-y-0.5 border-t border-sidebar-border p-3', rail && 'px-2')}>
+        {user?.is_platform_admin && navLink({ to: '/platform', icon: Building, label: 'Platform', permission: [] }, rail)}
         {navLink({ to: '/system-guide', icon: BookOpen, label: 'Guide', permission: [] }, rail)}
         {navLink({ to: '/settings', icon: Settings, label: 'Settings', permission: [] }, rail)}
       </div>
@@ -141,6 +145,7 @@ export default function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <ConnectionBanner />
+        <WorkspaceBanners />
         <UpgradeDialog />
         <CreateWorkspaceDialog />
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-white/80 px-3 backdrop-blur-xl supports-[backdrop-filter]:bg-white/70 sm:px-5">
@@ -163,7 +168,7 @@ export default function Layout() {
 
         <main className="flex-1 overflow-auto">
           <div key={location.pathname} className="page-enter mx-auto w-full max-w-[1400px] p-4 pb-28 sm:p-6 lg:pb-8">
-            <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
+            <ErrorBoundary resetKey={location.pathname}>{lock ? <LockedWorkspace lock={lock} /> : <Outlet />}</ErrorBoundary>
           </div>
           <Toaster />
         </main>

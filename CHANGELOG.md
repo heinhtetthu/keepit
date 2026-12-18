@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.3.0 - 2026-12-19
+
+Manual payment for Keepit Pro and the platform admin console (phases 4 and 5 of the SaaS plan).
+
+### Added
+- Paying for Pro (Settings > Plan & usage): the yearly price, the payment methods with their QR codes and account numbers, a form for admins to send the payment slip (PNG, JPG, WebP or PDF, up to 5 MB, with an optional transaction ID), and the payment history. One payment waits for review at a time and can be cancelled. Approved payments get a numbered PDF receipt (`KP-YYYY-NNNNN`, no tax). A payment keeps the price it was sent at.
+- Keepit staff hear about each new slip by email and by Telegram, through the bots and recipients set up in the staff workspace's Settings > Notifications.
+- Approval adds a year from the current end date (or from today if Pro has ended), restores an archived workspace and emails the workspace admins; a rejection emails them the reason.
+- Grace period: Pro keeps working for 7 days after it ends, with a banner. After that a workspace over the Free limits is archived as a whole: data is kept, but only the "Renew to restore your data" page (and paying) works until a payment is approved. Workspaces within the Free limits simply become Free.
+- Renewal emails 30 and 7 days before Pro ends, when it ends, and when the workspace is archived or moves to Free (the worker sends each once).
+- Platform console at `/platform` for Keepit staff (platform admins in the staff workspace, with an authenticator app): totals, every workspace with search and filters, a workspace page (usage, people, payments, support visits, activity), the payments queue (view slip, approve, reject with a reason), the Pro price with its history, and payment methods with QR upload.
+- Staff can extend Pro, set Pro until a date, end Pro, suspend and reactivate a workspace; each needs a reason and is written to the customer's activity log.
+- Support access: staff open a customer's workspace with a reason (at least 10 characters) as "Keepit support", with full admin rights for up to 2 hours. A violet banner shows the visit and "Back to console". The customer's Activity shows who came in and why; support users are hidden from their user list and do not count towards limits.
+- `GET /billing`, `GET /billing/methods/{id}/qr`, `POST /billing/payments`, `POST /billing/payments/{id}/cancel`, `GET /billing/payments/{id}/slip`, `GET /billing/payments/{id}/receipt`, and `/platform/*`.
+- Migration `0017_billing_and_support` (plan prices with the MMK 2,000,000 launch price, payment methods, payments, support visits, workspace archive fields). Setting `PLATFORM_ADMIN_MFA` (default on).
+
+### Changed
+- Archived and suspended workspaces still appear in the workspace list, marked as such, so their people can renew or switch.
+- A request to an archived or suspended workspace answers 423 `WORKSPACE_ARCHIVED` / `WORKSPACE_SUSPENDED`, apart from signing in, the plan and billing.
+
 ## 3.2.0 - 2026-12-19
 
 One email in several workspaces.

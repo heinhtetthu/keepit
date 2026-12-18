@@ -39,6 +39,8 @@ api.interceptors.response.use(
     if (status === 402 && error.response?.data?.error?.code === 'UPGRADE_REQUIRED') {
       window.dispatchEvent(new CustomEvent('keepit:upgrade', { detail: error.response.data.error }))
     }
+    // Archived (Pro ended) or suspended workspace: Layout shows the renew / suspended screen.
+    if (status === 423) window.dispatchEvent(new Event('keepit:workspace-locked'))
     if (['MFA_REQUIRED', 'MFA_INVALID'].includes(error.response?.data?.error?.code)) {
       return Promise.reject(error)
     }

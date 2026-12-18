@@ -67,7 +67,16 @@ async def me(user=Depends(get_current_user), db: AsyncSession = Depends(get_db, 
         is_superuser=user.is_superuser,
         permissions=list(user.permissions), roles=[r.name for r in user.roles],
         must_change_password=user.must_change_password,
+        is_platform_admin=bool(user.is_platform_admin and user.support_for_id is None),
+        support=await _support_info(db, user),
     )
+
+
+async def _support_info(db: AsyncSession, user) -> dict | None:
+    if user.support_for_id is None:
+        return None
+    from app.services.support import current_visit
+    return await current_visit(db, user)
 
 
 @router.post("/logout")

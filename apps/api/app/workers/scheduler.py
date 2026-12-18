@@ -45,9 +45,25 @@ async def run_workspace_cycle(workspace_id: int) -> dict:
             raise
 
 
+async def run_billing_step() -> bool:
+    """Renewal notices, the end of Pro and archiving (all workspaces, system context)."""
+    from app.services.billing import run_billing_cycle
+    async with AsyncSessionLocal() as db:
+        try:
+            result = await run_billing_cycle(db)
+            await db.commit()
+            if result["notices"] or result["archived"]:
+                logger.info("Billing cycle: %s", result)
+            return True
+        except Exception:
+            await db.rollback()
+            logger.exception("Billing cycle failed")
+            return False
+
+
 async def run_reminder_cycle():
     await heartbeat('schedule')
-    failed = False
+    failed = not await run_billing_step()
     for workspace_id in await active_workspace_ids():
         try:
             result = await run_workspace_cycle(workspace_id)

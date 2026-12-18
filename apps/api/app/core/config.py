@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     DATA_ENCRYPTION_KEYS: str = ""
     TRUST_PROXY_HEADERS: bool = False
     REQUIRE_ADMIN_MFA: bool = False
+    # The platform console (Keepit staff) requires an authenticator app.
+    PLATFORM_ADMIN_MFA: bool = True
     BOOTSTRAP_ADMIN_PASSWORD: str = ""
     # Days a trashed record must wait before a System Admin may purge it (0 = right away).
     DELETED_RECORD_RETENTION_DAYS: int = 0

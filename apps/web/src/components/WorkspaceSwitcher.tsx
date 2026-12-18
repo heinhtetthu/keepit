@@ -23,7 +23,7 @@ export function WorkspaceList({ items, onPicked }: { items: Membership[]; onPick
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-xs font-semibold text-primary">{w.name.charAt(0).toUpperCase()}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-gray-900">{w.name}</span>
-            <span className="block text-xs text-gray-500">{w.is_admin ? 'Admin' : 'Member'} · {w.plan === 'pro' ? 'Pro' : 'Free'}</span>
+            <span className="block text-xs text-gray-500">{w.is_admin ? 'Admin' : 'Member'} · {w.status === 'archived' ? 'Archived' : w.status === 'suspended' ? 'Suspended' : w.plan === 'pro' ? 'Pro' : 'Free'}</span>
           </span>
           {w.current ? <Check className="h-4 w-4 text-primary" /> : busy === w.workspace_id ? <span className="text-xs text-gray-400">Opening…</span> : null}
         </button>

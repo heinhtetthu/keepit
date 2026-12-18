@@ -11,6 +11,12 @@ export interface PlanSummary {
   stored_plan: string
   expires_at: string | null
   is_demo: boolean
+  /** active | archived (Pro ended, over Free limits: renew to restore) | suspended (by Keepit) */
+  status: 'active' | 'archived' | 'suspended'
+  status_reason: string | null
+  /** Pro has ended but keeps working until grace_ends_at. */
+  in_grace: boolean
+  grace_ends_at: string | null
   limits: Record<PlanLimit, number> | null
   usage: Record<PlanLimit, number>
   features: Record<PlanFeature, boolean>

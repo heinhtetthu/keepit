@@ -119,6 +119,7 @@ TENANT_TABLES = (
     "asset_type_templates", "asset_serial_settings", "documents", "document_links",
     "reminder_rules", "reminder_logs", "reminder_deliveries", "telegram_bots", "notification_recipients",
     "user_notifications", "saved_views", "report_jobs", "system_settings", "audit_logs", "roles",
+    "payments",
 )
 # Tables that already have permissive record-type policies; the rest get an
 # allow-all permissive policy so the restrictive tenant rule decides alone.

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
@@ -22,8 +22,13 @@ class Workspace(Base, TimestampMixin):
     # free | pro. Pro unlocks every feature until plan_expires_at.
     plan: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default="free")
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # active | suspended
+    # active | archived (Pro ended, grace over, over the Free limits: kept, unusable until renewed)
+    # | suspended (by Keepit staff). Only active workspaces can be used.
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
+    status_reason: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The last renewal notice sent ("30d:<expiry>", "7d:...", "ended:...", "archived:..."), so none repeats.
+    renewal_notice: Mapped[str | None] = mapped_column(String(60))
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # Internal to Keepit (the staff workspace): never a customer, never billed.
     is_internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")

@@ -70,7 +70,7 @@ async def login(db: AsyncSession, data: LoginRequest) -> dict:
     return await start_session(db, user, "password")
 
 
-async def start_session(db: AsyncSession, user: User, method: str = "password") -> dict:
+async def start_session(db: AsyncSession, user: User, method: str = "password", lifetime: timedelta | None = None) -> dict:
     """Issue a new refresh session + token pair (password, passkey, ...)."""
     # From here on the request works inside the user's workspace (set first: switching
     # workspace signs into a row the current scope cannot write).
@@ -81,7 +81,7 @@ async def start_session(db: AsyncSession, user: User, method: str = "password") 
     await log_audit(db, "login", "auth", user.id, user.email, user_id=user.id, details=f"User logged in ({method})")
     session = AuthSession(
         id=token_urlsafe(32), user_id=user.id, version=user.session_version,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=get_settings().REFRESH_TOKEN_EXPIRE_DAYS),
+        expires_at=datetime.now(timezone.utc) + (lifetime or timedelta(days=get_settings().REFRESH_TOKEN_EXPIRE_DAYS)),
     )
     tokens = _session_tokens(user, session)
     db.add(session)

@@ -1,6 +1,7 @@
 from fastapi import Depends, Request
 from datetime import datetime, timezone
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import UnauthorizedException, ForbiddenException, NotFoundException
@@ -38,6 +39,7 @@ async def _api_token_user(request: Request, token: str, db: AsyncSession) -> Use
     request.state.api_token_id = row.id
     current_actor.set(user.id)
     await set_rls_context(db, user)
+    await _ensure_workspace_open(request, db, user)
     return user
 
 
@@ -79,8 +81,36 @@ async def get_current_user(
     if not user.is_active:
         raise ForbiddenException("User account is deactivated")
     await set_rls_context(db, user)
+    await _ensure_workspace_open(request, db, user)
     # A dedicated version revokes sessions independently of incidental profile timestamps.
     return user
+
+
+# Archived workspaces (Pro ended, over the Free limits) may still sign in, see
+# their plan and pay; suspended ones only sign in and switch. Keepit staff
+# (platform admins and their support rows) are never locked out.
+_ARCHIVED_OPEN = ("/api/v1/auth/", "/api/v1/billing", "/api/v1/workspace/plan", "/api/v1/branding", "/api/v1/users/me",
+                  "/api/v1/settings/branding", "/api/v1/notifications/unread")
+_SUSPENDED_OPEN = ("/api/v1/auth/", "/api/v1/branding", "/api/v1/workspace/plan")
+
+
+async def _ensure_workspace_open(request: Request, db: AsyncSession, user: User) -> None:
+    if user.is_platform_admin:
+        return
+    from app.models.workspace import Workspace
+    status = (await db.execute(select(Workspace.status).where(Workspace.id == user.workspace_id))).scalar()
+    if status in (None, "active"):
+        return
+    path = request.url.path
+    if status == "archived":
+        if path.startswith(_ARCHIVED_OPEN):
+            return
+        from app.core.exceptions import AppException
+        raise AppException("WORKSPACE_ARCHIVED", "This workspace is archived because Keepit Pro ended. Renew to restore it.", 423)
+    if path.startswith(_SUSPENDED_OPEN):
+        return
+    from app.core.exceptions import AppException
+    raise AppException("WORKSPACE_SUSPENDED", "This workspace is suspended. Contact Keepit support.", 423)
 
 
 def require_permission(permission: str):

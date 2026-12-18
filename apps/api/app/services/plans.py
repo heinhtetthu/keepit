@@ -5,7 +5,7 @@ Free: very limited, for trying Keepit. Pro (yearly): everything, until
 Pro. When Pro lapses the workspace is Free again; nothing is deleted, but
 anything over a Free limit can no longer grow.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,14 +37,29 @@ def _n(count: int, limit: str) -> str:
     return f"{count} {label[:-1] if count == 1 else label}"
 
 
+# Pro keeps working this long after it ends, while the customer renews.
+GRACE = timedelta(days=7)
+
+
 def effective_plan(ws: Workspace | None) -> str:
     if ws is None:
         return FREE
     if ws.is_demo or ws.is_internal:
         return PRO
-    if ws.plan == PRO and (ws.plan_expires_at is None or ws.plan_expires_at > datetime.now(timezone.utc)):
+    if ws.plan == PRO and (ws.plan_expires_at is None or ws.plan_expires_at + GRACE > datetime.now(timezone.utc)):
         return PRO
     return FREE
+
+
+def in_grace(ws: Workspace) -> bool:
+    """Pro has ended but still works for the grace period."""
+    now = datetime.now(timezone.utc)
+    return bool(ws.plan == PRO and ws.plan_expires_at and ws.plan_expires_at <= now < ws.plan_expires_at + GRACE
+                and not (ws.is_demo or ws.is_internal))
+
+
+def over_free_limits(used: dict[str, int]) -> list[str]:
+    return [k for k, cap in FREE_LIMITS.items() if used.get(k, 0) > cap]
 
 
 async def workspace_of(db: AsyncSession, workspace_id: int) -> Workspace | None:
@@ -73,7 +88,8 @@ async def usage(db: AsyncSession, workspace_id: int) -> dict[str, int]:
         return int((await db.execute(q)).scalar() or 0)
     return {
         # Keepit staff never count against a customer's seats.
-        "users": await count(select(func.count(User.id)).where(User.workspace_id == workspace_id, User.is_platform_admin.is_(False))),
+        "users": await count(select(func.count(User.id)).where(User.workspace_id == workspace_id, User.is_platform_admin.is_(False),
+                                                               User.support_for_id.is_(None))),
         "assets": await count(select(func.count(Asset.id)).where(Asset.workspace_id == workspace_id, Asset.deleted_at.is_(None))),
         "records": await count(select(func.count(Record.id)).where(Record.workspace_id == workspace_id, Record.deleted_at.is_(None))),
         "record_types": await count(select(func.count(RecordType.id)).where(RecordType.workspace_id == workspace_id)),
@@ -102,6 +118,10 @@ async def summary(db: AsyncSession, workspace_id: int) -> dict:
         "stored_plan": ws.plan,
         "expires_at": ws.plan_expires_at,
         "is_demo": ws.is_demo,
+        "status": ws.status,
+        "status_reason": ws.status_reason,
+        "in_grace": in_grace(ws),
+        "grace_ends_at": ws.plan_expires_at + GRACE if ws.plan_expires_at else None,
         "limits": None if plan == PRO else FREE_LIMITS,
         "usage": await usage(db, workspace_id),
         "features": {name: has_feature(plan, name) for name in FEATURES},

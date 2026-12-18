@@ -1,10 +1,11 @@
-import { Check, Lock, Sparkles } from 'lucide-react'
+import { AlertTriangle, Check, Lock, Sparkles } from 'lucide-react'
 import { usePlan, type PlanLimit } from '@/lib/plan'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { day } from '@/lib/billing'
+import BillingSection from '@/components/billing/BillingSection'
 
 const LIMIT_NAMES: Record<PlanLimit, string> = { users: 'Users', assets: 'Assets', records: 'Records', record_types: 'Record types', documents: 'Documents' }
-const PRO_PRICE = 'MMK 2,000,000 / year'
 
 /** Settings > Plan: the workspace's plan, what Free allows and what is used, and what Pro adds. */
 export default function PlanSettings() {
@@ -23,18 +24,22 @@ export default function PlanSettings() {
           </p>
           <p className="text-sm text-gray-500">
             {data.is_demo ? 'The demo workspace always has every feature.'
-              : pro ? (until ? `Renews or ends on ${until}.` : 'No end date.')
+              : data.in_grace ? `Pro ended on ${until}. Everything keeps working until ${day(data.grace_ends_at)}; renew before then.`
+              : pro ? (until ? `Pro until ${until}. You can renew any time; a renewal adds a year from that date.` : 'No end date.')
               : data.stored_plan === 'pro' ? 'Your Pro year has ended. Renew to unlock everything again; nothing was deleted.'
               : 'Try Keepit with a small team. Upgrade for everything.'}
           </p>
         </div>
         {!pro && (
           <div className="rounded-lg bg-primary-soft p-3 text-sm xl:max-w-xs">
-            <p className="flex items-center gap-1.5 font-medium text-primary"><Sparkles className="h-4 w-4" />Pro: {PRO_PRICE}</p>
-            <p className="mt-1 text-xs text-gray-600">Pay by KBZPay, Wave Pay, AYA Pay or bank transfer.<br />Online payment and slip upload arrive in the next update.</p>
+            <p className="flex items-center gap-1.5 font-medium text-primary"><Sparkles className="h-4 w-4" />Keepit Pro unlocks everything</p>
+            <p className="mt-1 text-xs text-gray-600">Pay by KBZPay, Wave Pay, AYA Pay or bank transfer below.</p>
           </div>
         )}
+        {data.in_grace && <AlertTriangle className="h-6 w-6 shrink-0 text-amber-500" />}
       </div>
+
+      {!data.is_demo && <BillingSection headline={pro && !data.in_grace ? 'Renew Keepit Pro' : 'Pay for Keepit Pro'} />}
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Usage</h3>

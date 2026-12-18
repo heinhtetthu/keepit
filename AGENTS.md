@@ -8,7 +8,7 @@ Keepit is a renewals and IT-asset management app: a FastAPI + PostgreSQL + React
 2. **Commit only when asked.**
 3. **Version every feature batch:** bump `apps/api/app/core/version.py` and add a matching `## X.Y.Z - YYYY-MM-DD` heading at the top of `CHANGELOG.md` (`tests/test_version.py` checks they match). Settings > General shows it.
 4. Match existing conventions. Check `package.json` / `requirements.txt` before adding a library.
-5. Migrations are append-only (head: `0016_shared_email`). Use `alembic revision --autogenerate` and keep `alembic check` clean.
+5. Migrations are append-only (head: `0017_billing_and_support`). Use `alembic revision --autogenerate` and keep `alembic check` clean.
 6. `Mapped["X"]` annotations cause 8 known ruff F821 false positives. Gate with `ruff check app tests --select F401,F811,E9`.
 
 ## Layout
@@ -46,6 +46,7 @@ Running stack: `docker compose up -d --build` → http://localhost (admin@exampl
 * **Workspaces (multi-company):** every company-owned table uses `WorkspaceMixin` (`app/db/tenant.py`); `workspace_id` defaults to the session's workspace, so never set it by hand. Add new company tables to `TENANT_TABLES` in `app/db/rls.py` and to a migration. Requests get the workspace from `set_rls_context`; jobs use `use_workspace(db, id)` or `workspace_session(id)`; pre-sign-in endpoints use `public_db`. Never read settings or rows "for everyone" outside a workspace.
 * **Plans:** Free/Pro limits and Pro-only features live in `app/services/plans.py`. Gate a Pro route with `dependencies=[Depends(require_feature("x"))]`, a create with `ensure_room(db, ws, "assets")`, a bulk import with `ensure_within(...)` after it; these answer 402 `UPGRADE_REQUIRED`, which opens the web's upgrade dialog. Mark Pro settings with `feature:` in `SECTIONS`.
 * **One person, several workspaces:** a user row per workspace; rows with the same email and password hash are one person (`app/services/identity.py`). After changing a password or MFA, call `sync_identity`. Cross-workspace reads go through `system_scope(db)`.
+* **Billing and the console:** manual payment and grace/archive live in `app/services/billing.py` (worker: `run_billing_cycle`), support visits in `app/services/support.py`, staff routes in `app/api/v1/platform.py` (`require_platform_admin`). Staff changes to a customer are audited inside that workspace with `billing.in_workspace(db, id)`. Support users have `support_for_id` set: hide them from customer lists and counts. Archived/suspended workspaces are refused in `deps._ensure_workspace_open` except for an allowlist of paths.
 * **Sign-up and invites:** `app/services/signup.py`. Users added without a password are invited by email (`invitation_pending`). Only system jobs may write `workspaces` (RLS).
 * **RLS:** the API and worker connect as `keepit_app`; migrations use `MIGRATION_DATABASE_URL` (the owner). Sessions with neither user nor workspace (seed, cross-workspace worker steps) are trusted system jobs. Workspace isolation rests on RLS, so tests that need it are marked `needs_rls`, and production refuses an RLS-bypassing login.
 * **React:** hooks must run before any conditional `return` (early returns caused React #310 blank pages).

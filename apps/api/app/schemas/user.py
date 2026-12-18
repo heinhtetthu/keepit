@@ -125,5 +125,9 @@ class CurrentUser(BaseModel):
     permissions: list[str]
     roles: list[str]
     must_change_password: bool = False
+    # Keepit staff: may open the platform console (only from the staff workspace).
+    is_platform_admin: bool = False
+    # Set while Keepit staff work inside a customer's workspace: {staff_name, reason, expires_at, workspace_name}.
+    support: dict | None = None
     # {record_type_id: 'view' | 'edit'}; None = every type with edit (system administrators).
     record_type_access: dict[int, str] | None = None

@@ -182,10 +182,19 @@ async def provision_workspace(db: AsyncSession, name: str, slug: str, admin: dic
     return ws, user
 
 
+async def ensure_launch_price(db: AsyncSession):
+    """Keepit Pro needs a price before anyone can pay (migration 0017 adds it too)."""
+    from app.models.billing import PlanPrice
+    if not (await db.execute(select(PlanPrice.id).limit(1))).first():
+        db.add(PlanPrice(amount=2_000_000, currency="MMK", note="Launch price"))
+        await db.flush()
+
+
 async def seed(db: AsyncSession):
     """Idempotent start-up seed: global permissions and roles, then the demo workspace."""
     await use_workspace(db, None)
     await sync_permissions_and_roles(db)
+    await ensure_launch_price(db)
     await ensure_demo_workspace(db)
     await use_workspace(db, DEMO_WORKSPACE_ID)
     if not (await db.execute(select(ReferenceItem.id).where(ReferenceItem.workspace_id == DEMO_WORKSPACE_ID).limit(1))).first():

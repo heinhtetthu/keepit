@@ -69,6 +69,9 @@ class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # Invited by email and has not chosen a password yet (cannot sign in until then).
     invitation_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # A "Keepit support" row: the staff member (platform admin) it stands in for.
+    # It has no usable password; sessions come only from the platform console.
+    support_for_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     last_login: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     mfa_secret: Mapped[str | None] = mapped_column(Text)
