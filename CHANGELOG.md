@@ -1,6 +1,43 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 - 2026-12-18
+
+- Adding an asset starts by choosing its type; the type can still be changed on the form and later.
+- Lend item, Log repair and Log maintenance no longer open the item list on their own.
+- Spec templates: fields can be dragged into order (arrows still work), a template may have no fields, and custom fields can be deleted (one or many).
+- Every managed list (Lists, Spec values) can delete several values at once. Values still used by assets, repairs, maintenance checks or employees are refused with a message saying where.
+- Activity: one header that names the current section; shorter labels and fewer columns by default.
+- Departments and Business units tables use the full page width.
+- Repair spend chart shows month names.
+- Guide menu items show their full title on hover.
+- The Ask Keepit button is lighter so it no longer hides the text underneath.
+- Sample data generator (`python -m app.sample_data`) for test environments.
+
+## 2.2.0 - 2026-12-18
+
+### Added
+- Sign in with Microsoft 365 (Entra ID, OpenID Connect with PKCE; existing active users only; Settings > Single sign-on).
+- In-app notification bell: renewals due, overdue borrows, loaners to collect and warranties ending, each once and only for what you can see (`user_notifications`, `/inbox`).
+- Settings > Email: paste a Resend API key (stored encrypted) and sender, send a test.
+- Settings > System health: one-glance checks for database, backups, worker, email, Telegram, single sign-on, AI and admin two-factor (`GET /operations/checks`).
+- Temporary replacement ("loaner") lending: each lend has a reason (borrow or loaner) and can cover a repair; completing the repair reminds you to collect it (migration `0011_loaners_and_inbox`).
+- Asset lifecycle: useful life per asset type, replacement due date, stage and straight-line book value; Replace soon tab, filter, columns and a Lifecycle report.
+- Spec filters on the asset list; Settings > Spec values to manage spec dropdown values; vendor tags (seller, distributor, repair shop, service center...) with the repair form offering repair vendors only.
+- CSV import (checked first) and export for repairs, maintenance and spec templates.
+- One shared list picker: every list-based field (asset type, brand, location, vendor, repair shop, each spec, operating system) offers only the values in Settings; people who manage lists can add a missing value from the dropdown. Migration `0012_lists_from_existing_values` copies values already in use into the lists.
+- Settings > Spec values and Spec templates redesigned: field list on the left, add or paste many values at once, "in use" marks, field order and friendly custom field names.
+- Settings > Auto numbers redesigned: one row per asset type, ready-made patterns, click-to-insert parts and a preview of the next numbers.
+- Version number and release date on Settings > General come from `app/core/version.py`; a test keeps it equal to the newest CHANGELOG release.
+
+### Changed
+- New assets default to the Laptop type; date fields keep their calendar icon at the far right.
+- Settings > Email split into "Connect Resend" and "Send a test email" (field and button on one line, last test result shown).
+- AI model lists: current recommended models per provider (checked Dec 2026); live lists read every page, hide image, audio and embedding models and list recommended models first; OpenRouter lists models without a key.
+- IT Logs redesigned like Employees: a header with a Lending / Repairs / Maintenance switcher, status tabs, one toolbar per section with its main action (Lend item, Log repair, Log maintenance, Import / Export) and shorter wording.
+- Employees > Departments: one search field; Add sits with the list.
+- Settings code split into one file per section under `pages/settings/`, sharing `components/settings/kit.tsx`.
+
+## 2.1.0 - 2026-12-18
 
 ### Added
 - `python -m app.tools.reset_password <email-or-username>`: break-glass password reset from the server shell (new temporary password, must be changed at next sign-in, other sessions revoked, audited).

@@ -185,6 +185,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/maintenance/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Maintenance */
+        get: operations["export_maintenance_api_v1_assets_maintenance_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/maintenance/import-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Maintenance Csv */
+        post: operations["import_maintenance_csv_api_v1_assets_maintenance_import_csv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/repairs": {
         parameters: {
             query?: never;
@@ -205,6 +239,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/repairs/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Repairs
+         * @description Every repair, in the columns the import reads.
+         */
+        get: operations["export_repairs_api_v1_assets_repairs_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/repairs/import": {
         parameters: {
             query?: never;
@@ -216,6 +270,26 @@ export interface paths {
         put?: never;
         /** Import Repairs */
         post: operations["import_repairs_api_v1_assets_repairs_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/repairs/import-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Repairs Csv
+         * @description Check (dry_run=true, the default) or import a repairs CSV. Nothing is saved if any row has a problem.
+         */
+        post: operations["import_repairs_csv_api_v1_assets_repairs_import_csv_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -324,6 +398,40 @@ export interface paths {
         get: operations["list_templates_api_v1_assets_templates_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/templates/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Templates */
+        get: operations["export_templates_api_v1_assets_templates_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/templates/import-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Templates Csv */
+        post: operations["import_templates_csv_api_v1_assets_templates_import_csv_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -681,6 +789,60 @@ export interface paths {
         put?: never;
         /** Refresh */
         post: operations["refresh_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sso/microsoft/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Microsoft Callback */
+        get: operations["microsoft_callback_api_v1_auth_sso_microsoft_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sso/microsoft/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Microsoft Start */
+        get: operations["microsoft_start_api_v1_auth_sso_microsoft_start_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sso/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Public: which sign-in buttons the login page shows.
+         */
+        get: operations["status_api_v1_auth_sso_status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1368,6 +1530,64 @@ export interface paths {
         };
         /** Restore Preview */
         get: operations["restore_preview_api_v1_history__entity___entity_id__revert__audit_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Notifications
+         * @description Your in-app notifications, newest first, with the unread count.
+         */
+        get: operations["my_notifications_api_v1_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inbox/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Read */
+        post: operations["mark_read_api_v1_inbox_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Checks
+         * @description System health at a glance: database, backups, worker, email, Telegram, sign-in and AI.
+         *     Each check is ok, warn, fail or off, with a short explanation and where to fix it.
+         */
+        get: operations["system_checks_api_v1_operations_checks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2068,6 +2288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reference/spec-fields/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Spec Fields
+         * @description Remove spec fields everywhere (templates and their value lists). Refused while any asset has a value for one.
+         */
+        post: operations["delete_spec_fields_api_v1_reference_spec_fields_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reference/{kind}": {
         parameters: {
             query?: never;
@@ -2079,6 +2319,43 @@ export interface paths {
         put?: never;
         /** Add Item */
         post: operations["add_item_api_v1_reference__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference/{kind}/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Many
+         * @description Add several values at once (e.g. suggested spec values); existing names are skipped.
+         */
+        post: operations["add_many_api_v1_reference__kind__bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference/{kind}/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Many */
+        post: operations["delete_many_api_v1_reference__kind__bulk_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2826,6 +3103,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Email */
+        get: operations["get_email_api_v1_settings_email_get"];
+        /**
+         * Put Email
+         * @description System administrators only. The key is stored encrypted and never sent back.
+         */
+        put: operations["put_email_api_v1_settings_email_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Email
+         * @description Send a short test message (to you by default).
+         */
+        post: operations["test_email_api_v1_settings_email_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/exchange-rates": {
         parameters: {
             query?: never;
@@ -2866,6 +3184,27 @@ export interface paths {
         head?: never;
         /** Update Rate */
         patch: operations["update_rate_api_v1_settings_exchange_rates__rate_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/settings/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sso */
+        get: operations["get_sso_api_v1_settings_sso_get"];
+        /**
+         * Put Sso
+         * @description System administrators only. The client secret is stored encrypted and never sent back.
+         */
+        put: operations["put_sso_api_v1_settings_sso_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/settings/timezones": {
@@ -3228,10 +3567,20 @@ export interface components {
             app_name: string;
             /** Frontend Url */
             frontend_url?: string | null;
+            /**
+             * Released
+             * @default
+             */
+            released: string;
             /** Telegram Configured */
             telegram_configured: boolean;
             /** Timezone */
             timezone: string;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
         };
         /** AssetAssignmentResponse */
         AssetAssignmentResponse: {
@@ -3347,6 +3696,8 @@ export interface components {
             purchase_date?: string | null;
             /** Repairs */
             repairs: components["schemas"]["RepairResponse"][];
+            /** Replacement Due */
+            replacement_due?: string | null;
             /** Serial Number */
             serial_number?: string | null;
             /** Specs */
@@ -3360,6 +3711,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Useful Life Months */
+            useful_life_months?: number | null;
             /** Warranty End Date */
             warranty_end_date?: string | null;
         };
@@ -3427,6 +3780,8 @@ export interface components {
             purchase_cost?: string | null;
             /** Purchase Date */
             purchase_date?: string | null;
+            /** Replacement Due */
+            replacement_due?: string | null;
             /** Serial Number */
             serial_number?: string | null;
             /** Specs */
@@ -3440,6 +3795,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Useful Life Months */
+            useful_life_months?: number | null;
             /** Warranty End Date */
             warranty_end_date?: string | null;
         };
@@ -3456,6 +3813,11 @@ export interface components {
             borrowed: number;
             /** In Repair */
             in_repair: number;
+            /**
+             * Replacement Due
+             * @default 0
+             */
+            replacement_due: number;
             /** Total */
             total: number;
             /** Warranty Expiring */
@@ -3728,6 +4090,21 @@ export interface components {
              */
             mapping?: string | null;
         };
+        /** Body_import_maintenance_csv_api_v1_assets_maintenance_import_csv_post */
+        Body_import_maintenance_csv_api_v1_assets_maintenance_import_csv_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_import_repairs_csv_api_v1_assets_repairs_import_csv_post */
+        Body_import_repairs_csv_api_v1_assets_repairs_import_csv_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_import_templates_csv_api_v1_assets_templates_import_csv_post */
+        Body_import_templates_csv_api_v1_assets_templates_import_csv_post: {
+            /** File */
+            file: string;
+        };
         /** Body_preview_import_api_v1_record_types__type_id__import_preview_post */
         Body_preview_import_api_v1_record_types__type_id__import_preview_post: {
             /** File */
@@ -3786,12 +4163,20 @@ export interface components {
             borrower_email?: string | null;
             /** Borrower Name */
             borrower_name?: string | null;
+            /** Covers Repair Id */
+            covers_repair_id?: number | null;
             /** Employee Id */
             employee_id?: number | null;
             /** Expected Return Date */
             expected_return_date?: string | null;
             /** Item Name */
             item_name?: string | null;
+            /**
+             * Kind
+             * @default borrow
+             * @enum {string}
+             */
+            kind: "borrow" | "loaner";
             /** Notes */
             notes?: string | null;
         };
@@ -3810,6 +4195,12 @@ export interface components {
             borrower_email: string | null;
             /** Borrower Name */
             borrower_name: string;
+            /** Covers Asset Id */
+            covers_asset_id?: number | null;
+            /** Covers Asset Name */
+            covers_asset_name?: string | null;
+            /** Covers Repair Id */
+            covers_repair_id?: number | null;
             /**
              * Created At
              * Format: date-time
@@ -3823,6 +4214,11 @@ export interface components {
             id: number;
             /** Item Name */
             item_name: string;
+            /**
+             * Kind
+             * @default borrow
+             */
+            kind: string;
             /** Notes */
             notes: string | null;
             /**
@@ -3845,12 +4241,16 @@ export interface components {
             borrower_email?: string | null;
             /** Borrower Name */
             borrower_name?: string | null;
+            /** Covers Repair Id */
+            covers_repair_id?: number | null;
             /** Employee Id */
             employee_id?: number | null;
             /** Expected Return Date */
             expected_return_date?: string | null;
             /** Item Name */
             item_name?: string | null;
+            /** Kind */
+            kind?: ("borrow" | "loaner") | null;
             /** Notes */
             notes?: string | null;
             /** Returned Date */
@@ -3878,6 +4278,11 @@ export interface components {
         BulkIdsRequest: {
             /** Ids */
             ids: number[];
+        };
+        /** BulkIn */
+        BulkIn: {
+            /** Names */
+            names: string[];
         };
         /** BulkStatusRequest */
         BulkStatusRequest: {
@@ -4132,6 +4537,29 @@ export interface components {
             tags?: string[] | null;
             /** Title */
             title?: string | null;
+        };
+        /** EmailSettingsIn */
+        EmailSettingsIn: {
+            /**
+             * Api Key
+             * @description Paste to set or replace; omit to keep the saved key
+             */
+            api_key?: string | null;
+            /**
+             * From Email
+             * @description Sender, e.g. "Keepit <it@yourcompany.com>"
+             */
+            from_email: string;
+            /**
+             * Remove Key
+             * @default false
+             */
+            remove_key: boolean;
+        };
+        /** EmailTestIn */
+        EmailTestIn: {
+            /** To */
+            to?: string | null;
         };
         /** EmployeeBulkDelete */
         EmployeeBulkDelete: {
@@ -4457,6 +4885,11 @@ export interface components {
             /** Since */
             since: string | null;
         };
+        /** IdsIn */
+        IdsIn: {
+            /** Ids */
+            ids: number[];
+        };
         /** ItemIn */
         ItemIn: {
             /** Meta */
@@ -4707,6 +5140,15 @@ export interface components {
              */
             return_assets: boolean;
         };
+        /** OpenLoaner */
+        OpenLoaner: {
+            /** Borrower Name */
+            borrower_name: string;
+            /** Id */
+            id: number;
+            /** Item Name */
+            item_name: string;
+        };
         /** PaginatedResponse[AuditLogResponse] */
         PaginatedResponse_AuditLogResponse_: {
             /** Items */
@@ -4829,6 +5271,14 @@ export interface components {
             rate?: number | string | null;
             /** Rate Date */
             rate_date?: string | null;
+        };
+        /** ReadIn */
+        ReadIn: {
+            /**
+             * Ids
+             * @description Leave out to mark everything read
+             */
+            ids?: number[] | null;
         };
         /** RecordCreate */
         RecordCreate: {
@@ -5483,6 +5933,11 @@ export interface components {
             /** Notes */
             notes?: string | null;
             /**
+             * Open Loaners
+             * @default []
+             */
+            open_loaners: components["schemas"]["OpenLoaner"][];
+            /**
              * Repair Date
              * Format: date
              */
@@ -5682,6 +6137,34 @@ export interface components {
             app_name?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** SpecFieldsIn */
+        SpecFieldsIn: {
+            /** Keys */
+            keys: string[];
+        };
+        /** SsoSettingsIn */
+        SsoSettingsIn: {
+            /**
+             * Client Id
+             * @default
+             */
+            client_id: string;
+            /**
+             * Client Secret
+             * @description Paste to set or replace; omit to keep the saved secret
+             */
+            client_secret?: string | null;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Tenant Id
+             * @default
+             */
+            tenant_id: string;
         };
         /**
          * SwapRequest
@@ -6046,6 +6529,8 @@ export interface operations {
                 cost_min?: number | string | null;
                 cost_max?: number | string | null;
                 open_repair?: boolean | null;
+                specs?: string | null;
+                lifecycle?: string | null;
                 hide_written_off?: boolean;
                 deleted?: boolean;
             };
@@ -6313,6 +6798,61 @@ export interface operations {
             };
         };
     };
+    export_maintenance_api_v1_assets_maintenance_export_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_maintenance_csv_api_v1_assets_maintenance_import_csv_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_maintenance_csv_api_v1_assets_maintenance_import_csv_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     repair_log_api_v1_assets_repairs_get: {
         parameters: {
             query?: {
@@ -6355,6 +6895,26 @@ export interface operations {
             };
         };
     };
+    export_repairs_api_v1_assets_repairs_export_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     import_repairs_api_v1_assets_repairs_import_post: {
         parameters: {
             query?: never;
@@ -6365,6 +6925,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RepairImportItem"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_repairs_csv_api_v1_assets_repairs_import_csv_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_repairs_csv_api_v1_assets_repairs_import_csv_post"];
             };
         };
         responses: {
@@ -6532,6 +7127,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    export_templates_api_v1_assets_templates_export_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_templates_csv_api_v1_assets_templates_import_csv_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_templates_csv_api_v1_assets_templates_import_csv_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7314,6 +7964,80 @@ export interface operations {
             };
         };
     };
+    microsoft_callback_api_v1_auth_sso_microsoft_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+                error_description?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    microsoft_start_api_v1_auth_sso_microsoft_start_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    status_api_v1_auth_sso_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     list_borrows_api_v1_borrows_get: {
         parameters: {
             query?: {
@@ -7331,6 +8055,7 @@ export interface operations {
                 sort?: string;
                 order?: string;
                 deleted?: boolean;
+                kind?: string | null;
                 page?: number;
                 page_size?: number;
             };
@@ -8837,6 +9562,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_notifications_api_v1_inbox_get: {
+        parameters: {
+            query?: {
+                unread_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_api_v1_inbox_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_checks_api_v1_operations_checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -10354,6 +11164,37 @@ export interface operations {
             };
         };
     };
+    delete_spec_fields_api_v1_reference_spec_fields_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecFieldsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_item_api_v1_reference__kind__post: {
         parameters: {
             query?: never;
@@ -10377,6 +11218,74 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_many_api_v1_reference__kind__bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_many_api_v1_reference__kind__bulk_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -11136,6 +12045,8 @@ export interface operations {
                 cost_min?: number | string | null;
                 cost_max?: number | string | null;
                 open_repair?: boolean | null;
+                specs?: string | null;
+                lifecycle?: string | null;
                 hide_written_off?: boolean;
                 deleted?: boolean;
             };
@@ -12100,6 +13011,92 @@ export interface operations {
             };
         };
     };
+    get_email_api_v1_settings_email_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    put_email_api_v1_settings_email_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_email_api_v1_settings_email_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_rates_api_v1_settings_exchange_rates_get: {
         parameters: {
             query?: {
@@ -12209,6 +13206,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sso_api_v1_settings_sso_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    put_sso_api_v1_settings_sso_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoSettingsIn"];
             };
         };
         responses: {

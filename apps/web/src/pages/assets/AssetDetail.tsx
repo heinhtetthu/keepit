@@ -1,3 +1,4 @@
+import { bookValue, lifecycleStage } from '@/lib/lifecycle'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil, QrCode } from 'lucide-react'
@@ -76,8 +77,14 @@ export default function AssetDetail() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2"><CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-3">
           <Info label="Holder">{a.employee ? <Link className="text-primary hover:underline" to={`/employees/${a.employee.id}`}>{a.employee.name}</Link> : '-'}</Info>
+          <Info label="Replacement due">{a.replacement_due
+            ? <span className={lifecycleStage(a).tone}>{formatDate(a.replacement_due)} · {lifecycleStage(a).label}</span>
+            : <span className="text-gray-400" title="Set a useful life for this asset type in Settings > Lists">Not set</span>}</Info>
+          <Info label="Book value">{bookValue(a) != null ? `${bookValue(a)!.toLocaleString(undefined, { maximumFractionDigits: 2 })}${a.currency ? ` ${a.currency}` : ''}` : '-'}</Info>
           <Info label="Location">{a.assignment_status === 'Assigned' ? <span className="text-gray-500">With {a.employee?.name ?? 'the holder'}</span>
-            : a.assignment_status === 'Borrowed' ? <span className="text-gray-500">With {a.borrower_name ?? 'the borrower'}</span> : a.location || '-'}</Info>
+            : a.assignment_status === 'Borrowed' ? <span className="text-gray-500">With {a.borrower_name ?? 'the borrower'}
+              {openBorrow?.kind === 'loaner' && <> (loaner{openBorrow.covers_asset_name ? <> while <Link className="hover:underline" to={`/assets/${openBorrow.covers_asset_id}`}>{openBorrow.covers_asset_name}</Link> is in repair</> : ''})</>}</span>
+            : a.location || '-'}</Info>
           <Info label="Supplier">{a.supplier || '-'}</Info>
           <Info label="Purchased">{formatDate(a.purchase_date)}</Info>
           <Info label="Cost">{formatMoney(a.purchase_cost, a.currency)}</Info>

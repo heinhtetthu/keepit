@@ -41,3 +41,18 @@ def backup_status():
         return {key: value.get(key) for key in ('last_success', 'last_restore_verified', 'last_failure', 'error')}
     except (OSError, ValueError):
         return {'error': 'No backup status available'}
+
+
+async def record_check(db, name: str, ok: bool, message: str | None = None) -> None:
+    """Remember the result of a manual check (e.g. a test email) for the System health page."""
+    value = json.dumps({'ok': ok, 'at': datetime.now(timezone.utc).isoformat(), 'message': (message or '')[:300]})
+    await db.execute(insert(SystemSetting).values(key=f'check_{name}', value=value, description=f'Last {name} check')
+                     .on_conflict_do_update(index_elements=[SystemSetting.key], set_={'value': value}))
+
+
+async def last_check(db, name: str) -> dict | None:
+    raw = (await db.execute(select(SystemSetting.value).where(SystemSetting.key == f'check_{name}'))).scalar_one_or_none()
+    try:
+        return json.loads(raw) if raw else None
+    except ValueError:
+        return None

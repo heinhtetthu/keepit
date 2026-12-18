@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_permission
@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models.asset import AssetMaintenance, AssetRepair
 from app.schemas import asset as s
 from app.services import asset as svc
+from app.services import log_transfer as transfer
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 DB = Depends(get_db, scope="function")
@@ -64,6 +65,55 @@ async def bulk_retire(data: s.BulkIdsRequest, db: AsyncSession = DB, user=Depend
 async def import_assignment_history(items: list[s.AssignmentHistoryImportItem], db: AsyncSession = DB,
                                     user=Depends(require_permission("asset.edit"))):
     return await svc.import_assignment_history(db, items, user.id)
+
+
+def _csv_file(text: str, name: str) -> Response:
+    from app.services.clock import today
+    return Response(text, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}-{today().isoformat()}.csv"'})
+
+
+async def _upload(file: UploadFile) -> bytes:
+    content = await file.read(5_000_001)
+    if len(content) > 5_000_000:
+        from app.core.exceptions import ValidationException
+        raise ValidationException("The file is larger than 5 MB")
+    return content
+
+
+@router.get("/repairs/export.csv")
+async def export_repairs(db: AsyncSession = DB, user=Depends(require_permission("itlog.view"))):
+    """Every repair, in the columns the import reads."""
+    return _csv_file(await transfer.export_repairs(db), "repairs")
+
+
+@router.post("/repairs/import-csv")
+async def import_repairs_csv(file: UploadFile = File(...), dry_run: bool = True, db: AsyncSession = DB,
+                             user=Depends(require_permission("itlog.manage"))):
+    """Check (dry_run=true, the default) or import a repairs CSV. Nothing is saved if any row has a problem."""
+    return await transfer.import_repairs(db, await _upload(file), user.id, dry_run)
+
+
+@router.get("/maintenance/export.csv")
+async def export_maintenance(db: AsyncSession = DB, user=Depends(require_permission("itlog.view"))):
+    return _csv_file(await transfer.export_maintenance(db), "maintenance")
+
+
+@router.post("/maintenance/import-csv")
+async def import_maintenance_csv(file: UploadFile = File(...), dry_run: bool = True, db: AsyncSession = DB,
+                                 user=Depends(require_permission("itlog.manage"))):
+    return await transfer.import_maintenance(db, await _upload(file), user.id, dry_run)
+
+
+@router.get("/templates/export.csv")
+async def export_templates(db: AsyncSession = DB, user=Depends(require_permission("asset.view"))):
+    return _csv_file(await transfer.export_templates(db), "spec-templates")
+
+
+@router.post("/templates/import-csv")
+async def import_templates_csv(file: UploadFile = File(...), dry_run: bool = True, db: AsyncSession = DB,
+                               user=Depends(require_permission("reference.manage"))):
+    return await transfer.import_templates(db, await _upload(file), user.id, dry_run)
 
 
 @router.post("/repairs/import")

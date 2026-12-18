@@ -1,8 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Archive, Download, Laptop, Pencil, Plus, Trash2, Upload, UserPlus } from 'lucide-react'
 import {
-  ASSIGNMENT_STATUSES, CONDITION_STATUSES, csvToObjects, errorMessage, formatDate, daysUntil,
+  ASSIGNMENT_STATUSES, CONDITION_STATUSES, DEFAULT_SPEC_KEYS, csvToObjects, errorMessage, formatDate, daysUntil, specLabel, useApi,
   useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
 } from '@workspace/core'
 import { Button } from '@/components/ui/button'
@@ -14,16 +15,17 @@ import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import { AssignDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentBadge, ConditionBadge, Field, useCan, useConfirm } from '@/components/assets/shared'
 import {
-  DataTable, EmptyRows, MoreMenu, TableTabs, TableToolbar, TitleCell, csv, filterField, range, useTableState, yesNo,
+  DataTable, EmptyRows, MoreMenu, TableTabs, TableToolbar, TitleCell, choices, csv, filterField, range, useTableState, yesNo,
   type Column, type SortDef, type TableSnapshot,
 } from '@/components/data-table'
 import { cn } from '@/lib/utils'
+import { bookValue, lifecycleStage } from '@/lib/lifecycle'
 import type { FilterState } from '@/components/FilterBar'
 
 /* Reference list page for the shared data-table kit: preset tabs, filter
    side panel, sort, columns, saved views and the ⋮ switches. */
 
-type Tab = 'all' | 'assigned' | 'available' | 'borrowed' | 'in_repair' | 'warranty' | 'written_off'
+type Tab = 'all' | 'assigned' | 'available' | 'borrowed' | 'in_repair' | 'warranty' | 'replace' | 'written_off'
 type Counts = NonNullable<ReturnType<typeof useAssetTabCounts>['data']>
 const TABS: { id: Tab; label: string; count: keyof Counts; tone?: string; params: Record<string, string> }[] = [
   { id: 'all', label: 'All', count: 'total', params: {} },
@@ -32,6 +34,7 @@ const TABS: { id: Tab; label: string; count: keyof Counts; tone?: string; params
   { id: 'borrowed', label: 'Borrowed', count: 'borrowed', params: { assignment_status: 'Borrowed' } },
   { id: 'in_repair', label: 'In repair', count: 'in_repair', tone: 'text-amber-700', params: { condition_status: 'In Repair' } },
   { id: 'warranty', label: 'Warranty ending', count: 'warranty_expiring', tone: 'text-amber-700', params: { warranty: 'expiring' } },
+  { id: 'replace', label: 'Replace soon', count: 'replacement_due', tone: 'text-amber-700', params: { lifecycle: 'due,soon' } },
   { id: 'written_off', label: 'Written-off', count: 'written_off', params: { condition_status: 'Written-Off' } },
 ]
 const WARRANTY = [{ value: 'active', label: 'Active' }, { value: 'expiring', label: 'Ending in 90 days' }, { value: 'expired', label: 'Expired' }, { value: 'none', label: 'No warranty' }]
@@ -45,8 +48,18 @@ function toParams(f: FilterState): Record<string, string | undefined> {
     employee_ids: csv(f.holder), warranty: csv(f.warranty), model: typeof f.model === 'string' ? f.model || undefined : undefined,
     purchase_from: bought.from, purchase_to: bought.to, warranty_from: warranty.from, warranty_to: warranty.to,
     cost_min: f.purchase_cost?.gte, cost_max: f.purchase_cost?.lte, open_repair: yesNo(f.open_repair),
+    lifecycle: csv(f.lifecycle), specs: specParams(f),
   }
 }
+
+/** Spec filters ("spec_cpu" etc.) → the API's specs JSON. */
+function specParams(f: FilterState): string | undefined {
+  const out: Record<string, string[]> = {}
+  for (const [k, v] of Object.entries(f)) if (k.startsWith('spec_') && choices(v).length) out[k.slice(5)] = choices(v)
+  return Object.keys(out).length ? JSON.stringify(out) : undefined
+}
+
+const STAGES = [{ value: 'due', label: 'Due for replacement' }, { value: 'soon', label: 'Replace within 6 months' }, { value: 'in_service', label: 'In service' }, { value: 'unknown', label: 'No useful life set' }]
 
 const dash = <span className="text-gray-400">-</span>
 /** Assigned and borrowed assets are with a person, not at a location. */
@@ -74,12 +87,20 @@ const COLUMNS: Column<Asset>[] = [
   { id: 'purchase_cost', label: 'Cost', sort: 'purchase_cost', align: 'right', render: (a) => a.purchase_cost != null
     ? <>{Number(a.purchase_cost).toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.currency && <span className="text-gray-400"> {a.currency}</span>}</> : dash },
   { id: 'created_at', label: 'Added', sort: 'created_at', render: (a) => <span className="tabular-nums">{formatDate(a.created_at)}</span> },
+  { id: 'replacement_due', label: 'Replacement due', sort: 'replacement_due', render: (a) => a.replacement_due
+    ? <span className={cn('tabular-nums', lifecycleStage(a).tone)}>{formatDate(a.replacement_due)}</span> : dash },
+  { id: 'lifecycle', label: 'Lifecycle', render: (a) => <span className={lifecycleStage(a).tone}>{lifecycleStage(a).label}</span> },
+  { id: 'book_value', label: 'Book value', align: 'right', render: (a) => {
+    const v = bookValue(a)
+    return v == null ? dash : <>{v.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.currency && <span className="text-gray-400"> {a.currency}</span>}</>
+  } },
 ]
 const SORTS: SortDef[] = [
   { id: 'created_at', label: 'Recently added', kind: 'date' }, { id: 'brand', label: 'Asset (brand)' }, { id: 'asset_type', label: 'Type' },
   { id: 'holder', label: 'Holder' }, { id: 'assignment_status', label: 'Assignment' }, { id: 'condition_status', label: 'Condition' },
   { id: 'location', label: 'Location' }, { id: 'supplier', label: 'Supplier' }, { id: 'warranty_end_date', label: 'Warranty end', kind: 'date' },
   { id: 'purchase_date', label: 'Purchase date', kind: 'date' }, { id: 'purchase_cost', label: 'Cost', kind: 'number' }, { id: 'updated_at', label: 'Last updated', kind: 'date' },
+  { id: 'replacement_due', label: 'Replacement due', kind: 'date' },
 ]
 
 export default function Assets() {
@@ -108,6 +129,9 @@ export default function Assets() {
   const { data: ref } = useReference()
   const { data: employees = [] } = useEmployees(true)
   const { data: counts } = useAssetTabCounts()
+  const core = useApi()
+  const { data: usedSpecs = {} } = useQuery({ queryKey: ['asset-spec-values'], queryFn: () => core.assets.specValues(), staleTime: 5 * 60_000 })
+  const specKeys = useMemo(() => [...new Set([...DEFAULT_SPEC_KEYS, ...Object.keys(usedSpecs)])], [usedSpecs])
   const fields = useMemo(() => {
     const names = (k: 'asset_type' | 'brand' | 'vendor' | 'location') => (ref?.[k] ?? []).map((r) => r.name)
     return [
@@ -125,8 +149,12 @@ export default function Assets() {
       filterField('purchase_date', 'Purchased', 'date'),
       filterField('purchase_cost', 'Purchase cost', 'currency'),
       filterField('open_repair', 'Has an open repair', 'boolean'),
+      filterField('lifecycle', 'Lifecycle', 'select', STAGES),
+      // One filter per specification field, from your spec lists and the values in use.
+      ...specKeys.map((k) => filterField(`spec_${k}`, specLabel(k), 'select',
+        [...new Set([...(((ref as unknown as Record<string, { name: string }[]>)?.[`spec:${k}`]) ?? []).map((i) => i.name), ...(usedSpecs[k] ?? [])])])),
     ]
-  }, [ref, employees])
+  }, [ref, employees, usedSpecs, specKeys])
 
   const tab = TABS.find((x) => x.id === t.tab) ?? TABS[0]
   const panel = toParams(t.filters)

@@ -3,15 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { ArrowLeftRight, FileUp, Handshake, Laptop, Search, UserMinus, UserPlus, Wrench, ClipboardCheck } from 'lucide-react'
-import { useAsset, useAssets } from '@workspace/core'
 import api from '@/lib/api'
 import Modal from '@/components/ui/modal'
-import Combobox from '@/components/ui/combobox'
-import { Button } from '@/components/ui/button'
 import TypeIcon from '@/components/TypeIcon'
 import DynamicForm from '@/components/DynamicForm'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
-import { BorrowDialog, MaintenanceDialog, RepairDialog } from '@/components/assets/ActionDialogs'
+import { BorrowDialog, LogForAssetDialog } from '@/components/assets/ActionDialogs'
 import { UploadDialog } from '@/components/documents/DocumentDialogs'
 import EmployeeFormDialog from '@/components/EmployeeFormDialog'
 import { useAuthStore } from '@/store/auth'
@@ -21,7 +18,7 @@ import type { RecordType } from '../types'
 export const useCreateMenu = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({ open: false, setOpen: (open) => set({ open }) }))
 
 type Action = { key: string; group: 'Records' | 'Assets' | 'People & documents'; title: string; hint: string; icon: ReactNode; run: () => void }
-type Pending = { kind: 'record'; type: RecordType } | { kind: 'asset' | 'borrow' | 'employee' | 'upload' } | { kind: 'repair' | 'maintenance'; step: 'pick' | 'form'; assetId?: number }
+type Pending = { kind: 'record'; type: RecordType } | { kind: 'asset' | 'borrow' | 'employee' | 'upload' } | { kind: 'repair' | 'maintenance' }
 
 /** Global Create: every "new thing" in one searchable sheet (press C anywhere). */
 export default function CreateMenu() {
@@ -51,8 +48,8 @@ export default function CreateMenu() {
     if (has('asset.create')) list.push({ key: 'asset', group: 'Assets', title: 'Asset', hint: 'Laptop, monitor, phone…', icon: <Laptop className="h-[18px] w-[18px]" />, run: go({ kind: 'asset' }) })
     if (has('itlog.manage')) {
       list.push({ key: 'borrow', group: 'Assets', title: 'Lend an item', hint: 'Record a borrow with a due date', icon: <Handshake className="h-[18px] w-[18px]" />, run: go({ kind: 'borrow' }) })
-      list.push({ key: 'repair', group: 'Assets', title: 'Log a repair', hint: 'Issue, vendor and cost', icon: <Wrench className="h-[18px] w-[18px]" />, run: go({ kind: 'repair', step: 'pick' }) })
-      list.push({ key: 'maint', group: 'Assets', title: 'Log maintenance', hint: 'Checklist for a device', icon: <ClipboardCheck className="h-[18px] w-[18px]" />, run: go({ kind: 'maintenance', step: 'pick' }) })
+      list.push({ key: 'repair', group: 'Assets', title: 'Log a repair', hint: 'Issue, vendor and cost', icon: <Wrench className="h-[18px] w-[18px]" />, run: go({ kind: 'repair' }) })
+      list.push({ key: 'maint', group: 'Assets', title: 'Log maintenance', hint: 'Checklist for a device', icon: <ClipboardCheck className="h-[18px] w-[18px]" />, run: go({ kind: 'maintenance' }) })
     }
     if (has('asset.edit')) list.push({ key: 'assign', group: 'Assets', title: 'Assign assets', hint: 'Equip a new hire in one go', icon: <ArrowLeftRight className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=assign') } })
     if (has('employee.manage')) list.push({ key: 'emp', group: 'People & documents', title: 'Employee', hint: 'Add someone to the directory', icon: <UserPlus className="h-[18px] w-[18px]" />, run: go({ kind: 'employee' }) })
@@ -101,27 +98,7 @@ export default function CreateMenu() {
       {pending?.kind === 'borrow' && <BorrowDialog onClose={() => setPending(null)} />}
       {pending?.kind === 'employee' && <EmployeeFormDialog onClose={() => setPending(null)} />}
       {pending?.kind === 'upload' && <UploadDialog onClose={() => setPending(null)} />}
-      {(pending?.kind === 'repair' || pending?.kind === 'maintenance') && pending.step === 'pick' && (
-        <PickAsset title={pending.kind === 'repair' ? 'Log a repair' : 'Log maintenance'} onClose={() => setPending(null)} onPick={(id) => setPending({ ...pending, step: 'form', assetId: id })} />
-      )}
-      {(pending?.kind === 'repair' || pending?.kind === 'maintenance') && pending.step === 'form' && <PickedAssetDialog kind={pending.kind} assetId={pending.assetId!} onClose={() => setPending(null)} />}
+      {(pending?.kind === 'repair' || pending?.kind === 'maintenance') && <LogForAssetDialog kind={pending.kind} onClose={() => setPending(null)} />}
     </>
   )
-}
-
-function PickAsset({ title, onClose, onPick }: { title: string; onClose: () => void; onPick: (id: number) => void }) {
-  const { data } = useAssets({ page_size: 500, sort: 'brand', order: 'asc' })
-  const [id, setId] = useState<number | null>(null)
-  return (
-    <Modal title={title} subtitle="Which asset?" onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!id} onClick={() => id && onPick(id)}>Continue</Button></>}>
-      <Combobox autoOpen value={id ? String(id) : null} onChange={(v) => setId(v ? Number(v) : null)} placeholder="Search by brand, model or serial…"
-        options={(data?.items ?? []).map((a) => ({ value: String(a.id), label: a.display_name, sublabel: [a.asset_type, a.employee?.name].filter(Boolean).join(' · ') }))} />
-    </Modal>
-  )
-}
-
-function PickedAssetDialog({ kind, assetId, onClose }: { kind: 'repair' | 'maintenance'; assetId: number; onClose: () => void }) {
-  const { data: asset } = useAsset(assetId)
-  if (!asset) return null
-  return kind === 'repair' ? <RepairDialog asset={asset} onClose={onClose} /> : <MaintenanceDialog asset={asset} onClose={onClose} />
 }

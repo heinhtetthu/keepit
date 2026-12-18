@@ -52,6 +52,8 @@ if not TEST_DATABASE_URL:
         os.path.join(ROOT, "test_audit_list.py"),
         os.path.join(ROOT, "test_asset_reports.py"),
         os.path.join(ROOT, "test_access_matrix.py"),
+        os.path.join(ROOT, "test_inbox.py"),
+        os.path.join(ROOT, "test_sso.py"),
     ]
 else:
     # Isolated test key; never used by deployment or backup scripts.

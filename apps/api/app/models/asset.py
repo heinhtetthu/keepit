@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Text, select, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, cast, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
@@ -116,6 +116,9 @@ class AssetBorrow(Base, _AssetChild):
     returned_date: Mapped[date | None] = mapped_column(Date)
     notes: Mapped[str | None] = mapped_column(Text)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "borrow": the person asked to borrow it. "loaner": IT lends it while the person's own device is away (e.g. in repair).
+    kind: Mapped[str] = mapped_column(String(20), default="borrow", server_default="borrow", nullable=False, index=True)
+    covers_repair_id: Mapped[int | None] = mapped_column(ForeignKey("asset_repairs.id", ondelete="SET NULL"), index=True)
 
 
 class AssetTypeTemplate(Base, TimestampMixin):
@@ -145,3 +148,18 @@ Asset.borrower_name = column_property(
     .order_by(AssetBorrow.borrowed_date.desc(), AssetBorrow.id.desc())
     .limit(1).correlate_except(AssetBorrow).scalar_subquery()
 )
+
+
+# Lifecycle: useful life comes from the asset type (Settings > Lists > Asset types), and the
+# replacement date is the purchase date plus that life. Both are read-only, computed in SQL.
+def _life_months():
+    from app.models.reference import ReferenceItem
+    return (select(cast(ReferenceItem.meta["useful_life_months"].astext, Integer))
+            .where(ReferenceItem.kind == "asset_type", ReferenceItem.name == Asset.asset_type)
+            .limit(1).correlate_except(ReferenceItem).scalar_subquery())
+
+
+LIFE_MONTHS = _life_months()
+REPLACEMENT_DUE = cast(Asset.purchase_date + func.make_interval(0, LIFE_MONTHS), Date)
+Asset.useful_life_months = column_property(LIFE_MONTHS)
+Asset.replacement_due = column_property(REPLACEMENT_DUE)

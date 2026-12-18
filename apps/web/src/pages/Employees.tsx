@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Users, UserPlus, UserMinus, UserRound, Upload, X, Pencil, Building2, Trash2, Check, CircleDot, Download, FileSpreadsheet, Network, Plus } from 'lucide-react'
+import { Users, UserPlus, UserMinus, UserRound, Upload, X, Pencil, Building2, Trash2, Check, CircleDot, Download, FileSpreadsheet, Network, Plus, Search } from 'lucide-react'
 import { errorMessage, formatDate, GENDERS } from '@workspace/core'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -246,6 +246,7 @@ function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [adding, setAdding] = useState('')
+  const [showAdd, setShowAdd] = useState(false)
   const [search, setSearch] = useSessionState(`${listKey}-search`, '')
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -279,14 +280,23 @@ function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive
   ]
 
   return (
-    <div className="flex min-h-0 max-w-3xl flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
-          <Input className="h-9 min-w-[12rem] flex-1" placeholder={`Add a ${lower}…`} value={adding} onChange={(e) => setAdding(e.target.value)} aria-label={`New ${lower} name`} />
-          <Button type="submit" size="sm" disabled={!adding.trim() || busy}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />Add</Button>
-        </form>
-        {rows.length > 8 && <Input className="h-9 w-48" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={`Search ${lower}s`} />}
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Input className="h-9 pl-9" placeholder={`Search ${lower}s…`} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={`Search ${lower}s`} />
+        </div>
+        <span className="text-sm text-gray-500">{rows.length} {rows.length === 1 ? lower : `${lower}s`}</span>
+        {!showAdd && <Button size="sm" className="ml-auto" onClick={() => setShowAdd(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />Add {lower}</Button>}
       </div>
+      {showAdd && (
+        <form className="flex animate-pop-in items-center gap-2 rounded-xl border border-primary/30 bg-primary-soft/40 p-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
+          <Input autoFocus className="h-9 flex-1 bg-white" placeholder={`New ${lower} name`} value={adding} onChange={(e) => setAdding(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setShowAdd(false); setAdding('') } }} aria-label={`New ${lower} name`} />
+          <Button type="submit" size="sm" disabled={!adding.trim() || busy}>Add</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setShowAdd(false); setAdding('') }}>Cancel</Button>
+        </form>
+      )}
       <DataTable rows={shown} rowKey={(r) => r.id} columns={columns} loading={loading} error={error ? errorMessage(error) : null} dense
         rowClassName={(r) => !r.active && 'opacity-60'}
         actions={(r) => (
@@ -296,7 +306,7 @@ function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive
               onClick={() => confirm(`Delete ${lower}`, <>Delete <b>{r.name}</b>? {deleteNote}</>, () => onDelete(r.id).then(() => toast.success(`${r.name} deleted`)), 'Delete')}><Trash2 className="h-3.5 w-3.5" /></button>
           </div>
         )}
-        empty={<EmptyRows icon={icon} title={rows.length ? `No ${lower}s match` : `No ${lower}s yet`} hint={rows.length ? 'Clear the search.' : `Type a name above and press Add.`} />} />
+        empty={<EmptyRows icon={icon} title={rows.length ? `No ${lower}s match` : `No ${lower}s yet`} hint={rows.length ? 'Clear the search.' : `Use Add ${lower} to create the first one.`} />} />
       {confirmDialog}
     </div>
   )

@@ -56,7 +56,7 @@ export interface SearchHit { kind: 'type' | 'record' | 'asset' | 'employee' | 'd
 export interface ExchangeRateEntry { id: number; currency: string; base_currency: string; rate: number; rate_date: string; note: string | null; created_by: string | null; updated_at: string | null }
 export interface CurrencySettings { default_currency: string; rates: Record<string, number>; rates_updated_at?: Record<string, string>; rates_date?: Record<string, string> }
 
-export type AssetReportKind = 'inventory' | 'repairs' | 'maintenance' | 'borrows' | 'warranties' | 'holders'
+export type AssetReportKind = 'inventory' | 'repairs' | 'maintenance' | 'borrows' | 'warranties' | 'holders' | 'lifecycle'
 export interface AssetReport {
   kind: AssetReportKind
   title: string

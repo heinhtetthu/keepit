@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 from app.api.v1 import help
 from app.api.v1 import history
+from app.api.v1 import inbox
+from app.api.v1 import sso
 from app.api.v1 import departments
 from app.api.v1 import security
 from app.api.v1 import operations
@@ -42,3 +44,5 @@ api_router.include_router(documents.router)
 api_router.include_router(reference.router)
 api_router.include_router(workspace.router)
 api_router.include_router(history.router)
+api_router.include_router(inbox.router)
+api_router.include_router(sso.router)

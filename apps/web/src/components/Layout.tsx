@@ -16,6 +16,7 @@ import AssistantChat from './AssistantChat'
 import ForcePasswordChange from './ForcePasswordChange'
 import ErrorBoundary from './ErrorBoundary'
 import ConnectionBanner from './ConnectionBanner'
+import NotificationBell from './NotificationBell'
 import { Toaster } from './ui/toaster'
 import { cn } from '@/lib/utils'
 
@@ -149,6 +150,7 @@ export default function Layout() {
           <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
             <button onClick={() => setMobileSearch((v) => !v)} className="press rounded-lg p-2 text-gray-600 hover:bg-gray-100 md:hidden" aria-label="Search"><Search className="h-5 w-5" /></button>
             <RecentDropdown />
+            <NotificationBell />
             <ThemeToggle />
             <UserMenu />
           </div>

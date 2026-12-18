@@ -252,7 +252,7 @@ async def test_asset_filters_and_reports(client):
     assert (await q(open_repair="true")).json()["items"][0]["id"] == a["id"]
     assert (await q(purchase_from="2025-01-01", purchase_to="2025-12-31")).json()["total"] == 2
     cat = (await client.get("/api/v1/reports/assets", headers=h)).json()
-    assert {c["kind"] for c in cat} == {"inventory", "repairs", "maintenance", "borrows", "warranties", "holders"}
+    assert {c["kind"] for c in cat} == {"inventory", "repairs", "maintenance", "borrows", "warranties", "holders", "lifecycle"}
     inv = (await client.get("/api/v1/reports/assets/inventory", params={"asset_type": "Laptop"}, headers=h)).json()
     assert inv["summary"][0] == {"label": "Assets", "value": 1} and inv["rows"][0]["business_unit"] == "Finance"
     rep = (await client.get("/api/v1/reports/assets/repairs", headers=h)).json()
@@ -335,3 +335,112 @@ async def test_spec_values_for_dropdowns(client):
     await _asset(client, h, serial_number="SPEC-3", specs={"cpu": "Apple M3"})
     vals = (await client.get("/api/v1/assets/spec-values", headers=h)).json()
     assert vals["cpu"][0] == "Intel Core i5-1235U" and "Apple M3" in vals["cpu"] and vals["ram"] == ["16GB"]
+
+
+async def test_spec_lists_and_vendor_roles(client):
+    h = await _login(client)
+    r = await client.post("/api/v1/reference/spec:cpu/bulk", json={"names": ["Apple M3", "apple m3", " ", "Intel Core i5-1235U"]}, headers=h)
+    assert r.json() == {"added": 2}
+    assert (await client.post("/api/v1/reference/spec:cpu", json={"name": "Apple M3"}, headers=h)).status_code == 409
+    lists = (await client.get("/api/v1/reference", headers=h)).json()
+    assert [x["name"] for x in lists["spec:cpu"]] == ["Apple M3", "Intel Core i5-1235U"]
+    assert (await client.post("/api/v1/reference/spec:bad key", json={"name": "x"}, headers=h)).status_code == 400
+    v = await client.post("/api/v1/reference/vendor", json={"name": "Fix-It", "meta": {"roles": ["repair_shop", "seller"]}}, headers=h)
+    assert v.status_code == 201 and v.json()["meta"]["roles"] == ["repair_shop", "seller"]
+    assert (await client.post("/api/v1/reference/vendor", json={"name": "Odd", "meta": {"roles": ["wizard"]}}, headers=h)).status_code == 400
+    t = await client.post("/api/v1/reference/asset_type", json={"name": "Tablet X", "meta": {"useful_life_months": 36}}, headers=h)
+    assert t.json()["meta"]["useful_life_months"] == 36
+
+
+async def test_loaner_covers_a_repair(client):
+    h = await _login(client)
+    emp = await _employee(client, h, name="Loaner Person")
+    own = await _asset(client, h, serial_number="OWN-1", employee_id=emp["id"])
+    spare = await _asset(client, h, serial_number="SPARE-1")
+    rep = (await client.post(f"/api/v1/assets/{own['id']}/repairs", json={"repair_date": TODAY.isoformat(), "issue": "Screen", "status": "In Progress"}, headers=h)).json()
+    b = await client.post("/api/v1/borrows", headers=h, json={"asset_id": spare["id"], "employee_id": emp["id"], "borrowed_date": TODAY.isoformat(),
+                                                              "kind": "loaner", "covers_repair_id": rep["id"]})
+    assert b.status_code == 201, b.text
+    assert b.json()["kind"] == "loaner" and b.json()["covers_repair_id"] == rep["id"]
+    loaners = (await client.get("/api/v1/borrows", params={"kind": "loaner"}, headers=h)).json()["items"]
+    assert [x["id"] for x in loaners] == [b.json()["id"]] and loaners[0]["covers_asset_name"].endswith("(OWN-1)")
+    assert (await client.get("/api/v1/borrows", params={"kind": "borrow"}, headers=h)).json()["total"] == 0
+    done = (await client.patch(f"/api/v1/assets/{own['id']}/repairs/{rep['id']}", json={"status": "Complete"}, headers=h)).json()
+    assert [x["id"] for x in done["open_loaners"]] == [b.json()["id"]]
+    bad = await client.post("/api/v1/borrows", headers=h, json={"item_name": "Cable", "borrower_name": "X", "borrowed_date": TODAY.isoformat(),
+                                                                "kind": "loaner", "covers_repair_id": 999999})
+    assert bad.status_code == 404
+
+
+async def test_spec_filters_and_lifecycle(client):
+    h = await _login(client)
+    from datetime import date as _d
+    await client.post("/api/v1/reference/asset_type", json={"name": "Lifebook", "meta": {"useful_life_months": 36}}, headers=h)
+    old = await _asset(client, h, asset_type="Lifebook", serial_number="LC-OLD", purchase_date="2020-01-15", purchase_cost="1200",
+                       specs={"cpu": "Apple M1", "ram": "8GB"})
+    soon_day = _d(TODAY.year - 3, TODAY.month, 1) if TODAY.month < 12 else _d(TODAY.year - 2, 1, 1)
+    soon = await _asset(client, h, asset_type="Lifebook", serial_number="LC-SOON", purchase_date=(soon_day + timedelta(days=95)).isoformat(),
+                        purchase_cost="900", specs={"cpu": "Apple M3", "ram": "16GB"})
+    q = lambda **p: client.get("/api/v1/assets", params=p, headers=h)
+    import json as _json
+    assert {a["serial_number"] for a in (await q(specs=_json.dumps({"cpu": ["apple m1", "Apple M3"]}))).json()["items"]} == {"LC-OLD", "LC-SOON"}
+    assert [a["serial_number"] for a in (await q(specs=_json.dumps({"ram": ["16GB"]}))).json()["items"]] == ["LC-SOON"]
+    assert (await q(specs="not json")).status_code == 400
+    got = (await client.get(f"/api/v1/assets/{old['id']}", headers=h)).json()
+    assert got["useful_life_months"] == 36 and got["replacement_due"] == "2023-01-15"
+    assert [a["serial_number"] for a in (await q(lifecycle="due", asset_type="Lifebook")).json()["items"]] == ["LC-OLD"]
+    assert [a["serial_number"] for a in (await q(lifecycle="soon", asset_type="Lifebook")).json()["items"]] == ["LC-SOON"]
+    assert (await client.get("/api/v1/assets/summary", headers=h)).json()["replacement_due"] >= 2
+    rep = (await client.get("/api/v1/reports/assets/lifecycle", params={"asset_type": "Lifebook"}, headers=h)).json()
+    by = {r["serial"]: r for r in rep["rows"]}
+    assert by["LC-OLD"]["stage"] == "Due for replacement" and by["LC-OLD"]["book_value"] == 0
+    assert by["LC-SOON"]["stage"] == "Replace soon" and 0 < by["LC-SOON"]["book_value"] < 900
+    assert (await q(sort="replacement_due", order="asc")).status_code == 200
+
+
+async def test_csv_import_export_logs_and_templates(client):
+    h = await _login(client)
+    a = await _asset(client, h, serial_number="CSV-1")
+    good = "asset_serial,repair_date,issue,status,cost,vendor\nCSV-1,2026-02-03,Fan noise,Complete,40,Fixit\ncsv-1,05/03/2026,Battery,In Progress,,\n"
+    files = lambda text: {"file": ("x.csv", text.encode(), "text/csv")}
+    check = (await client.post("/api/v1/assets/repairs/import-csv", files=files(good), headers=h)).json()
+    assert check == {"rows": 2, "valid": 2, "errors": [], "imported": 0}
+    bad = good + "NOPE,2026-01-01,X,Complete,,\nCSV-1,not a date,Y,Complete,,\n"
+    res = (await client.post("/api/v1/assets/repairs/import-csv", params={"dry_run": "false"}, files=files(bad), headers=h)).json()
+    assert res["imported"] == 0 and [e["row"] for e in res["errors"]] == [4, 5]
+    done = (await client.post("/api/v1/assets/repairs/import-csv", params={"dry_run": "false"}, files=files(good), headers=h)).json()
+    assert done["imported"] == 2
+    exported = (await client.get("/api/v1/assets/repairs/export.csv", headers=h)).text
+    assert exported.splitlines()[0].startswith("asset_serial,asset_id") and "Fan noise" in exported
+    maint = "asset_id,maintenance_date,body_condition,components\n%d,2026-03-01,Good,RAM=Good; Battery=Not Done\n" % a["id"]
+    assert (await client.post("/api/v1/assets/maintenance/import-csv", params={"dry_run": "false"}, files=files(maint), headers=h)).json()["imported"] == 1
+    assert "RAM=Good; Battery=Not Done" in (await client.get("/api/v1/assets/maintenance/export.csv", headers=h)).text
+    tmpl = "asset_type,attributes\nDocking Station,ports | power\n"
+    assert (await client.post("/api/v1/assets/templates/import-csv", params={"dry_run": "false"}, files=files(tmpl), headers=h)).json()["imported"] == 1
+    assert "Docking Station,ports | power" in (await client.get("/api/v1/assets/templates/export.csv", headers=h)).text
+    formula = (await client.post("/api/v1/assets/repairs/import-csv", params={"dry_run": "false"},
+                                 files=files("asset_serial,repair_date,issue\nCSV-1,2026-04-01,=HYPERLINK(1)\n"), headers=h)).json()
+    assert formula["imported"] == 1
+    assert "'=HYPERLINK(1)" in (await client.get("/api/v1/assets/repairs/export.csv", headers=h)).text
+
+
+async def test_list_values_in_use_cannot_be_deleted(client):
+    h = await _login(client)
+    used = (await client.post("/api/v1/reference/spec:ram", json={"name": "16GB"}, headers=h)).json()
+    free = (await client.post("/api/v1/reference/spec:ram", json={"name": "64GB"}, headers=h)).json()
+    await _asset(client, h, specs={"ram": "16GB", "batteryHealth": "Good"})
+    r = await client.delete(f"/api/v1/reference/spec:ram/{used['id']}", headers=h)
+    assert r.status_code == 409 and "1 asset" in r.text
+    # Bulk delete is all or nothing: one used value blocks the whole batch.
+    r = await client.post("/api/v1/reference/spec:ram/bulk-delete", json={"ids": [used["id"], free["id"]]}, headers=h)
+    assert r.status_code == 409 and "16GB" in r.text
+    assert (await client.post("/api/v1/reference/spec:ram/bulk-delete", json={"ids": [free["id"]]}, headers=h)).status_code == 204
+    # A spec field filled in on an asset cannot be deleted; an unused one can, and leaves every template.
+    await client.put("/api/v1/assets/templates/Laptop", json={"attributes": ["ram", "color"]}, headers=h)
+    r = await client.post("/api/v1/reference/spec-fields/delete", json={"keys": ["batteryHealth", "color"]}, headers=h)
+    assert r.status_code == 409 and "batteryHealth" in r.text
+    assert (await client.post("/api/v1/reference/spec-fields/delete", json={"keys": ["color"]}, headers=h)).status_code == 204
+    templates = (await client.get("/api/v1/assets/templates", headers=h)).json()
+    assert next(t for t in templates if t["asset_type"] == "Laptop")["attributes"] == ["ram"]
+    # A template may have no fields at all.
+    assert (await client.put("/api/v1/assets/templates/Laptop", json={"attributes": []}, headers=h)).status_code == 200

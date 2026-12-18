@@ -88,6 +88,8 @@ class AssetResponse(AssetBase):
     employee_id: int | None
     employee: EmployeeRef | None = None
     borrower_name: str | None = None
+    useful_life_months: int | None = None
+    replacement_due: date | None = None
     assignment_status: AssignmentStatus
     condition_status: ConditionStatus
     created_at: datetime
@@ -180,10 +182,18 @@ class RepairUpdate(BaseModel):
     notes: str | None = Field(default=None, max_length=5000)
 
 
+class OpenLoaner(BaseModel):
+    id: int
+    item_name: str
+    borrower_name: str
+
+
 class RepairResponse(RepairCreate):
     id: int
     asset_id: int
     created_at: datetime
+    # Loaners still out for this repair (filled when a repair is marked Complete).
+    open_loaners: list[OpenLoaner] = []
     asset_name: str | None = None
     asset_type: str | None = None
     serial_number: str | None = None
@@ -230,7 +240,12 @@ class MaintenanceResponse(MaintenanceCreate):
 
 
 # ---- borrows -------------------------------------------------------------
+BorrowKind = Literal["borrow", "loaner"]
+
+
 class BorrowCreate(BaseModel):
+    kind: BorrowKind = "borrow"
+    covers_repair_id: int | None = None
     asset_id: int | None = None
     item_name: str | None = Field(default=None, max_length=300)
     employee_id: int | None = None
@@ -252,6 +267,8 @@ class BorrowCreate(BaseModel):
 
 
 class BorrowUpdate(BaseModel):
+    kind: BorrowKind | None = None
+    covers_repair_id: int | None = None
     asset_id: int | None = None
     item_name: str | None = Field(default=None, max_length=300)
     employee_id: int | None = None
@@ -283,6 +300,10 @@ class BorrowResponse(BaseModel):
     overdue: bool = False
     serial_number: str | None = None
     asset_type: str | None = None
+    kind: str = "borrow"
+    covers_repair_id: int | None = None
+    covers_asset_id: int | None = None
+    covers_asset_name: str | None = None
     created_at: datetime
     model_config = {"from_attributes": True}
 
@@ -348,6 +369,10 @@ class AssetFilters(BaseModel):
     cost_min: Decimal | None = Field(default=None, ge=0)
     cost_max: Decimal | None = Field(default=None, ge=0)
     open_repair: bool | None = None
+    # Spec filters as JSON: {"cpu": ["Apple M3", "Apple M4"], "ram": ["16GB"]}
+    specs: str | None = Field(default=None, max_length=4000)
+    # Lifecycle stages, comma list: due, soon (within 6 months), in_service, unknown
+    lifecycle: str | None = Field(default=None, max_length=100)
     hide_written_off: bool = False
     deleted: bool = False
 
@@ -361,3 +386,4 @@ class AssetTabCounts(BaseModel):
     in_repair: int
     warranty_expiring: int
     written_off: int
+    replacement_due: int = 0

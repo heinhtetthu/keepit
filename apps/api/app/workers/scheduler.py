@@ -22,6 +22,9 @@ async def run_reminder_cycle():
             from app.services.asset_alerts import run_asset_digest
             result["asset_digest"] = await run_asset_digest(db)
             await db.commit()
+            from app.services.inbox import generate_for_all
+            result["in_app"] = await generate_for_all(db)
+            await db.commit()
             await heartbeat('schedule', success=True)
             logger.info("Reminder cycle completed: %s", result)
         except Exception:

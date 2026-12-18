@@ -6,9 +6,10 @@ Keepit is a renewals and IT-asset management app: a FastAPI + PostgreSQL + React
 
 1. **Never commit secrets.** `.env` and `apps/api/.env` are git-ignored; `.env.example` shows the shape.
 2. **Commit only when asked.**
-3. Match existing conventions. Check `package.json` / `requirements.txt` before adding a library.
-4. Migrations are append-only (head: `0010_borrowed_assets_no_location`). Use `alembic revision --autogenerate` and keep `alembic check` clean.
-5. `Mapped["X"]` annotations cause 8 known ruff F821 false positives. Gate with `ruff check app tests --select F401,F811,E9`.
+3. **Version every feature batch:** bump `apps/api/app/core/version.py` and add a matching `## X.Y.Z - YYYY-MM-DD` heading at the top of `CHANGELOG.md` (`tests/test_version.py` checks they match). Settings > General shows it.
+4. Match existing conventions. Check `package.json` / `requirements.txt` before adding a library.
+5. Migrations are append-only (head: `0012_lists_from_existing_values`). Use `alembic revision --autogenerate` and keep `alembic check` clean.
+6. `Mapped["X"]` annotations cause 8 known ruff F821 false positives. Gate with `ruff check app tests --select F401,F811,E9`.
 
 ## Layout
 

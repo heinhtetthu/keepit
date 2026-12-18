@@ -1,7 +1,8 @@
+import { isRepairVendor } from '@/lib/vendors'
 import { useMemo, useState } from 'react'
 import {
-  BODY_CONDITIONS, OS_OPTIONS, REPAIR_STATUSES, TASK_STATUSES, BODY_CONDITIONS as STATUSES, errorMessage, maintenanceChecklist,
-  formatDate, todayISO, useAssetMutation, useCurrency, useReference, type Asset, type Borrow, type Maintenance, type Repair,
+  BODY_CONDITIONS, REPAIR_STATUSES, TASK_STATUSES, BODY_CONDITIONS as STATUSES, errorMessage, maintenanceChecklist,
+  formatDate, todayISO, useAsset, useAssetMutation, useAssets, useCurrency, useReference, useRepairLog, type Asset, type Borrow, type Maintenance, type Repair,
 } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
@@ -10,7 +11,9 @@ import { Select } from '@/components/ui/select'
 import Combobox from '@/components/ui/combobox'
 import { toast } from '@/components/ui/toaster'
 import { EmployeePicker, Field, inputCls } from './shared'
+import ListPicker from '@/components/ListPicker'
 import ITLogItemPicker, { type LendItem } from './ITLogItemPicker'
+import { cn } from '@/lib/utils'
 
 const done = (msg: string, close: () => void) => ({ onSuccess: () => { toast.success(msg); close() }, onError: (e: unknown) => toast.error(errorMessage(e)) })
 
@@ -38,6 +41,7 @@ export function AssignDialog({ asset, onClose }: { asset: Asset; onClose: () => 
 export function RepairDialog({ asset, repair, onClose }: { asset: Pick<Asset, 'id' | 'display_name'>; repair?: Repair; onClose: () => void }) {
   const { data: ref } = useReference()
   const { data: cur } = useCurrency()
+  const repairVendors = (ref?.vendor ?? []).filter(isRepairVendor)
   const [f, setF] = useState({
     repair_date: repair?.repair_date ?? todayISO(), issue: repair?.issue ?? '', status: repair?.status ?? 'In Progress',
     cost: repair?.cost ?? '', currency: repair?.currency ?? '', vendor: repair?.vendor ?? '', warranty: repair?.warranty ?? '', notes: repair?.notes ?? '',
@@ -50,13 +54,26 @@ export function RepairDialog({ asset, repair, onClose }: { asset: Pick<Asset, 'i
   return (
     <Modal title={repair ? 'Edit repair' : 'Log repair'} subtitle={asset.display_name} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!f.issue.trim() || m.isPending} onClick={() => m.mutate(undefined, done(repair ? 'Repair updated' : 'Repair logged', onClose))}>Save</Button>
+      <Button disabled={!f.issue.trim() || m.isPending} onClick={() => m.mutate(undefined, {
+        onSuccess: (saved) => {
+          toast.success(repair ? 'Repair updated' : 'Repair logged')
+          // A loaner was lent while this device was away: remind to collect it now the repair is done.
+          for (const l of (saved as Repair & { open_loaners?: { item_name: string; borrower_name: string }[] }).open_loaners ?? []) {
+            toast.info(`Repair done: collect the loaner ${l.item_name} from ${l.borrower_name} (IT Logs > Borrows > Return).`)
+          }
+          onClose()
+        },
+        onError: (e: unknown) => toast.error(errorMessage(e)),
+      })}>Save</Button>
     </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Date" required><Input type="date" value={f.repair_date} onChange={(e) => setF({ ...f, repair_date: e.target.value })} /></Field>
         <Field label="Status"><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Repair['status'] })}>{REPAIR_STATUSES.map((s) => <option key={s}>{s}</option>)}</Select></Field>
         <Field label="Issue / work done" required className="sm:col-span-2"><textarea className={`${inputCls} h-20`} value={f.issue} onChange={(e) => setF({ ...f, issue: e.target.value })} /></Field>
-        <Field label="Vendor"><Combobox value={f.vendor || null} onChange={(v) => setF({ ...f, vendor: v ?? '' })} options={(ref?.vendor ?? []).map((v) => ({ value: v.name, label: v.name }))} allowCustom placeholder="Repair shop" /></Field>
+        <Field label="Repair shop" hint={repairVendors.length ? undefined : 'No vendor is tagged Repair shop or Service center yet (Settings > Lists).'}>
+          <ListPicker kind="vendor" noun="repair shop" value={f.vendor} onChange={(v) => setF({ ...f, vendor: v ?? '' })} placeholder="Repair shop"
+            filter={isRepairVendor} newMeta={{ roles: ['repair_shop'] }} />
+        </Field>
         <Field label="Cost"><div className="flex gap-2"><Input type="number" min="0" step="0.01" value={f.cost ?? ''} onChange={(e) => setF({ ...f, cost: e.target.value })} /><Input className="w-24" placeholder={cur?.default_currency} value={f.currency ?? ''} onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} /></div></Field>
         <Field label="Repair warranty"><Input value={f.warranty ?? ''} onChange={(e) => setF({ ...f, warranty: e.target.value })} placeholder="e.g. 30 days" /></Field>
         <Field label="Notes"><Input value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
@@ -86,7 +103,7 @@ export function MaintenanceDialog({ asset, entry, onClose }: { asset: Pick<Asset
     </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="Date" required><Input type="date" value={f.maintenance_date} onChange={(e) => setF({ ...f, maintenance_date: e.target.value })} /></Field>
-        <Field label="Operating system"><Select value={f.operating_system ?? ''} onChange={(e) => setF({ ...f, operating_system: e.target.value })}><option value="">-</option>{OS_OPTIONS.map((o) => <option key={o}>{o}</option>)}</Select></Field>
+        <Field label="Operating system"><ListPicker kind="spec:os" noun="operating system" value={f.operating_system} onChange={(v) => setF({ ...f, operating_system: v ?? '' })} /></Field>
         <Field label="Body condition"><Select value={f.body_condition} onChange={(e) => setF({ ...f, body_condition: e.target.value as typeof f.body_condition })}>{BODY_CONDITIONS.map((o) => <option key={o}>{o}</option>)}</Select></Field>
       </div>
       {components.length > 0 && (
@@ -111,6 +128,10 @@ export function BorrowDialog({ asset, borrow, onClose }: { asset?: Pick<Asset, '
   const editing = !!borrow
   const [item, setItem] = useState<LendItem>(borrow ? (borrow.asset_id ? { kind: 'asset', id: borrow.asset_id } : { kind: 'other' }) : asset ? { kind: 'asset', id: asset.id } : null)
   const [employeeId, setEmployeeId] = useState<number | null>(borrow?.employee_id ?? null)
+  // Why it is lent: the person asked (borrow), or IT covers while their own device is away (loaner).
+  const [kind, setKind] = useState<'borrow' | 'loaner'>((borrow?.kind as 'borrow' | 'loaner') ?? 'borrow')
+  const [coversRepair, setCoversRepair] = useState<number | null>(borrow?.covers_repair_id ?? null)
+  const { data: openRepairs } = useRepairLog({ status: 'In Progress', page_size: 200 })
   const [f, setF] = useState({
     item_name: borrow && !borrow.asset_id ? borrow.item_name : '',
     borrower_name: borrow && !borrow.employee_id ? borrow.borrower_name : '',
@@ -130,13 +151,14 @@ export function BorrowDialog({ asset, borrow, onClose }: { asset?: Pick<Asset, '
   const m = useAssetMutation((a, _: void) => {
     const who = { employee_id: employeeId, borrower_name: employeeId ? null : f.borrower_name.trim() || null }
     const dates = { borrowed_date: f.borrowed_date, expected_return_date: f.expected_return_date || null }
+    const reason = { kind, covers_repair_id: kind === 'loaner' ? coversRepair : null }
     if (borrow) {
-      return a.borrows.update(borrow.id, {
+      return a.borrows.update(borrow.id, { ...reason,
         asset_id: assetId, ...(other ? { item_name: f.item_name.trim() } : {}), ...who,
         ...(employeeId ? {} : { borrower_email: null }), ...dates, returned_date: f.returned_date || null, notes: f.notes.trim() || null,
       })
     }
-    return a.borrows.create({ asset_id: assetId, item_name: other ? f.item_name.trim() : null, ...who, ...dates, notes: f.notes.trim() || null })
+    return a.borrows.create({ asset_id: assetId, item_name: other ? f.item_name.trim() : null, ...who, ...dates, ...reason, notes: f.notes.trim() || null })
   })
   const fixedAsset = !!asset && !borrow
   const missingItem = !fixedAsset && (!item || (other && !f.item_name.trim()))
@@ -147,14 +169,28 @@ export function BorrowDialog({ asset, borrow, onClose }: { asset?: Pick<Asset, '
         onClick={() => m.mutate(undefined, done(editing ? 'Borrow entry updated' : 'Borrow logged', onClose))}>Save</Button>
     </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Reason" className="sm:col-span-2" hint={kind === 'loaner' ? 'A temporary device while theirs is away, e.g. in repair. Shown as a loaner in IT Logs and on the asset.' : 'The person asked to borrow it.'}>
+          <div role="radiogroup" className="grid h-10 grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
+            {([['borrow', 'Borrow'], ['loaner', 'Temporary replacement']] as const).map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+                className={cn('press rounded-md text-sm font-medium', kind === k ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500')}>{label}</button>
+            ))}
+          </div>
+        </Field>
         {!fixedAsset && <Field label="Item" required className="sm:col-span-2"
           hint={editing && borrow.returned_date === null && item?.kind === 'asset' && item.id !== borrow.asset_id ? 'The old asset becomes available again and the new one is marked Borrowed.' : undefined}>
-          <ITLogItemPicker value={item} onChange={setItem} current={current} autoOpen={!editing} />
+          <ITLogItemPicker value={item} onChange={setItem} current={current} />
         </Field>}
         {!fixedAsset && other && <Field label="Item name" required className="sm:col-span-2">
           <Input autoFocus value={f.item_name} onChange={(e) => setF({ ...f, item_name: e.target.value })} placeholder="e.g. HDMI cable, USB-C adapter" />
         </Field>}
         <Field label="Employee" className="sm:col-span-2"><EmployeePicker value={employeeId} onChange={setEmployeeId} includeInactive={editing} /></Field>
+        {kind === 'loaner' && (
+          <Field label="Covers the repair of" className="sm:col-span-2" hint="Optional. When that repair is marked complete, Keepit reminds you to collect this loaner.">
+            <Combobox value={coversRepair ? String(coversRepair) : null} onChange={(v) => setCoversRepair(v ? Number(v) : null)} placeholder="Pick a device in repair…"
+              options={(openRepairs?.items ?? []).map((r) => ({ value: String(r.id), label: r.asset_name ?? `Repair #${r.id}`, sublabel: `${r.issue}${r.vendor ? ` · ${r.vendor}` : ''}` }))} />
+          </Field>
+        )}
         {!employeeId && <Field label="…or borrower name" className="sm:col-span-2"><Input value={f.borrower_name} onChange={(e) => setF({ ...f, borrower_name: e.target.value })} placeholder="Guest, contractor…" /></Field>}
         <Field label="Borrowed on" required><Input type="date" value={f.borrowed_date} onChange={(e) => setF({ ...f, borrowed_date: e.target.value })} /></Field>
         <Field label="Expected return"><Input type="date" min={f.borrowed_date} value={f.expected_return_date} onChange={(e) => setF({ ...f, expected_return_date: e.target.value })} /></Field>
@@ -192,6 +228,22 @@ export function ReturnDialog({ borrow, onClose }: { borrow: Pick<Borrow, 'id' | 
         {error && <p className="text-sm text-red-600 sm:col-span-2">{error}</p>}
       </div>
       <p className="mt-3 text-xs text-gray-500">The condition and notes are added to the entry&apos;s notes. A returned asset becomes available again.</p>
+    </Modal>
+  )
+}
+
+/** Log a repair or maintenance check from anywhere: pick the asset, then fill in the form. */
+export function LogForAssetDialog({ kind, onClose }: { kind: 'repair' | 'maintenance'; onClose: () => void }) {
+  const [assetId, setAssetId] = useState<number | null>(null)
+  const [picked, setPicked] = useState(false)
+  const { data } = useAssets({ page_size: 500, sort: 'brand', order: 'asc' })
+  const { data: asset } = useAsset(picked && assetId ? assetId : 0)
+  if (picked && asset) return kind === 'repair' ? <RepairDialog asset={asset} onClose={onClose} /> : <MaintenanceDialog asset={asset} onClose={onClose} />
+  return (
+    <Modal title={kind === 'repair' ? 'Log a repair' : 'Log maintenance'} subtitle="Which asset?" onClose={onClose}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!assetId || picked} onClick={() => setPicked(true)}>{picked ? 'Opening…' : 'Continue'}</Button></>}>
+      <Combobox value={assetId ? String(assetId) : null} onChange={(v) => setAssetId(v ? Number(v) : null)} placeholder="Search by brand, model or serial…"
+        options={(data?.items ?? []).map((a) => ({ value: String(a.id), label: a.display_name, sublabel: [a.asset_type, a.serial_number, a.employee?.name].filter(Boolean).join(' · ') }))} />
     </Modal>
   )
 }

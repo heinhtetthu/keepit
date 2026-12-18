@@ -106,11 +106,17 @@ async def test_ai_provider_settings_models_and_test(client, monkeypatch):
         async def __aexit__(self, *a):
             return False
 
-        async def get(self, url, headers):
-            calls.append((url, headers["Authorization"]))
-            if headers["Authorization"] == "Bearer bad":
+        async def get(self, url, headers, params=None):
+            calls.append((url, headers.get("Authorization")))
+            if headers.get("Authorization") == "Bearer bad":
                 return FakeResponse(401, {})
-            return FakeResponse(200, {"data": [{"id": "models/llama-b"}, {"id": "llama-a"}]})
+            if "anthropic" in url and not (params or {}).get("after_id"):
+                assert params["limit"] == 1000
+                return FakeResponse(200, {"data": [{"id": "claude-sonnet-5-5"}], "has_more": True, "last_id": "x"})
+            if "anthropic" in url:
+                return FakeResponse(200, {"data": [{"id": "claude-opus-5-5"}, {"id": "claude-old"}], "has_more": False})
+            return FakeResponse(200, {"data": [{"id": "models/llama-b"}, {"id": "llama-a"}, {"id": "whisper-large-v3"},
+                                               {"id": "llama-3.3-70b-versatile"}, {"id": "text-embedding-3"}]})
 
         async def post(self, url, json, headers):
             calls.append((url, headers["Authorization"]))
@@ -118,12 +124,15 @@ async def test_ai_provider_settings_models_and_test(client, monkeypatch):
 
     monkeypatch.setattr(ai.httpx, "AsyncClient", FakeClient)
     live = (await client.post("/api/v1/settings/ai/models", json={}, headers=h)).json()
-    assert live == {"models": ["llama-a", "llama-b"], "source": "live", "message": None}
+    # Recommended first, then the rest A to Z; audio and embedding models are left out.
+    assert live == {"models": ["llama-3.3-70b-versatile", "llama-a", "llama-b"], "recommended": ["llama-3.3-70b-versatile"], "source": "live", "message": None}
     assert calls[-1] == ("https://api.groq.com/openai/v1/models", "Bearer gsk-secret")
     # A just-pasted key for another provider is used without saving it.
     pasted = (await client.post("/api/v1/settings/ai/models", json={"provider": "mistral", "api_key": "bad"}, headers=h)).json()
     assert pasted["source"] == "static" and "mistral-large-latest" in pasted["models"] and "rejected" in pasted["message"]
     assert calls[-1][0] == "https://api.mistral.ai/v1/models"
+    claude = (await client.post("/api/v1/settings/ai/models", json={"provider": "anthropic", "api_key": "sk-ant"}, headers=h)).json()
+    assert claude["models"] == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-old"]  # both pages read
     ok = (await client.post("/api/v1/settings/ai/test", json={"model": "llama-a"}, headers=h)).json()
     assert ok["ok"] and "llama-a" in ok["message"] and calls[-1][0] == "https://api.groq.com/openai/v1/chat/completions"
 
@@ -132,7 +141,7 @@ async def test_ai_provider_settings_models_and_test(client, monkeypatch):
     assert custom["provider"] == "custom" and custom["base_url"] == "https://llm.example/v1" and custom["has_key"]
     await client.post("/api/v1/settings/ai/models", json={}, headers=h)
     assert calls[-1][0] == "https://llm.example/v1/models"
-    cleared = (await client.put("/api/v1/settings/ai", json={"provider": "openai", "model": "gpt-5-mini", "api_key": ""}, headers=h)).json()
+    cleared = (await client.put("/api/v1/settings/ai", json={"provider": "openai", "model": "gpt-6-luna", "api_key": ""}, headers=h)).json()
     assert cleared["provider"] == "openai" and cleared["base_url"] == "https://api.openai.com/v1"
     assert (await client.post("/api/v1/settings/ai/models", json={}, headers=h)).json()["source"] in ("static", "live")
 
@@ -163,3 +172,35 @@ async def test_exchange_rate_history(client):
     assert (await client.post("/api/v1/settings/exchange-rates", json={"currency": "THB", "rate": 60, "rate_date": future}, headers=h)).status_code == 400
     assert (await client.delete(f"/api/v1/settings/exchange-rates/{first}", headers=h)).status_code == 204
     assert len((await client.get("/api/v1/settings/exchange-rates", headers=h)).json()["items"]) == 2
+
+
+async def test_email_settings(client, monkeypatch):
+    r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert (await client.get("/api/v1/settings/email", headers=h)).json()["configured"] is False
+    assert (await client.put("/api/v1/settings/email", json={"api_key": "sk-wrong", "from_email": "it@corp.com"}, headers=h)).status_code == 400
+    assert (await client.put("/api/v1/settings/email", json={"api_key": "re_" + "x" * 20, "from_email": "not an email"}, headers=h)).status_code == 400
+    key = "re_" + "k" * 24 + "WXYZ"
+    saved = await client.put("/api/v1/settings/email", json={"api_key": key, "from_email": "Keepit <it@corp.com>"}, headers=h)
+    assert saved.status_code == 200 and saved.json()["configured"] and saved.json()["key_hint"] == "...WXYZ" and key not in saved.text
+    sent = []
+
+    async def fake_deliver(cfg, to, subject, html, text):
+        sent.append((cfg.api_key, cfg.from_email, to))
+        return True, None
+    monkeypatch.setattr("app.services.email.deliver", fake_deliver)
+    test = (await client.post("/api/v1/settings/email/test", json={}, headers=h)).json()
+    assert test["ok"] and sent == [(key, "Keepit <it@corp.com>", "admin@example.com")]
+    # Keep the key when only the sender changes; remove it on request.
+    assert (await client.put("/api/v1/settings/email", json={"from_email": "it@corp.com"}, headers=h)).json()["has_key"]
+    assert (await client.put("/api/v1/settings/email", json={"from_email": "it@corp.com", "remove_key": True}, headers=h)).json()["has_key"] is False
+
+
+async def test_system_checks(client):
+    r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    data = (await client.get("/api/v1/operations/checks", headers=h)).json()
+    keys = {c["key"]: c for c in data["checks"]}
+    assert {"database", "backups", "worker", "email", "telegram", "sso", "ai", "mfa"} <= set(keys)
+    assert keys["database"]["status"] in ("ok", "fail") and keys["email"]["status"] == "off" and keys["email"]["link"] == "/settings/email"
+    assert data["overall"] in ("fail", "warn")  # no backup or worker in tests

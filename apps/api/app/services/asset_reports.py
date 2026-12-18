@@ -25,6 +25,7 @@ REPORTS = {
     "borrows": {"title": "Borrows", "permission": "itlog.view"},
     "warranties": {"title": "Warranty expiry", "permission": "asset.view"},
     "holders": {"title": "Who holds what", "permission": "asset.view"},
+    "lifecycle": {"title": "Lifecycle & replacement", "permission": "asset.view"},
 }
 
 
@@ -210,6 +211,55 @@ async def holders(db, f, start, end):
     }
 
 
+def _stage_of(a: Asset, d0: date) -> str:
+    if a.condition_status == "Written-Off":
+        return "Retired"
+    if not a.replacement_due:
+        return "Not set"
+    if a.replacement_due < d0:
+        return "Due for replacement"
+    return "Replace soon" if (a.replacement_due - d0).days < 183 else "In service"
+
+
+def book_value(a: Asset, d0: date) -> float | None:
+    """Straight-line depreciation to zero over the useful life."""
+    if a.purchase_cost is None or not a.purchase_date or not a.useful_life_months:
+        return None
+    months = (d0.year - a.purchase_date.year) * 12 + d0.month - a.purchase_date.month
+    left = max(0.0, 1 - max(months, 0) / a.useful_life_months)
+    return round(float(a.purchase_cost) * left, 2)
+
+
+async def lifecycle(db, f, start, end):
+    from app.services.clock import today
+    d0 = today()
+    assets = await _assets(db, f)
+    base, convert = await converter(db)
+    rows, total_value, missing = [], 0.0, 0
+    for a in assets:
+        bv = book_value(a, d0)
+        months = ((d0.year - a.purchase_date.year) * 12 + d0.month - a.purchase_date.month) if a.purchase_date else None
+        rows.append({**_asset_row(a), "age_years": round(months / 12, 1) if months is not None else None,
+                     "life_years": round(a.useful_life_months / 12, 1) if a.useful_life_months else None,
+                     "replacement_due": _iso(a.replacement_due), "book_value": bv, "stage": _stage_of(a, d0)})
+        if bv is not None and a.condition_status != "Written-Off":
+            v = convert(bv, a.currency, d0)
+            if v is None:
+                missing += 1
+            else:
+                total_value += v
+    stages = [r["stage"] for r in rows]
+    return {
+        "columns": [("asset", "Asset"), ("type", "Type"), ("holder", "Holder"), ("purchased", "Purchased"), ("age_years", "Age (yrs)"),
+                    ("life_years", "Life (yrs)"), ("replacement_due", "Replacement due"), ("stage", "Stage"), ("cost", "Cost"),
+                    ("book_value", "Book value")],
+        "rows": rows,
+        "summary": [("Due for replacement", stages.count("Due for replacement")), ("Replace soon", stages.count("Replace soon"), None, "Within 6 months"),
+                    ("No useful life set", stages.count("Not set"), None, "Set it per asset type in Settings > Lists"),
+                    ("Book value", round(total_value, 2), base, _missing(missing))],
+    }
+
+
 # Column kinds, so the web app can build filters (choice pills, date and number
 # ranges) and the CSV export can apply the same filters on the server.
 COLUMN_TYPES = {
@@ -217,7 +267,8 @@ COLUMN_TYPES = {
     "cost": "money", "value": "money", "count": "number", "days_left": "number",
     "type": "choice", "holder": "choice", "business_unit": "choice", "status": "choice", "condition": "choice",
     "location": "choice", "vendor": "choice", "body": "choice", "os": "choice", "state": "choice", "borrower": "choice",
-    "title": "choice",
+    "title": "choice", "stage": "choice",
+    "replacement_due": "date", "book_value": "money", "age_years": "number", "life_years": "number",
 }
 
 
@@ -226,7 +277,7 @@ def column_type(key: str) -> str:
 
 
 BUILDERS = {"inventory": inventory, "repairs": repairs, "maintenance": maintenance, "borrows": borrows,
-            "warranties": warranties, "holders": holders}
+            "warranties": warranties, "holders": holders, "lifecycle": lifecycle}
 
 
 async def build(db: AsyncSession, kind: str, f: AssetFilters, start: date | None, end: date | None) -> dict[str, Any]:

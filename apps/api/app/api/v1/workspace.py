@@ -313,6 +313,110 @@ async def delete_rate(rate_id: int, db: AsyncSession = DB, user=Depends(require_
     await db.delete(row)
 
 
+# ---------------------------------------------------------------- email (Resend)
+class EmailSettingsIn(BaseModel):
+    api_key: str | None = Field(default=None, max_length=300, description="Paste to set or replace; omit to keep the saved key")
+    remove_key: bool = False
+    from_email: str = Field(min_length=3, max_length=300, description='Sender, e.g. "Keepit <it@yourcompany.com>"')
+
+
+class EmailTestIn(BaseModel):
+    to: str | None = Field(default=None, max_length=300)
+
+
+def _email_view(cfg) -> dict:
+    return {"configured": cfg.ready, "source": cfg.source, "from_email": cfg.from_email or None, "has_key": bool(cfg.api_key),
+            "key_hint": f"...{cfg.api_key[-4:]}" if cfg.api_key and len(cfg.api_key) > 8 else None}
+
+
+@router.get("/settings/email")
+async def get_email(db: AsyncSession = DB, user=Depends(require_superuser)):
+    from app.services.email import load_config
+    from app.services.operations import last_check
+    return {**_email_view(await load_config(db)), "last_test": await last_check(db, "email")}
+
+
+@router.put("/settings/email")
+async def put_email(data: EmailSettingsIn, db: AsyncSession = DB, user=Depends(require_superuser)):
+    """System administrators only. The key is stored encrypted and never sent back."""
+    import re
+    from app.services.email import load_config
+    from app.services.encryption import encrypt
+    sender = data.from_email.strip()
+    if not re.fullmatch(r'(?:[^<>@\s][^<>@]*\s)?<?[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+>?', sender):
+        raise ValidationException('Use an address like it@yourcompany.com or "Keepit <it@yourcompany.com>"')
+    key = (data.api_key or "").strip()
+    if key and not key.startswith("re_"):
+        raise ValidationException("A Resend API key starts with re_")
+    await _put(db, "email_from", sender, "Email sender")
+    if data.remove_key:
+        await _put(db, "email_api_key", "", "Resend API key (encrypted)")
+    elif key:
+        await _put(db, "email_api_key", encrypt(key), "Resend API key (encrypted)")
+    await db.flush()
+    await log_audit(db, "settings.update", "settings", None, "Email", user_id=user.id,
+                    new_values={"from_email": sender, "api_key": "replaced" if key else ("removed" if data.remove_key else "unchanged")})
+    return _email_view(await load_config(db))
+
+
+@router.post("/settings/email/test")
+async def test_email(data: EmailTestIn, db: AsyncSession = DB, user=Depends(require_superuser)):
+    """Send a short test message (to you by default)."""
+    from app.services.email import deliver, load_config
+    from app.services.operations import record_check
+    cfg = await load_config(db)
+    if not cfg.ready:
+        raise ValidationException("Add a Resend API key and a sender address first")
+    to = (data.to or user.email or "").strip()
+    name = get_settings().APP_NAME
+    ok, err = await deliver(cfg, to, f"{name} test email", f"<p>This is a test from {name}. Email is working.</p>", f"This is a test from {name}. Email is working.")
+    await record_check(db, "email", ok, err)
+    return {"ok": ok, "message": f"Sent to {to}." if ok else err}
+
+
+# ---------------------------------------------------------------- single sign-on (Microsoft 365)
+class SsoSettingsIn(BaseModel):
+    enabled: bool = False
+    tenant_id: str = Field(default="", max_length=130)
+    client_id: str = Field(default="", max_length=40)
+    client_secret: str | None = Field(default=None, max_length=300, description="Paste to set or replace; omit to keep the saved secret")
+
+
+async def _sso_view(db) -> dict:
+    from app.services import sso
+    cfg = await sso.load(db)
+    return {"enabled": cfg.enabled, "ready": cfg.ready, "tenant_id": cfg.tenant_id or None, "client_id": cfg.client_id or None,
+            "has_secret": bool(cfg.client_secret), "redirect_uri": sso.redirect_uri()}
+
+
+@router.get("/settings/sso")
+async def get_sso(db: AsyncSession = DB, user=Depends(require_superuser)):
+    return await _sso_view(db)
+
+
+@router.put("/settings/sso")
+async def put_sso(data: SsoSettingsIn, db: AsyncSession = DB, user=Depends(require_superuser)):
+    """System administrators only. The client secret is stored encrypted and never sent back."""
+    from app.services import sso
+    from app.services.encryption import encrypt
+    tenant, client = data.tenant_id.strip(), data.client_id.strip()
+    if data.enabled or tenant or client:
+        sso.validate(tenant, client)
+    await _put(db, "sso_ms_tenant_id", tenant, "Microsoft 365 tenant")
+    await _put(db, "sso_ms_client_id", client, "Microsoft 365 application (client) ID")
+    if (data.client_secret or "").strip():
+        await _put(db, "sso_ms_client_secret", encrypt(data.client_secret.strip()), "Microsoft 365 client secret (encrypted)")
+    await _put(db, "sso_ms_enabled", "true" if data.enabled else "", "Sign in with Microsoft")
+    await db.flush()
+    view = await _sso_view(db)
+    if data.enabled and not view["ready"]:
+        raise ValidationException("Add the client secret before turning Microsoft sign-in on")
+    await log_audit(db, "settings.update", "settings", None, "Single sign-on", user_id=user.id,
+                    new_values={"enabled": data.enabled, "tenant_id": tenant, "client_id": client,
+                                "client_secret": "replaced" if (data.client_secret or "").strip() else "unchanged"})
+    return view
+
+
 # ---------------------------------------------------------------- asset alerts
 class AlertSettings(BaseModel):
     bot_id: int | None = None

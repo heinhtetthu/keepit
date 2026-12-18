@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '../store/auth'
 import api from '@/lib/api'
@@ -27,6 +27,20 @@ export default function Login() {
     login(meRes.data, access_token, '')
     navigate('/dashboard')
   }
+
+  // Sign in with Microsoft: the server shows the button only when it is set up.
+  const [sp, setSp] = useSearchParams()
+  const [microsoft, setMicrosoft] = useState(false)
+  useEffect(() => { api.get('/auth/sso/status').then((r) => setMicrosoft(!!r.data?.microsoft)).catch(() => undefined) }, [])
+  useEffect(() => {
+    const failed = sp.get('sso_error')
+    if (failed) { setError(failed); setSp({}, { replace: true }); return }
+    if (sp.get('sso') === 'done') {
+      setSp({}, { replace: true })
+      // Microsoft returned and the server set the session cookie: turn it into an access token.
+      api.post('/auth/refresh', {}).then((r) => finish(r.data.access_token)).catch(() => setError('Microsoft sign-in did not finish. Please try again.'))
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const passkey = async () => {
     setError('')
@@ -129,6 +143,15 @@ export default function Login() {
               )}
             </div>
           </form>
+          {microsoft && !needsMfa && (
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center gap-3 text-xs text-gray-400"><span className="h-px flex-1 bg-gray-200" />or<span className="h-px flex-1 bg-gray-200" /></div>
+              <a href="/api/v1/auth/sso/microsoft/start" className="press flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border bg-white text-sm font-medium text-gray-800 shadow-soft hover:bg-gray-50">
+                <svg viewBox="0 0 21 21" className="h-4 w-4" aria-hidden><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
+                Sign in with Microsoft
+              </a>
+            </div>
+          )}
           {forgot && (
             <form className="mt-4 space-y-2 border-t pt-4" onSubmit={async (e) => {
               e.preventDefault()

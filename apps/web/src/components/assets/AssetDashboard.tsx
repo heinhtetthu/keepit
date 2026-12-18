@@ -37,9 +37,9 @@ export default function AssetDashboard() {
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Repair spend, last 12 months</CardTitle></CardHeader><CardContent>
           <div className="flex h-36 items-end gap-1.5" role="list">
             {data.repair_costs_12m.map((m) => (
-              <div key={m.month} role="listitem" className="group flex flex-1 flex-col items-center gap-1" title={`${m.month}: ${formatMoney(m.cost, cur?.default_currency)} (${m.count} repairs)`}>
+              <div key={m.month} role="listitem" className="group flex flex-1 flex-col items-center gap-1" title={`${monthName(m.month, true)}: ${formatMoney(m.cost, cur?.default_currency)} (${m.count} repairs)`}>
                 <div className="w-full rounded-t bg-primary/70 group-hover:bg-primary" style={{ height: `${Math.max(4, (m.cost / maxCost) * 112)}px` }} />
-                <span className="text-[10px] text-gray-500">{m.month.slice(5)}</span>
+                <span className="text-[10px] text-gray-500">{monthName(m.month)}</span>
               </div>
             ))}
           </div>
@@ -66,4 +66,10 @@ function Bars({ title, rows }: { title: string; rows: { label: string; value: nu
       })}
     </CardContent></Card>
   )
+}
+
+/** "2026-03" as "Mar", or "March 2026" when long. */
+function monthName(ym: string, long = false) {
+  const [y, mo] = ym.split('-').map(Number)
+  return new Date(y, (mo || 1) - 1, 1).toLocaleString('en', long ? { month: 'long', year: 'numeric' } : { month: 'short' })
 }

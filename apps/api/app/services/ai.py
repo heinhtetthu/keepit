@@ -7,6 +7,7 @@ variables. Named providers always use the fixed base URL in PROVIDERS, so a
 stored provider id can never point requests at another host.
 """
 import json
+import re
 import time
 from dataclasses import dataclass
 
@@ -21,27 +22,36 @@ from app.models.settings import SystemSetting
 
 CUSTOM = "custom"
 
-# Fixed, OpenAI-compatible endpoints. Static model lists are a fallback for
-# when the live /models call is unavailable (no key yet, provider down).
+# Fixed, OpenAI-compatible endpoints. "models" are the recommended, current chat
+# models (checked against each provider's model page, Dec 2026). They lead the
+# list and are the fallback when the live /models call is unavailable (no key
+# yet, provider down); with a key the full live list is shown after them.
+MODELS_CHECKED = "2026-12-18"
 PROVIDERS: dict[str, dict] = {
     "openai": {"label": "OpenAI (ChatGPT)", "base_url": "https://api.openai.com/v1",
-               "models": ["gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini"]},
+               "models": ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra",
+                          "gpt-5.6-luna", "gpt-5.5", "gpt-5.5-pro", "gpt-5.4", "gpt-5.4-mini"]},
     "gemini": {"label": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-               "models": ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]},
+               "models": ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash",
+                          "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.1-pro-preview"]},
     "anthropic": {"label": "Anthropic Claude", "base_url": "https://api.anthropic.com/v1",
                   "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]},
     "xai": {"label": "xAI Grok", "base_url": "https://api.x.ai/v1",
-            "models": ["grok-4", "grok-4-fast", "grok-3", "grok-3-mini"]},
+            "models": ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning"]},
     "mistral": {"label": "Mistral", "base_url": "https://api.mistral.ai/v1",
-                "models": ["mistral-large-latest", "mistral-medium-latest", "mistral-small-latest", "codestral-latest"]},
+                "models": ["mistral-large-latest", "mistral-small-latest"]},
     "deepseek": {"label": "DeepSeek", "base_url": "https://api.deepseek.com/v1",
-                 "models": ["deepseek-chat", "deepseek-reasoner"]},
+                 "models": ["deepseek-v4-pro", "deepseek-flash"]},
     "groq": {"label": "Groq", "base_url": "https://api.groq.com/openai/v1",
-             "models": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]},
-    "openrouter": {"label": "OpenRouter", "base_url": "https://openrouter.ai/api/v1",
-                   "models": ["openai/gpt-5-mini", "openai/gpt-4o-mini", "google/gemini-2.5-flash",
-                              "anthropic/claude-sonnet-4.5", "meta-llama/llama-3.3-70b-instruct"]},
+             "models": ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3.8-27b"]},
+    "openrouter": {"label": "OpenRouter", "base_url": "https://openrouter.ai/api/v1", "public_models": True,
+                   "models": ["openai/gpt-6.3-astra", "anthropic/claude-sonnet-5.5", "google/gemini-4-neon", "x-ai/grok-4.7",
+                              "deepseek/deepseek-v4-pro", "mistralai/mistral-large-latest"]},
 }
+
+# Model ids that are not chat models (images, audio, embeddings, moderation...).
+NON_CHAT = re.compile(r"embed|whisper|tts|transcri|audio|realtime|dall-e|image|imagen|veo|video|moderation|guard|safeguard|"
+                      r"babbage|davinci|search|similarity|edit|sora|-live|voice|music|lyria|aqa|computer-use|rerank|ocr", re.I)
 
 
 def provider_catalogue() -> list[dict]:
@@ -102,36 +112,52 @@ def _auth_headers(cfg: AIConfig) -> dict:
     return headers
 
 
+def _order(ids: list[str], recommended: list[str]) -> list[str]:
+    """Recommended models first (in their order), then everything else A to Z."""
+    rest = sorted((m for m in ids if m not in recommended), key=str.lower)
+    return [m for m in recommended if m in ids] + rest
+
+
 async def list_models(cfg: AIConfig, *, timeout: float = 8) -> dict:
-    """Live model ids from the provider's /models endpoint, else the static list.
+    """Live chat model ids from the provider's /models endpoint, else the recommended list.
 
     Only ever called with a fixed provider URL or a base URL that passed the
     settings validation. Redirects are not followed and provider error bodies
     are never echoed back."""
-    static = PROVIDERS.get(cfg.provider, {}).get("models", [])
-    if not cfg.base_url or not cfg.api_key:
-        return {"models": static, "source": "static", "message": "Add an API key to load the live model list."}
+    meta = PROVIDERS.get(cfg.provider, {})
+    static = meta.get("models", [])
+    public = meta.get("public_models", False)
+    if not cfg.base_url or not (cfg.api_key or public):
+        return {"models": static, "recommended": static, "source": "static", "message": "Add an API key to load every model your key can use."}
     try:
+        ids: list[str] = []
+        url = f"{cfg.base_url}/models"
+        params: dict = {"limit": 1000} if cfg.provider == "anthropic" else {}
+        headers = _auth_headers(cfg) if cfg.api_key else {}
         async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=5), follow_redirects=False) as client:
-            r = await client.get(f"{cfg.base_url}/models", headers=_auth_headers(cfg))
-            r.raise_for_status()
-            data = r.json()
-        items = data.get("data", data.get("models", [])) if isinstance(data, dict) else data
-        ids = []
-        for item in items if isinstance(items, list) else []:
-            mid = item.get("id") or item.get("name") if isinstance(item, dict) else item
-            if isinstance(mid, str) and mid.strip():
-                mid = mid.strip().removeprefix("models/")
-                if len(mid) <= 200 and mid not in ids:
-                    ids.append(mid)
+            for _ in range(10):  # follow pagination (Anthropic: has_more / last_id)
+                r = await client.get(url, headers=headers, params=params)
+                r.raise_for_status()
+                data = r.json()
+                items = data.get("data", data.get("models", [])) if isinstance(data, dict) else data
+                for item in items if isinstance(items, list) else []:
+                    mid = item.get("id") or item.get("name") if isinstance(item, dict) else item
+                    if isinstance(mid, str) and mid.strip():
+                        mid = mid.strip().removeprefix("models/")
+                        if len(mid) <= 200 and mid not in ids and not NON_CHAT.search(mid):
+                            ids.append(mid)
+                if not (isinstance(data, dict) and data.get("has_more") and data.get("last_id")):
+                    break
+                params = {**params, "after_id": data["last_id"]}
         if not ids:
             raise ValueError("empty list")
-        return {"models": sorted(ids)[:500], "source": "live", "message": None}
+        present = [m for m in static if m in ids]
+        return {"models": _order(ids, static)[:1000], "recommended": present, "source": "live", "message": None}
     except httpx.HTTPStatusError as exc:
         message = _map_error(exc).detail["error"]["message"]
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
         message = "Could not load the live model list."
-    return {"models": static, "source": "static", "message": message + " Showing suggested models."}
+    return {"models": static, "recommended": static, "source": "static", "message": message + " Showing recommended models."}
 
 
 async def test_connection(cfg: AIConfig) -> dict:

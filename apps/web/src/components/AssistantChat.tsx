@@ -160,9 +160,9 @@ export default function AssistantChat() {
       )}
 
       <button onClick={() => setOpen(!open)} aria-label={open ? `Close Ask ${brand}` : `Ask ${brand}`} title={open ? 'Close' : `Ask ${brand}`} aria-expanded={open}
-        className={cn('press flex h-11 w-11 items-center justify-center rounded-2xl border backdrop-blur-md transition-all duration-200',
+        className={cn('press flex h-11 w-11 items-center justify-center rounded-2xl border transition-all duration-200',
           open ? 'border-transparent bg-primary text-primary-foreground shadow-lift'
-            : 'border-primary/25 bg-primary/10 text-primary shadow-soft hover:border-transparent hover:bg-primary hover:text-primary-foreground hover:shadow-lift')}>
+            : 'border-primary/20 bg-primary/[0.06] text-primary opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:border-transparent hover:bg-primary hover:text-primary-foreground hover:shadow-lift')}>
         {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
       </button>
     </div>

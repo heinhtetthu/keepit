@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useRememberedParams, useSessionState } from '@/lib/session-state'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart3, Boxes, CalendarClock, ChevronDown, ClipboardCheck, Download, FileDown, Handshake, Laptop,
+  BarChart3, Boxes, CalendarClock, ChevronDown, ClipboardCheck, Download, FileDown, Handshake, Hourglass, Laptop,
   ShieldCheck, TrendingUp, Users, Wrench,
 } from 'lucide-react'
 import { errorMessage, formatDate, formatMoney, useApi, type AssetReport, type AssetReportKind } from '@workspace/core'
@@ -29,12 +29,13 @@ const REPORTS: ReportDef[] = [
   { key: 'borrows', group: 'Assets', title: 'Borrows', description: 'Items lent out, due and overdue', icon: Handshake, permission: 'itlog.view', dated: true },
   { key: 'warranties', group: 'Assets', title: 'Warranty expiry', description: 'Warranties ending soon or already expired', icon: ShieldCheck, permission: 'asset.view', dated: true },
   { key: 'holders', group: 'Assets', title: 'Who holds what', description: 'Assets per person and business unit', icon: Users, permission: 'asset.view' },
+  { key: 'lifecycle', group: 'Assets', title: 'Lifecycle & replacement', description: 'Age, replacement dates and book value', icon: Hourglass, permission: 'asset.view' },
   { key: 'forecast', group: 'Renewals', title: 'Renewal forecast', description: 'Upcoming renewal costs by month', icon: TrendingUp, permission: 'report.view' },
   { key: 'allocation', group: 'Renewals', title: 'License cost allocation', description: 'Seat costs by business unit', icon: BarChart3, permission: 'report.view' },
   { key: 'export', group: 'Renewals', title: 'Export records', description: 'Excel or PDF of a record type', icon: FileDown, permission: 'report.view' },
   { key: 'downloads', group: 'Renewals', title: 'My downloads', description: 'Reports you generated recently', icon: Download, permission: 'report.view' },
 ]
-const ASSET_KINDS = new Set(['inventory', 'repairs', 'maintenance', 'borrows', 'warranties', 'holders'])
+const ASSET_KINDS = new Set(['inventory', 'repairs', 'maintenance', 'borrows', 'warranties', 'holders', 'lifecycle'])
 
 /** Reports: one compact picker in the toolbar, so the report gets the full width. */
 export default function Reports() {
@@ -120,6 +121,7 @@ const SETUP: Record<AssetReportKind, { lock: string; sort: string; order: 'asc' 
   borrows: { lock: 'item', sort: 'borrowed', order: 'desc', columns: ['serial', 'borrower', 'borrowed', 'due', 'returned', 'state'] },
   warranties: { lock: 'asset', sort: 'warranty_end', order: 'asc', columns: ['warranty_end', 'days_left', 'state', 'type', 'holder', 'location'] },
   holders: { lock: 'employee', sort: 'count', order: 'desc', columns: ['title', 'business_unit', 'count', 'value', 'items'] },
+  lifecycle: { lock: 'asset', sort: 'replacement_due', order: 'asc', columns: ['type', 'holder', 'purchased', 'age_years', 'life_years', 'replacement_due', 'stage', 'book_value'] },
 }
 const FILTER_TYPE: Record<ColType, string> = { text: 'text', choice: 'select', date: 'date', money: 'currency', number: 'integer' }
 const BADGE: Record<string, string> = {
@@ -127,6 +129,8 @@ const BADGE: Record<string, string> = {
   'Within 30 days': 'bg-amber-50 text-amber-700', Out: 'bg-violet-50 text-violet-700', Borrowed: 'bg-violet-50 text-violet-700',
   Assigned: 'bg-blue-50 text-blue-700', Returned: 'bg-green-50 text-green-700', Complete: 'bg-green-50 text-green-700', Operational: 'bg-green-50 text-green-700',
   'Written-Off': 'bg-gray-100 text-gray-600', Unassigned: 'bg-gray-100 text-gray-600',
+  'Due for replacement': 'bg-red-50 text-red-700', 'Replace soon': 'bg-amber-50 text-amber-700', 'In service': 'bg-green-50 text-green-700',
+  'Not set': 'bg-gray-100 text-gray-600', Retired: 'bg-gray-100 text-gray-600',
 }
 const dash = <span className="text-gray-300">-</span>
 

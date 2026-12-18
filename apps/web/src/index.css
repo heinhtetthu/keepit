@@ -63,6 +63,21 @@
 
 @layer base {
   * { @apply border-border; }
+  /* Date and time fields: value on the left, calendar icon pinned to the far right
+     (WebKit otherwise lets the icon follow the text, leaving it mid-field). */
+  /* Date pickers: the calendar icon always sits at the far right of the field. */
+  input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"] {
+    display: block; position: relative; text-align: left; padding-right: 2.25rem;
+  }
+  input[type="date"]::-webkit-date-and-time-value, input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="month"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+  input[type="date"]::-webkit-calendar-picker-indicator, input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  input[type="month"]::-webkit-calendar-picker-indicator, input[type="time"]::-webkit-calendar-picker-indicator {
+    position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); margin: 0; cursor: pointer; opacity: 0.6;
+  }
+  /* Settings rows sit side by side only when their panel is wide enough. */
+  .settings-panel { container-type: inline-size; }
+  @container (min-width: 600px) { .settings-row { grid-template-columns: 200px minmax(0, 1fr); column-gap: 1.5rem; } }
   /* Pill tags (status, roles, access levels) always stay on one line. */
   span.rounded-full, div.rounded-full.inline-flex { white-space: nowrap; }
   html { -webkit-tap-highlight-color: transparent; }

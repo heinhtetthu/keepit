@@ -15,7 +15,7 @@ export interface ComboOption {
 
 /** Searchable single-select dropdown. The list renders in a portal so modals
     and scroll areas never clip it; arrow keys + Enter work while typing. */
-export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, className, autoOpen, disabled, hideSearch, compact }: {
+export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, customLabel, footer, className, autoOpen, disabled, hideSearch, compact }: {
   options: ComboOption[]
   value: string | null
   onChange: (value: string | null, custom?: boolean) => void
@@ -24,6 +24,10 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
   emptyText?: string
   /** Offer "Use “typed text”" when nothing matches exactly. */
   allowCustom?: boolean
+  /** Text of the custom row, e.g. "Add “x” to the list". */
+  customLabel?: (text: string) => ReactNode
+  /** Shown under the options (e.g. a link to manage the list). */
+  footer?: ReactNode
   className?: string
   autoOpen?: boolean
   disabled?: boolean
@@ -148,12 +152,13 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
             {custom && (
               <li>
                 <button type="button" onMouseEnter={() => setActive(shown.length)} onClick={() => pick(shown.length)} className={cn('w-full px-3 py-2 text-left text-sm', active === shown.length && 'bg-gray-100')}>
-                  Use “{custom}” <span className="text-gray-400">(not in the list)</span>
+                  {customLabel ? customLabel(custom) : <>Use “{custom}” <span className="text-gray-400">(not in the list)</span></>}
                 </button>
               </li>
             )}
             {!rows && <li className="px-3 py-6 text-center text-sm text-gray-400">{emptyText}</li>}
           </ul>
+          {footer && <div className="border-t px-3 py-2 text-xs text-gray-500" onClick={() => setOpen(false)}>{footer}</div>}
         </div>,
         document.body,
       )}

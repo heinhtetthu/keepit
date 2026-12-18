@@ -81,7 +81,7 @@ const SORTS: SortDef[] = [
 ]
 
 export default function AuditLogs() {
-  const t = useTableState({ key: 'audit', defaultSort: 'timestamp', defaultOrder: 'desc', defaultColumns: ['timestamp', 'user', 'action', 'entity_type', 'changes'] })
+  const t = useTableState({ key: 'audit', defaultSort: 'timestamp', defaultOrder: 'desc', defaultColumns: ['timestamp', 'user', 'action', 'changes'] })
   const [open, setOpen] = useState<AuditEntry | null>(null)
 
   const { data: opts } = useQuery<FilterOptions>({ queryKey: ['audit-logs', 'filters'], queryFn: async () => (await api.get('/audit-logs/filters')).data, staleTime: 60_000 })
@@ -107,14 +107,9 @@ export default function AuditLogs() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="shrink-0">
-        <h2 className="text-lg font-semibold">Audit logs</h2>
-        <p className="mt-1 text-sm text-gray-500">Who did what, across the whole app. Click an entry to see exactly what changed.</p>
-      </div>
-
       <TableTabs tabs={TABS} value={t.tab} onChange={t.setTab} />
 
-      <TableToolbar state={t} searchPlaceholder="Item, person or detail…" filterFields={fields} sorts={SORTS} columns={COLUMNS} />
+      <TableToolbar state={t} searchPlaceholder="Search activity…" filterFields={fields} sorts={SORTS} columns={COLUMNS} />
 
       <DataTable rows={data?.items ?? []} rowKey={(e) => e.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading && !data} fetching={isFetching} error={error ? errorMessage(error) : null} onRowClick={setOpen}
@@ -161,7 +156,7 @@ function AuditDetail({ entry: e, onClose }: { entry: AuditEntry; onClose: () => 
           <Row label="Action"><span className={cn('inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', TONE[e.category ?? 'other'] ?? TONE.other)}>{actionLabel(e)}</span></Row>
           <Row label="Area">{entityLabel(e)}</Row>
           {e.entity_name && <Row label="Item">{e.entity_name}</Row>}
-          <Row label="Person">{e.user_name || 'System (automatic job)'}</Row>
+          <Row label="Person">{e.user_name || 'System'}</Row>
           <Row label="When">{new Date(e.timestamp).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' })}</Row>
           {e.details && <Row label="Details">{e.details}</Row>}
           {e.ip_address && <Row label="IP address"><span className="font-mono text-xs">{e.ip_address}</span></Row>}

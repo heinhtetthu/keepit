@@ -70,6 +70,9 @@ export function createApi(t: Transport) {
       add: (kind: string, name: string, meta?: Record<string, unknown>) => post<T.ReferenceItem>(`/reference/${kind}`, { name, meta }),
       update: (kind: string, id: number, name: string, meta?: Record<string, unknown>) => put<T.ReferenceItem>(`/reference/${kind}/${id}`, { name, meta }),
       remove: (kind: string, id: number) => del(`/reference/${kind}/${id}`),
+      bulkAdd: (kind: string, names: string[]) => post<{ added: number }>(`/reference/${kind}/bulk`, { names }),
+      removeMany: (kind: string, ids: number[]) => post<void>(`/reference/${kind}/bulk-delete`, { ids }),
+      removeSpecFields: (keys: string[]) => post<void>('/reference/spec-fields/delete', { keys }),
     },
     employees: {
       list: (include_inactive = false) => get<T.Employee[]>('/employees', { include_inactive }),

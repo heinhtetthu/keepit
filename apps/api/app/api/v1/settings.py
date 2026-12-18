@@ -1,3 +1,4 @@
+from app.core.version import RELEASED, VERSION
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
@@ -37,6 +38,8 @@ class AppSettings(BaseModel):
     timezone: str
     telegram_configured: bool
     frontend_url: str | None = None
+    version: str = ""
+    released: str = ""
 
 
 class SettingsUpdate(BaseModel):
@@ -70,6 +73,8 @@ async def _read_settings(db: AsyncSession) -> AppSettings:
         timezone=await _read_setting(db, "timezone", s.TIMEZONE),
         telegram_configured=configured_bots is not None,
         frontend_url=s.FRONTEND_URL,
+        version=VERSION,
+        released=RELEASED,
     )
 
 

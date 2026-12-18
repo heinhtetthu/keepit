@@ -55,7 +55,7 @@ tool('list_assets', 'List assets with optional filters.', {
 tool('get_asset', 'Asset with assignment, repair, maintenance and borrow history.', { asset_id: z.number().int() }, ({ asset_id }) => api.assets.get(asset_id))
 tool('list_employees', 'Employee directory.', { include_inactive: z.boolean().optional() }, ({ include_inactive }) => api.employees.list(!!include_inactive))
 tool('get_employee', 'Employee 360: held assets, history, borrows, license seats, documents.', { employee_id: z.number().int() }, ({ employee_id }) => api.employees.overview(employee_id))
-tool('list_borrows', 'Borrow log.', { status: z.enum(['open', 'overdue', 'returned']).optional(), q: z.string().optional(), ...page }, (a) => api.borrows.list(a))
+tool('list_borrows', 'Borrow log.', { status: z.enum(['open', 'overdue', 'returned']).optional(), kind: z.enum(['borrow', 'loaner']).optional(), q: z.string().optional(), ...page }, (a) => api.borrows.list(a))
 tool('list_repairs', 'Repair log across all assets.', { q: z.string().optional(), ...page }, (a) => api.assets.repairLog(a))
 tool('list_maintenance', 'Maintenance log across all assets.', { q: z.string().optional(), ...page }, (a) => api.assets.maintenanceLog(a))
 tool('asset_summary', 'Counts by status/type/business unit/age, overdue borrows, expiring warranties and repair spend.', {}, () => api.dashboard.assets())
@@ -87,9 +87,10 @@ tool('log_maintenance', 'Log a maintenance check.', {
   asset_id: z.number().int(), maintenance_date: date, body_condition: z.enum(['Good', 'Fair', 'Needs Repair', 'Repaired', 'Not Applicable']).default('Good'),
   operating_system: z.string().optional(), notes: z.string().optional(),
 }, ({ asset_id, ...rest }) => api.assets.addMaintenance(asset_id, rest), false)
-tool('lend_item', 'Record a borrow (asset or untracked item).', {
+tool('lend_item', 'Record a borrow (asset or untracked item). kind "loaner" = a temporary replacement while the person\'s own device is away; covers_repair_id links the repair it covers.', {
   asset_id: z.number().int().optional(), item_name: z.string().optional(), employee_id: z.number().int().optional(),
   borrower_name: z.string().optional(), borrowed_date: date.optional(), expected_return_date: date.optional(), notes: z.string().optional(),
+  kind: z.enum(['borrow', 'loaner']).default('borrow'), covers_repair_id: z.number().int().optional(),
 }, (a) => api.borrows.create({ ...a, borrowed_date: a.borrowed_date ?? todayISO() }), false)
 tool('return_borrow', 'Mark a borrow returned.', { borrow_id: z.number().int(), returned_date: date.optional() },
   ({ borrow_id, returned_date }) => api.borrows.return(borrow_id, returned_date), false)

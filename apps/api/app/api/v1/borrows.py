@@ -19,13 +19,14 @@ async def list_borrows(status: str | None = Query(None, pattern="^((open|overdue
                        due_from: date | None = None, due_to: date | None = None,
                        returned_from: date | None = None, returned_to: date | None = None,
                        sort: str = "borrowed_date", order: str = Query("desc", pattern="^(asc|desc)$"), deleted: bool = False,
+                       kind: str | None = Query(None, pattern="^((borrow|loaner),?)+$"),
                        page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500),
                        db: AsyncSession = DB, user=Depends(require_permission("itlog.view"))):
     """Borrow log. status, employee_ids and asset_type take comma lists; asset_type "__none__" means not an asset."""
     return await svc.list_borrows(db, status=status, q=q, employee_id=employee_id, deleted=deleted, page=page, page_size=page_size,
                                   employee_ids=employee_ids, asset_type=asset_type, borrowed_from=borrowed_from, borrowed_to=borrowed_to,
                                   due_from=due_from, due_to=due_to, returned_from=returned_from, returned_to=returned_to,
-                                  sort=sort, order=order)
+                                  sort=sort, order=order, kind=kind)
 
 
 @router.post("", response_model=s.BorrowResponse, status_code=201)

@@ -188,12 +188,22 @@
       ],
       "title": "Frontend Url"
      },
+     "released": {
+      "default": "",
+      "title": "Released",
+      "type": "string"
+     },
      "telegram_configured": {
       "title": "Telegram Configured",
       "type": "boolean"
      },
      "timezone": {
       "title": "Timezone",
+      "type": "string"
+     },
+     "version": {
+      "default": "",
+      "title": "Version",
       "type": "string"
      }
     },
@@ -670,6 +680,18 @@
       "title": "Repairs",
       "type": "array"
      },
+     "replacement_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replacement Due"
+     },
      "serial_number": {
       "anyOf": [
        {
@@ -712,6 +734,17 @@
       "format": "date-time",
       "title": "Updated At",
       "type": "string"
+     },
+     "useful_life_months": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Useful Life Months"
      },
      "warranty_end_date": {
       "anyOf": [
@@ -975,6 +1008,18 @@
       ],
       "title": "Purchase Date"
      },
+     "replacement_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replacement Due"
+     },
      "serial_number": {
       "anyOf": [
        {
@@ -1017,6 +1062,17 @@
       "format": "date-time",
       "title": "Updated At",
       "type": "string"
+     },
+     "useful_life_months": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Useful Life Months"
      },
      "warranty_end_date": {
       "anyOf": [
@@ -1061,6 +1117,11 @@
      },
      "in_repair": {
       "title": "In Repair",
+      "type": "integer"
+     },
+     "replacement_due": {
+      "default": 0,
+      "title": "Replacement Due",
       "type": "integer"
      },
      "total": {
@@ -2074,6 +2135,48 @@
     "title": "Body_import_employees_file_api_v1_employees_import_file_post",
     "type": "object"
    },
+   "Body_import_maintenance_csv_api_v1_assets_maintenance_import_csv_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_import_maintenance_csv_api_v1_assets_maintenance_import_csv_post",
+    "type": "object"
+   },
+   "Body_import_repairs_csv_api_v1_assets_repairs_import_csv_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_import_repairs_csv_api_v1_assets_repairs_import_csv_post",
+    "type": "object"
+   },
+   "Body_import_templates_csv_api_v1_assets_templates_import_csv_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_import_templates_csv_api_v1_assets_templates_import_csv_post",
+    "type": "object"
+   },
    "Body_preview_import_api_v1_record_types__type_id__import_preview_post": {
     "properties": {
      "file": {
@@ -2257,6 +2360,17 @@
       ],
       "title": "Borrower Name"
      },
+     "covers_repair_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Covers Repair Id"
+     },
      "employee_id": {
       "anyOf": [
        {
@@ -2291,6 +2405,15 @@
        }
       ],
       "title": "Item Name"
+     },
+     "kind": {
+      "default": "borrow",
+      "enum": [
+       "borrow",
+       "loaner"
+      ],
+      "title": "Kind",
+      "type": "string"
      },
      "notes": {
       "anyOf": [
@@ -2355,6 +2478,39 @@
       "title": "Borrower Name",
       "type": "string"
      },
+     "covers_asset_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Covers Asset Id"
+     },
+     "covers_asset_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Covers Asset Name"
+     },
+     "covers_repair_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Covers Repair Id"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -2389,6 +2545,11 @@
      },
      "item_name": {
       "title": "Item Name",
+      "type": "string"
+     },
+     "kind": {
+      "default": "borrow",
+      "title": "Kind",
       "type": "string"
      },
      "notes": {
@@ -2496,6 +2657,17 @@
       ],
       "title": "Borrower Name"
      },
+     "covers_repair_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Covers Repair Id"
+     },
      "employee_id": {
       "anyOf": [
        {
@@ -2530,6 +2702,21 @@
        }
       ],
       "title": "Item Name"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "borrow",
+         "loaner"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
      },
      "notes": {
       "anyOf": [
@@ -2629,6 +2816,24 @@
      "ids"
     ],
     "title": "BulkIdsRequest",
+    "type": "object"
+   },
+   "BulkIn": {
+    "properties": {
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 2000,
+      "minItems": 1,
+      "title": "Names",
+      "type": "array"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "title": "BulkIn",
     "type": "object"
    },
    "BulkStatusRequest": {
@@ -3361,6 +3566,58 @@
      }
     },
     "title": "DocumentUpdate",
+    "type": "object"
+   },
+   "EmailSettingsIn": {
+    "properties": {
+     "api_key": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Paste to set or replace; omit to keep the saved key",
+      "title": "Api Key"
+     },
+     "from_email": {
+      "description": "Sender, e.g. \"Keepit <it@yourcompany.com>\"",
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "From Email",
+      "type": "string"
+     },
+     "remove_key": {
+      "default": false,
+      "title": "Remove Key",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "from_email"
+    ],
+    "title": "EmailSettingsIn",
+    "type": "object"
+   },
+   "EmailTestIn": {
+    "properties": {
+     "to": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To"
+     }
+    },
+    "title": "EmailTestIn",
     "type": "object"
    },
    "EmployeeBulkDelete": {
@@ -4455,6 +4712,24 @@
     "title": "Holding",
     "type": "object"
    },
+   "IdsIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 2000,
+      "minItems": 1,
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "IdsIn",
+    "type": "object"
+   },
    "ItemIn": {
     "properties": {
      "meta": {
@@ -5225,6 +5500,29 @@
     "title": "OffboardRequest",
     "type": "object"
    },
+   "OpenLoaner": {
+    "properties": {
+     "borrower_name": {
+      "title": "Borrower Name",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "item_name": {
+      "title": "Item Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "item_name",
+     "borrower_name"
+    ],
+    "title": "OpenLoaner",
+    "type": "object"
+   },
    "PaginatedResponse_AuditLogResponse_": {
     "properties": {
      "items": {
@@ -5607,6 +5905,28 @@
      }
     },
     "title": "RateUpdate",
+    "type": "object"
+   },
+   "ReadIn": {
+    "properties": {
+     "ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 500,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Leave out to mark everything read",
+      "title": "Ids"
+     }
+    },
+    "title": "ReadIn",
     "type": "object"
    },
    "RecordCreate": {
@@ -7638,6 +7958,14 @@
       ],
       "title": "Notes"
      },
+     "open_loaners": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/OpenLoaner"
+      },
+      "title": "Open Loaners",
+      "type": "array"
+     },
      "repair_date": {
       "format": "date",
       "title": "Repair Date",
@@ -8390,6 +8718,60 @@
     "title": "SettingsUpdate",
     "type": "object"
    },
+   "SpecFieldsIn": {
+    "properties": {
+     "keys": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Keys",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keys"
+    ],
+    "title": "SpecFieldsIn",
+    "type": "object"
+   },
+   "SsoSettingsIn": {
+    "properties": {
+     "client_id": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Client Id",
+      "type": "string"
+     },
+     "client_secret": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Paste to set or replace; omit to keep the saved secret",
+      "title": "Client Secret"
+     },
+     "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "tenant_id": {
+      "default": "",
+      "maxLength": 130,
+      "title": "Tenant Id",
+      "type": "string"
+     }
+    },
+    "title": "SsoSettingsIn",
+    "type": "object"
+   },
    "SwapRequest": {
     "description": "Exchange the holders of two seats of the same record type.",
     "properties": {
@@ -9057,7 +9439,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "1.0.0"
+  "version": "2.3.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -9579,6 +9961,40 @@
      },
      {
       "in": "query",
+      "name": "specs",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 4000,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Specs"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lifecycle",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lifecycle"
+      }
+     },
+     {
+      "in": "query",
       "name": "hide_written_off",
       "required": false,
       "schema": {
@@ -10079,6 +10495,86 @@
     ]
    }
   },
+  "/api/v1/assets/maintenance/export.csv": {
+   "get": {
+    "operationId": "export_maintenance_api_v1_assets_maintenance_export_csv_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Export Maintenance",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/v1/assets/maintenance/import-csv": {
+   "post": {
+    "operationId": "import_maintenance_csv_api_v1_assets_maintenance_import_csv_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "dry_run",
+      "required": false,
+      "schema": {
+       "default": true,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_maintenance_csv_api_v1_assets_maintenance_import_csv_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Import Maintenance Csv",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
   "/api/v1/assets/repairs": {
    "get": {
     "description": "Cross-asset repair log. status, vendor and asset_type take comma lists.",
@@ -10290,6 +10786,31 @@
     ]
    }
   },
+  "/api/v1/assets/repairs/export.csv": {
+   "get": {
+    "description": "Every repair, in the columns the import reads.",
+    "operationId": "export_repairs_api_v1_assets_repairs_export_csv_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Export Repairs",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
   "/api/v1/assets/repairs/import": {
    "post": {
     "operationId": "import_repairs_api_v1_assets_repairs_import_post",
@@ -10333,6 +10854,63 @@
      }
     ],
     "summary": "Import Repairs",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/v1/assets/repairs/import-csv": {
+   "post": {
+    "description": "Check (dry_run=true, the default) or import a repairs CSV. Nothing is saved if any row has a problem.",
+    "operationId": "import_repairs_csv_api_v1_assets_repairs_import_csv_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "dry_run",
+      "required": false,
+      "schema": {
+       "default": true,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_repairs_csv_api_v1_assets_repairs_import_csv_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Import Repairs Csv",
     "tags": [
      "assets"
     ]
@@ -10550,6 +11128,86 @@
      }
     ],
     "summary": "List Templates",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/v1/assets/templates/export.csv": {
+   "get": {
+    "operationId": "export_templates_api_v1_assets_templates_export_csv_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Export Templates",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/v1/assets/templates/import-csv": {
+   "post": {
+    "operationId": "import_templates_csv_api_v1_assets_templates_import_csv_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "dry_run",
+      "required": false,
+      "schema": {
+       "default": true,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_templates_csv_api_v1_assets_templates_import_csv_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Import Templates Csv",
     "tags": [
      "assets"
     ]
@@ -11833,6 +12491,140 @@
     ]
    }
   },
+  "/api/v1/auth/sso/microsoft/callback": {
+   "get": {
+    "operationId": "microsoft_callback_api_v1_auth_sso_microsoft_callback_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "code",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Code"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "in": "query",
+      "name": "error",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error"
+      }
+     },
+     {
+      "in": "query",
+      "name": "error_description",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error Description"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Microsoft Callback",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/sso/microsoft/start": {
+   "get": {
+    "operationId": "microsoft_start_api_v1_auth_sso_microsoft_start_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Microsoft Start",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/sso/status": {
+   "get": {
+    "description": "Public: which sign-in buttons the login page shows.",
+    "operationId": "status_api_v1_auth_sso_status_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
   "/api/v1/borrows": {
    "get": {
     "description": "Borrow log. status, employee_ids and asset_type take comma lists; asset_type \"__none__\" means not an asset.",
@@ -12050,6 +12842,23 @@
        "default": false,
        "title": "Deleted",
        "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^((borrow|loaner),?)+$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
       }
      },
      {
@@ -14573,6 +15382,134 @@
     ]
    }
   },
+  "/api/v1/inbox": {
+   "get": {
+    "description": "Your in-app notifications, newest first, with the unread count.",
+    "operationId": "my_notifications_api_v1_inbox_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "unread_only",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Unread Only",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "My Notifications",
+    "tags": [
+     "inbox"
+    ]
+   }
+  },
+  "/api/v1/inbox/read": {
+   "post": {
+    "operationId": "mark_read_api_v1_inbox_read_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mark Read",
+    "tags": [
+     "inbox"
+    ]
+   }
+  },
+  "/api/v1/operations/checks": {
+   "get": {
+    "description": "System health at a glance: database, backups, worker, email, Telegram, sign-in and AI.\nEach check is ok, warn, fail or off, with a short explanation and where to fix it.",
+    "operationId": "system_checks_api_v1_operations_checks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "System Checks",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
   "/api/v1/operations/notifications": {
    "get": {
     "operationId": "notification_health_api_v1_operations_notifications_get",
@@ -17008,6 +17945,46 @@
     ]
    }
   },
+  "/api/v1/reference/spec-fields/delete": {
+   "post": {
+    "description": "Remove spec fields everywhere (templates and their value lists). Refused while any asset has a value for one.",
+    "operationId": "delete_spec_fields_api_v1_reference_spec_fields_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpecFieldsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Spec Fields",
+    "tags": [
+     "reference"
+    ]
+   }
+  },
   "/api/v1/reference/{kind}": {
    "post": {
     "operationId": "add_item_api_v1_reference__kind__post",
@@ -17058,6 +18035,112 @@
      }
     ],
     "summary": "Add Item",
+    "tags": [
+     "reference"
+    ]
+   }
+  },
+  "/api/v1/reference/{kind}/bulk": {
+   "post": {
+    "description": "Add several values at once (e.g. suggested spec values); existing names are skipped.",
+    "operationId": "add_many_api_v1_reference__kind__bulk_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Many",
+    "tags": [
+     "reference"
+    ]
+   }
+  },
+  "/api/v1/reference/{kind}/bulk-delete": {
+   "post": {
+    "operationId": "delete_many_api_v1_reference__kind__bulk_delete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Many",
     "tags": [
      "reference"
     ]
@@ -18797,6 +19880,40 @@
      },
      {
       "in": "query",
+      "name": "specs",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 4000,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Specs"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lifecycle",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lifecycle"
+      }
+     },
+     {
+      "in": "query",
       "name": "hide_written_off",
       "required": false,
       "schema": {
@@ -20406,6 +21523,118 @@
     ]
    }
   },
+  "/api/v1/settings/email": {
+   "get": {
+    "operationId": "get_email_api_v1_settings_email_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Email",
+    "tags": [
+     "workspace"
+    ]
+   },
+   "put": {
+    "description": "System administrators only. The key is stored encrypted and never sent back.",
+    "operationId": "put_email_api_v1_settings_email_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailSettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Email",
+    "tags": [
+     "workspace"
+    ]
+   }
+  },
+  "/api/v1/settings/email/test": {
+   "post": {
+    "description": "Send a short test message (to you by default).",
+    "operationId": "test_email_api_v1_settings_email_test_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailTestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Test Email",
+    "tags": [
+     "workspace"
+    ]
+   }
+  },
   "/api/v1/settings/exchange-rates": {
    "get": {
     "description": "Daily rate history for the current default currency, newest first.",
@@ -20644,6 +21873,73 @@
      }
     ],
     "summary": "Update Rate",
+    "tags": [
+     "workspace"
+    ]
+   }
+  },
+  "/api/v1/settings/sso": {
+   "get": {
+    "operationId": "get_sso_api_v1_settings_sso_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Sso",
+    "tags": [
+     "workspace"
+    ]
+   },
+   "put": {
+    "description": "System administrators only. The client secret is stored encrypted and never sent back.",
+    "operationId": "put_sso_api_v1_settings_sso_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SsoSettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Sso",
     "tags": [
      "workspace"
     ]

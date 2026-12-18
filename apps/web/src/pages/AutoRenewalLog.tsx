@@ -84,16 +84,11 @@ export default function AutoRenewalLog() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <header className="shrink-0">
-        <h2 className="text-lg font-semibold">Auto-renewal log</h2>
-        <p className="mt-1 text-sm text-gray-500">Automatic renewals across the record types you can see.</p>
-      </header>
-
-      <TableToolbar state={t} searchPlaceholder="Record or type…" filterFields={fields} sorts={SORTS} columns={COLUMNS} />
+      <TableToolbar state={t} searchPlaceholder="Search records…" filterFields={fields} sorts={SORTS} columns={COLUMNS} />
 
       <DataTable rows={view.rows} rowKey={(e) => e.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading} fetching={isFetching && !isLoading} error={error ? `Could not load the auto-renewal log. ${errorMessage(error)}` : null}
-        empty={<EmptyRows icon={<RefreshCcw className="h-9 w-9" />} title={filtered ? 'No renewals match' : 'No automatic renewals yet'} hint={filtered ? 'Try clearing the filters.' : undefined} />}
+        empty={<EmptyRows icon={<RefreshCcw className="h-9 w-9" />} title={filtered ? 'Nothing matches' : 'No automatic renewals yet'} hint={filtered ? 'Try clearing the filters.' : undefined} />}
         pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'renewals' }} />
     </div>
   )

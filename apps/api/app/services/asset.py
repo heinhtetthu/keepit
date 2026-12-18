@@ -4,6 +4,7 @@ borrows, retire/delete/restore, bulk actions and auto serial numbers.
 Ported from AssetWise's server actions (src/app/assets/actions.ts,
 src/app/it-log/actions.ts) onto normalized tables. Every mutation is audited.
 """
+import json
 from datetime import date, datetime, timezone
 from math import ceil
 from typing import Any
@@ -28,6 +29,22 @@ SORTABLE = {"created_at": Asset.created_at, "updated_at": Asset.updated_at, "ass
 
 
 WARRANTY_STATES = ("active", "expiring", "expired", "none")
+LIFECYCLE_STAGES = ("due", "soon", "in_service", "unknown")
+
+
+def _stage(name: str):
+    """SQL condition for a lifecycle stage (written-off assets are never due)."""
+    from datetime import timedelta
+    from app.models.asset import REPLACEMENT_DUE
+    d0 = _today()
+    live = Asset.condition_status != "Written-Off"
+    if name == "due":
+        return live & (REPLACEMENT_DUE < d0)
+    if name == "soon":
+        return live & (REPLACEMENT_DUE >= d0) & (REPLACEMENT_DUE < d0 + timedelta(days=183))
+    if name == "in_service":
+        return live & (REPLACEMENT_DUE >= d0 + timedelta(days=183))
+    return REPLACEMENT_DUE.is_(None)
 
 
 def _today() -> date:
@@ -92,6 +109,20 @@ def asset_filter_stmt(f: "s.AssetFilters"):
         stmt = stmt.where(Asset.employee_id.in_(emp_ids))
     if f.hide_written_off:
         stmt = stmt.where(Asset.condition_status != "Written-Off")
+    if f.specs:
+        try:
+            wanted = json.loads(f.specs)
+        except ValueError:
+            raise ValidationException("specs must be JSON like {\"cpu\": [\"Apple M3\"]}")
+        if not isinstance(wanted, dict):
+            raise ValidationException("specs must be a JSON object")
+        for key, vals in wanted.items():
+            vals = [str(v) for v in (vals if isinstance(vals, list) else [vals]) if str(v).strip()]
+            if vals:
+                stmt = stmt.where(func.lower(Asset.specs[str(key)[:50]].astext).in_([v.lower() for v in vals]))
+    stages = [x for x in _csv(f.lifecycle) if x in LIFECYCLE_STAGES]
+    if stages:
+        stmt = stmt.where(or_(*[_stage(x) for x in stages]))
     units = _csv(f.business_unit)
     if units:
         stmt = stmt.where(Asset.employee_id.in_(select(Employee.id).where(or_(*[Employee.business_units.contains([u]) for u in units]))))
@@ -132,7 +163,8 @@ async def list_assets(db: AsyncSession, f: "s.AssetFilters", *, sort: str = "cre
         holder = select(Employee.name).where(Employee.id == Asset.employee_id).scalar_subquery()
         col = holder
     else:
-        col = SORTABLE.get(sort, Asset.created_at)
+        from app.models.asset import REPLACEMENT_DUE
+        col = REPLACEMENT_DUE if sort == "replacement_due" else SORTABLE.get(sort, Asset.created_at)
     stmt = stmt.order_by(col.desc().nullslast() if order == "desc" else col.asc().nullslast(), Asset.id.desc())
     rows = (await db.execute(stmt.offset((page - 1) * page_size).limit(page_size))).unique().scalars().all()
     return {"items": rows, "page": page, "page_size": page_size, "total": total,
@@ -167,8 +199,9 @@ async def asset_summary(db: AsyncSession) -> dict[str, int]:
         n(Asset.condition_status == "In Repair"),
         n(kept, Asset.warranty_end_date.between(d0, d0 + timedelta(days=90))),
         n(Asset.condition_status == "Written-Off"),
+        n(_stage("due") | _stage("soon")),
     ).where(live))).one()
-    keys = ("total", "assigned", "available", "borrowed", "in_repair", "warranty_expiring", "written_off")
+    keys = ("total", "assigned", "available", "borrowed", "in_repair", "warranty_expiring", "written_off", "replacement_due")
     return dict(zip(keys, (int(x) for x in row)))
 
 
@@ -183,17 +216,41 @@ async def asset_detail(db: AsyncSession, asset_id: int) -> dict[str, Any]:
     borrows = (await db.execute(select(AssetBorrow).where(AssetBorrow.asset_id == asset_id, AssetBorrow.deleted_at.is_(None))
                                 .order_by(AssetBorrow.borrowed_date.desc(), AssetBorrow.id.desc()))).scalars().all()
     data = s.AssetResponse.model_validate(asset).model_dump()
+    covers = await covers_of(db, {b.covers_repair_id for b in borrows})
     data.update(assignments=assignments, repairs=repairs, maintenance=maintenance,
-                borrows=[borrow_view(b) for b in borrows])
+                borrows=[borrow_view(b, covers=covers.get(b.covers_repair_id)) for b in borrows])
     return data
 
 
-def borrow_view(b: AssetBorrow, serial: str | None = None, asset_type: str | None = None) -> dict[str, Any]:
+def borrow_view(b: AssetBorrow, serial: str | None = None, asset_type: str | None = None,
+                covers: tuple[int, str] | None = None) -> dict[str, Any]:
     overdue = bool(b.returned_date is None and b.expected_return_date and b.expected_return_date < _today())
     d = {c: getattr(b, c) for c in ("id", "asset_id", "item_name", "employee_id", "borrower_name", "borrower_email",
-                                    "borrowed_date", "expected_return_date", "returned_date", "notes", "created_at")}
-    d.update(overdue=overdue, serial_number=serial, asset_type=asset_type)
+                                    "borrowed_date", "expected_return_date", "returned_date", "notes", "created_at",
+                                    "kind", "covers_repair_id")}
+    d.update(overdue=overdue, serial_number=serial, asset_type=asset_type,
+             covers_asset_id=covers[0] if covers else None, covers_asset_name=covers[1] if covers else None)
     return d
+
+
+async def _check_covers(db: AsyncSession, repair_id: int | None) -> None:
+    if repair_id is not None and await db.get(AssetRepair, repair_id) is None:
+        raise NotFoundException("The repair this loaner covers was not found")
+
+
+async def covers_of(db: AsyncSession, repair_ids: set[int]) -> dict[int, tuple[int, str]]:
+    """repair id -> (asset id, asset name) for loaners that cover a repair."""
+    ids = {i for i in repair_ids if i}
+    if not ids:
+        return {}
+    rows = (await db.execute(select(AssetRepair.id, Asset).join(Asset, Asset.id == AssetRepair.asset_id).where(AssetRepair.id.in_(ids)))).all()
+    return {rid: (a.id, a.display_name) for rid, a in rows}
+
+
+async def open_loaners_for(db: AsyncSession, repair_id: int) -> list[dict[str, Any]]:
+    rows = (await db.execute(select(AssetBorrow).where(AssetBorrow.covers_repair_id == repair_id, AssetBorrow.returned_date.is_(None),
+                                                         AssetBorrow.deleted_at.is_(None)))).scalars().all()
+    return [{"id": b.id, "item_name": b.item_name, "borrower_name": b.borrower_name} for b in rows]
 
 
 def _jsonable(v: Any) -> Any:
@@ -543,6 +600,8 @@ async def update_repair(db: AsyncSession, asset_id: int, repair_id: int, data: s
     if new:
         await log_audit(db, "asset_repair.update", "asset", asset.id, asset.display_name, old_values=old, new_values=new,
                         user_id=user_id, details=f"Repair #{row.id} edited")
+    if row.status == "Complete":
+        row.open_loaners = await open_loaners_for(db, row.id)  # the UI offers to collect them
     return row
 
 
@@ -602,7 +661,9 @@ async def create_borrow(db: AsyncSession, data: s.BorrowCreate, user_id: int) ->
     if data.asset_id:
         asset = await _lendable(db, data.asset_id)
     emp = await _employee(db, data.employee_id) if data.employee_id else None
+    await _check_covers(db, data.covers_repair_id)
     row = AssetBorrow(
+        kind=data.kind, covers_repair_id=data.covers_repair_id,
         asset_id=asset.id if asset else None,
         item_name=(data.item_name or "").strip() or (asset.display_name if asset else ""),
         employee_id=emp.id if emp else None,
@@ -617,7 +678,7 @@ async def create_borrow(db: AsyncSession, data: s.BorrowCreate, user_id: int) ->
         asset.location = None  # with the borrower
     await db.flush()
     await log_audit(db, "borrow.create", "borrow", row.id, row.item_name,
-                    new_values={"borrower": row.borrower_name, "asset_id": row.asset_id,
+                    new_values={"borrower": row.borrower_name, "asset_id": row.asset_id, "kind": row.kind, "covers_repair_id": row.covers_repair_id,
                                 "expected_return_date": str(row.expected_return_date)}, user_id=user_id)
     return row
 
@@ -652,7 +713,9 @@ async def update_borrow(db: AsyncSession, borrow_id: int, data: s.BorrowUpdate, 
     date) or closing it keeps the assets' Borrowed status in step."""
     row = await _borrow(db, borrow_id)
     changes = data.model_dump(exclude_unset=True)
-    _not_null(changes, "borrowed_date")
+    _not_null(changes, "borrowed_date", "kind")
+    if "covers_repair_id" in changes:
+        await _check_covers(db, changes["covers_repair_id"])
     if "item_name" in changes:
         changes["item_name"] = (changes["item_name"] or "").strip()
     if "borrower_name" in changes:
@@ -801,7 +864,8 @@ async def list_borrows(db: AsyncSession, *, status: str | None = None, q: str | 
                        deleted: bool = False, page: int = 1, page_size: int = 50, employee_ids: str | None = None,
                        asset_type: str | None = None, borrowed_from: date | None = None, borrowed_to: date | None = None,
                        due_from: date | None = None, due_to: date | None = None, returned_from: date | None = None,
-                       returned_to: date | None = None, sort: str = "borrowed_date", order: str = "desc") -> dict[str, Any]:
+                       returned_to: date | None = None, sort: str = "borrowed_date", order: str = "desc",
+                       kind: str | None = None) -> dict[str, Any]:
     stmt = select(AssetBorrow, Asset.serial_number, Asset.asset_type).outerjoin(Asset, Asset.id == AssetBorrow.asset_id).where(
         AssetBorrow.deleted_at.isnot(None) if deleted else AssetBorrow.deleted_at.is_(None))
     statuses = set(_csv(status))
@@ -816,6 +880,8 @@ async def list_borrows(db: AsyncSession, *, status: str | None = None, q: str | 
         stmt = stmt.where(or_(*conds))
     if employee_id:
         stmt = stmt.where(AssetBorrow.employee_id == employee_id)
+    if kinds := [k for k in _csv(kind) if k in ("borrow", "loaner")]:
+        stmt = stmt.where(AssetBorrow.kind.in_(kinds))
     if ids := _ids(employee_ids):
         stmt = stmt.where(AssetBorrow.employee_id.in_(ids))
     if types := _csv(asset_type):
@@ -830,8 +896,9 @@ async def list_borrows(db: AsyncSession, *, status: str | None = None, q: str | 
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
     stmt = _ordered(stmt, BORROW_SORT.get(sort, AssetBorrow.borrowed_date), order, AssetBorrow.id)
     rows = (await db.execute(stmt.offset((page - 1) * page_size).limit(page_size))).all()
-    return {"items": [borrow_view(b, serial, kind) for b, serial, kind in rows], "page": page, "page_size": page_size,
-            "total": total, "total_pages": max(1, ceil(total / page_size))}
+    covers = await covers_of(db, {b.covers_repair_id for b, _, _ in rows})
+    return {"items": [borrow_view(b, serial, atype, covers.get(b.covers_repair_id)) for b, serial, atype in rows], "page": page,
+            "page_size": page_size, "total": total, "total_pages": max(1, ceil(total / page_size))}
 
 
 OK_STATUSES = ("Good", "Done", "Not Applicable")

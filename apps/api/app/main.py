@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.v1 import api_router
+from app.core.version import VERSION
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -24,7 +25,7 @@ async def lifespan(app: FastAPI):
 _public_docs = settings.APP_ENV != "production"
 app = FastAPI(
     title=settings.APP_NAME,
-    version="1.0.0",
+    version=VERSION,
     description="Generic Record Management & Renewal Platform API",
     lifespan=lifespan,
     docs_url="/docs" if _public_docs else None,
@@ -64,4 +65,4 @@ app.include_router(api_router)
 
 @app.get("/")
 async def root():
-    return {"name": settings.APP_NAME, "version": "1.0.0", "docs": "/docs"}
+    return {"name": settings.APP_NAME, "version": VERSION, "docs": "/docs"}

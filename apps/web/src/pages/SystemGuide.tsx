@@ -84,7 +84,7 @@ export default function SystemGuide() {
                   const I = ICONS[s.icon ?? ''] ?? BookOpen
                   const active = s.id === current.id
                   return (
-                    <button key={s.id} onClick={() => go(s)} aria-current={active ? 'page' : undefined}
+                    <button key={s.id} onClick={() => go(s)} title={s.title} aria-current={active ? 'page' : undefined}
                       className={cn('press flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border px-3 py-2 text-left text-sm lg:w-full lg:whitespace-normal lg:border-transparent',
                         active ? 'border-primary/30 bg-primary-soft font-medium text-primary' : 'bg-white text-gray-700 hover:bg-gray-100 lg:bg-transparent')}>
                       <I className={cn('h-4 w-4 shrink-0', active ? 'text-primary' : 'text-gray-400')} />

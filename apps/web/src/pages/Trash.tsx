@@ -40,12 +40,12 @@ const COLUMNS: Column<TrashItem>[] = [
   { id: 'name', label: 'Record', sort: 'name', locked: true, render: (r) => <TitleCell title={r.name} sub={r.type} /> },
   { id: 'type', label: 'Type', sort: 'type', render: (r) => r.type },
   { id: 'deleted_at', label: 'Deleted', sort: 'deleted_at', render: (r) => <span className="tabular-nums">{new Date(r.deleted_at).toLocaleString()}</span> },
-  { id: 'purge_eligible_at', label: 'Can be purged from', sort: 'purge_eligible_at', render: (r) => (
+  { id: 'purge_eligible_at', label: 'Purgeable from', sort: 'purge_eligible_at', render: (r) => (
     <span className={eligible(r) ? 'tabular-nums font-medium text-amber-700' : 'tabular-nums text-gray-500'}>{new Date(r.purge_eligible_at).toLocaleDateString()}</span>) },
 ]
 const SORTS: SortDef[] = [
   { id: 'deleted_at', label: 'Deleted', kind: 'date' }, { id: 'name', label: 'Record' }, { id: 'type', label: 'Type' },
-  { id: 'purge_eligible_at', label: 'Can be purged from', kind: 'date' },
+  { id: 'purge_eligible_at', label: 'Purgeable from', kind: 'date' },
 ]
 type Tab = 'all' | 'eligible'
 
@@ -82,7 +82,7 @@ export default function Trash() {
   ], [all, windowed])
   const tabs = useMemo(() => {
     const base = filterRows(all, t.filters, fields, get)
-    return [{ id: 'all', label: 'All', count: base.length }, { id: 'eligible', label: 'Past recovery window', count: base.filter(eligible).length, tone: 'text-amber-700' }]
+    return [{ id: 'all', label: 'All', count: base.length }, { id: 'eligible', label: 'Ready to purge', count: base.filter(eligible).length, tone: 'text-amber-700' }]
   }, [all, t.filters, fields])
   const tab = (windowed && t.tab === 'eligible' ? 'eligible' : 'all') as Tab
   const columns = windowed ? COLUMNS : COLUMNS.filter((c) => c.id !== 'purge_eligible_at')
@@ -98,11 +98,7 @@ export default function Trash() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="shrink-0">
-        <h2 className="text-lg font-semibold">Trash</h2>
-        <p className="mt-1 text-sm text-gray-500">Deleted records stay recoverable here. Archived records remain in Records, under Include archived.</p>
-      </div>
-      {data && <p className="shrink-0 rounded-lg border bg-sky-50 px-3 py-2 text-sm text-gray-700">{data.policy}</p>}
+      {data && <p className="shrink-0 text-xs text-gray-500">{data.policy}</p>}
 
       {windowed && <TableTabs tabs={tabs} value={tab} onChange={t.setTab} />}
 
