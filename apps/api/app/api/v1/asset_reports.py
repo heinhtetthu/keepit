@@ -45,6 +45,8 @@ async def run_report(kind: str, filters: AssetFilters = Depends(), start: date |
     if panel or search or sort or columns:
         report = svc.apply_view(report, panel, search, sort, order, [c for c in (columns or "").split(",") if c])
     if format == "csv":
+        from app.services.plans import ensure_feature
+        await ensure_feature(db, user.workspace_id, "exports")
         await log_audit(db, "report.export", "report", None, meta["title"], user_id=user.id, details=f"{len(report['rows'])} rows (CSV)")
         return Response(content=svc.to_csv(report), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{kind}-{date.today().isoformat()}.csv"'})

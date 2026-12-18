@@ -5,8 +5,8 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 async def _login(client):
     from app.seed import seed
-    from app.db.session import AsyncSessionLocal
-    async with AsyncSessionLocal() as db:
+    from app.db.session import workspace_session
+    async with workspace_session() as db:
         await seed(db)
     resp = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     return resp.json()["access_token"]

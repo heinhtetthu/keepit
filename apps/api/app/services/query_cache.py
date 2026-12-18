@@ -17,11 +17,14 @@ def clear():
 
 
 async def revision(db):
-    return (await db.execute(select(SystemSetting.value).where(SystemSetting.key == 'data_revision'))).scalar_one_or_none() or '0'
+    from app.db.session import current_workspace_id
+    ws = current_workspace_id(db)
+    rev = (await db.execute(select(SystemSetting.value).where(SystemSetting.workspace_id == ws, SystemSetting.key == 'data_revision'))).scalar_one_or_none()
+    return f"{ws}:{rev or '0'}"
 
 
 async def invalidate(db):
-    await db.execute(text("INSERT INTO system_settings (key,value) VALUES ('data_revision','1') ON CONFLICT (key) DO UPDATE SET value=(CAST(system_settings.value AS bigint)+1)::text"))
+    await db.execute(text("INSERT INTO system_settings (key,value) VALUES ('data_revision','1') ON CONFLICT (workspace_id, key) DO UPDATE SET value=(CAST(system_settings.value AS bigint)+1)::text"))
 
 
 def get(key):

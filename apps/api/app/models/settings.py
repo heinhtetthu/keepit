@@ -1,11 +1,12 @@
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import OptionalWorkspaceMixin, WorkspaceMixin
 
 
-class SavedView(Base, TimestampMixin):
+class SavedView(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "saved_views"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -21,10 +22,12 @@ class SavedView(Base, TimestampMixin):
     user: Mapped["User"] = relationship()
 
 
-class SystemSetting(Base, TimestampMixin):
+class SystemSetting(OptionalWorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "system_settings"
+    # workspace_id NULL = platform-wide (worker heartbeats); NULLS NOT DISTINCT keeps those keys unique too.
+    __table_args__ = (UniqueConstraint("workspace_id", "key", name="uq_system_settings_key", postgresql_nulls_not_distinct=True),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    key: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     value: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)

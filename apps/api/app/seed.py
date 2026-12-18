@@ -1,12 +1,14 @@
 import asyncio
 import logging
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_password
-from app.db.session import AsyncSessionLocal
+from app.db.session import AsyncSessionLocal, use_workspace
+from app.models.reference import ReferenceItem
+from app.models.workspace import DEMO_WORKSPACE_ID, Workspace
 from app.models.user import User, Role, Permission
 from app.models.record_type import RecordType, RecordField, RecordFieldOption
 from app.services.access_levels import system_roles
@@ -82,10 +84,8 @@ async def sync_permissions_and_roles(db: AsyncSession) -> None:
 
 
 async def seed_reference_data(db: AsyncSession) -> None:
-    from app.models.reference import ReferenceItem
+    """Starter lists for the workspace the session is scoped to."""
     from app.models.asset import AssetTypeTemplate
-    if (await db.execute(select(ReferenceItem).limit(1))).scalar_one_or_none():
-        return
     for kind, names in REFERENCE_DEFAULTS.items():
         for i, name in enumerate(names):
             db.add(ReferenceItem(kind=kind, name=name, sort_order=i))
@@ -138,10 +138,59 @@ RECORD_TYPES = [
 ]
 
 
-async def seed(db: AsyncSession):
-    await sync_permissions_and_roles(db)
+async def seed_record_types(db: AsyncSession, created_by: int | None = None) -> None:
+    """The starter record types (Subscription, Domain, License) for a new workspace."""
+    for rt_data in RECORD_TYPES:
+        rt = RecordType(name=rt_data["name"], slug=rt_data["name"].lower(), description=f"{rt_data['name']} records",
+                        icon=rt_data["icon"], created_by=created_by)
+        db.add(rt)
+        await db.flush()
+        for order, (field_name, field_type, required) in enumerate(rt_data["fields"]):
+            field = RecordField(record_type_id=rt.id, name=field_name, slug=field_name.lower().replace(" / ", "_").replace(" ", "_").replace("/", "_"),
+                field_type=field_type, required=required, display_order=order)
+            db.add(field)
+            await db.flush()
+            options = rt_data.get("options", {}).get(field_name, [])
+            for opt_order, opt_val in enumerate(options):
+                db.add(RecordFieldOption(field_id=field.id, value=opt_val, label=opt_val, display_order=opt_order))
+    await db.flush()
+
+
+async def ensure_demo_workspace(db: AsyncSession) -> Workspace:
+    ws = await db.get(Workspace, DEMO_WORKSPACE_ID)
+    if ws is None:
+        ws = Workspace(id=DEMO_WORKSPACE_ID, name="Demo", slug="demo", plan="pro", is_demo=True)
+        db.add(ws)
+        await db.flush()
+        await db.execute(text("SELECT setval(pg_get_serial_sequence('workspaces', 'id'), GREATEST((SELECT max(id) FROM workspaces), 1))"))
+    return ws
+
+
+async def provision_workspace(db: AsyncSession, name: str, slug: str, admin: dict) -> tuple[Workspace, User]:
+    """Create a workspace with its starter lists and record types and its first
+    workspace admin. ``admin`` holds email, username, name and hashed_password.
+    Leaves the session scoped to the new workspace."""
+    ws = Workspace(name=name, slug=slug)
+    db.add(ws)
+    await db.flush()
+    await use_workspace(db, ws.id)
     await seed_reference_data(db)
-    if (await db.execute(select(User).limit(1))).scalar_one_or_none():
+    user = User(is_active=True, is_superuser=True, **admin)
+    db.add(user)
+    await db.flush()
+    await seed_record_types(db, created_by=user.id)
+    return ws, user
+
+
+async def seed(db: AsyncSession):
+    """Idempotent start-up seed: global permissions and roles, then the demo workspace."""
+    await use_workspace(db, None)
+    await sync_permissions_and_roles(db)
+    await ensure_demo_workspace(db)
+    await use_workspace(db, DEMO_WORKSPACE_ID)
+    if not (await db.execute(select(ReferenceItem.id).where(ReferenceItem.workspace_id == DEMO_WORKSPACE_ID).limit(1))).first():
+        await seed_reference_data(db)
+    if (await db.execute(select(User.id).where(User.workspace_id == DEMO_WORKSPACE_ID).limit(1))).first():
         await db.commit()
         logger.info("Users exist; synced permissions/roles only")
         return
@@ -157,19 +206,7 @@ async def seed(db: AsyncSession):
     db.add(admin)
 
     logger.info("Seeding record types...")
-    for rt_data in RECORD_TYPES:
-        rt = RecordType(name=rt_data["name"], slug=rt_data["name"].lower(), description=f"{rt_data['name']} records", icon=rt_data["icon"])
-        db.add(rt)
-        await db.flush()
-        for order, (field_name, field_type, required) in enumerate(rt_data["fields"]):
-            field = RecordField(record_type_id=rt.id, name=field_name, slug=field_name.lower().replace(" / ", "_").replace(" ", "_").replace("/", "_"),
-                field_type=field_type, required=required, display_order=order)
-            db.add(field)
-            await db.flush()
-            options = rt_data.get("options", {}).get(field_name, [])
-            for opt_order, opt_val in enumerate(options):
-                db.add(RecordFieldOption(field_id=field.id, value=opt_val, label=opt_val, display_order=opt_order))
-
+    await seed_record_types(db)
     await db.commit()
     logger.info("Seeding completed")
 

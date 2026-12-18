@@ -31,6 +31,8 @@ async def list_record_types(include_inactive: bool = False, db: AsyncSession = D
 
 @router.post("", response_model=RecordTypeResponse, status_code=201)
 async def create_record_type(data: RecordTypeCreate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("record_type.create"))):
+    from app.services.plans import ensure_room
+    await ensure_room(db, user.workspace_id, "record_types")
     return await rt_service.create_record_type(db, data, user.id)
 
 

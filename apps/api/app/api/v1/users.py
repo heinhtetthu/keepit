@@ -3,7 +3,7 @@ import base64
 from fastapi import APIRouter, Depends, Query, UploadFile, File, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, require_permission, require_superuser
+from app.api.deps import ensure_can_manage, get_current_user, require_permission, require_superuser
 from app.services.audit import log_audit
 from app.core.exceptions import ForbiddenException
 from app.core.exceptions import NotFoundException, ValidationException
@@ -98,9 +98,29 @@ async def list_users(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1
 async def create_user(data: UserCreate, db: AsyncSession = Depends(get_db, scope="function"), actor=Depends(require_permission("user.create"))):
     if data.role_id is not None and not actor.is_superuser:
         raise ForbiddenException("Only system administrators may assign roles")
+    from app.services.plans import ensure_room
+    await ensure_room(db, actor.workspace_id, "users")
     result = await user_service.create_user(db, data)
-    await log_audit(db, 'user.create', 'user', result.id, user_id=actor.id, new_values={'role_id': data.role_id})
+    await log_audit(db, 'user.create', 'user', result.id, user_id=actor.id,
+                    new_values={'role_id': data.role_id, 'invited': result.invitation_pending})
+    if result.invitation_pending:
+        from app.services.signup import send_invitation
+        await send_invitation(db, result, actor)
     return result
+
+
+@router.post("/{user_id}/invitation")
+async def resend_invitation(user_id: int, db: AsyncSession = Depends(get_db, scope="function"), actor=Depends(require_permission("user.create"))):
+    """Send the invitation email again with a new link (the old one stops working)."""
+    from app.core.exceptions import ConflictException
+    from app.services.signup import send_invitation
+    target = await user_service.get_user(db, user_id)
+    ensure_can_manage(actor, target)
+    if not target.invitation_pending:
+        raise ConflictException("This person has already accepted the invitation")
+    await send_invitation(db, target, actor)
+    await log_audit(db, 'user.invite', 'user', user_id, user_id=actor.id, details='Invitation sent again')
+    return {"message": f"Invitation sent to {target.email}."}
 
 
 @router.get("/roles", response_model=list[RoleResponse])
@@ -145,6 +165,7 @@ async def get_user_record_type_access(user_id: int, db: AsyncSession = Depends(g
 @router.put("/{user_id}/record-type-access", response_model=list[int])
 async def set_user_record_type_access(user_id: int, data: RecordTypeAccessRequest, db: AsyncSession = Depends(get_db, scope="function"), actor=Depends(require_superuser)):
     """Replace the user's allowed record types. Empty list = no access."""
+    ensure_can_manage(actor, await user_service.get_user(db, user_id))
     before = await user_service.get_record_type_access(db, user_id)
     result = await user_service.set_record_type_access(db, user_id, data.record_type_ids)
     await log_audit(db, 'user.access_update', 'user', user_id, user_id=actor.id,
@@ -160,6 +181,7 @@ async def get_user_route(user_id: int, db: AsyncSession = Depends(get_db, scope=
 @router.put("/{user_id}", response_model=UserResponse)
 async def update_user(user_id: int, data: UserUpdate, db: AsyncSession = Depends(get_db, scope="function"), actor=Depends(require_permission("user.edit"))):
     target = await user_service.get_user(db, user_id)
+    ensure_can_manage(actor, target)
     if not actor.is_superuser and (target.is_superuser or data.role_id is not None or data.password is not None
                                   or not target.permissions.issubset(actor.permissions)):
         raise ForbiddenException("Only system administrators may reset passwords, assign roles, or manage more privileged accounts")
@@ -173,6 +195,7 @@ async def update_user(user_id: int, data: UserUpdate, db: AsyncSession = Depends
 @router.delete("/{user_id}", status_code=204)
 async def delete_user(user_id: int, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("user.delete"))):
     target = await user_service.get_user(db, user_id)
+    ensure_can_manage(user, target)
     if not user.is_superuser and (target.is_superuser or not target.permissions.issubset(user.permissions)):
         raise ForbiddenException("Only system administrators may manage more privileged accounts")
     if user_id == user.id:

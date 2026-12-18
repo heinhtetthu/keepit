@@ -147,7 +147,7 @@ async def test_ai_provider_settings_models_and_test(client, monkeypatch):
 
 
 async def test_exchange_rate_history(client):
-    r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    r = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     await client.put("/api/v1/settings/currency", json={"default_currency": "MMK", "rates": {}}, headers=h)
     from datetime import date, timedelta
@@ -175,7 +175,7 @@ async def test_exchange_rate_history(client):
 
 
 async def test_email_settings(client, monkeypatch):
-    r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    r = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     assert (await client.get("/api/v1/settings/email", headers=h)).json()["configured"] is False
     assert (await client.put("/api/v1/settings/email", json={"api_key": "sk-wrong", "from_email": "it@corp.com"}, headers=h)).status_code == 400
@@ -197,7 +197,7 @@ async def test_email_settings(client, monkeypatch):
 
 
 async def test_system_checks(client):
-    r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    r = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     data = (await client.get("/api/v1/operations/checks", headers=h)).json()
     keys = {c["key"]: c for c in data["checks"]}

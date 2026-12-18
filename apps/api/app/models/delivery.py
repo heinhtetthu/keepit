@@ -4,10 +4,11 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstr
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.encrypted import EncryptedText
 
 
-class ReminderDelivery(Base, TimestampMixin):
+class ReminderDelivery(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "reminder_deliveries"
     __table_args__ = (UniqueConstraint("log_id", "bot_id", name="uq_delivery_log_bot"),)
 

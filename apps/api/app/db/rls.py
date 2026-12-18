@@ -97,3 +97,97 @@ def role_statements(password: str) -> list[str]:
     ALTER ROLE {APP_ROLE} WITH LOGIN PASSWORD '{pw}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
   END IF;
 END $$"""]  # nosec B608 - password validated above
+
+
+# --- Workspace (tenant) isolation -------------------------------------------
+#
+# Every company-owned table carries workspace_id. RESTRICTIVE policies are
+# AND-ed with any other policy, so a row is visible only when it belongs to the
+# session's workspace (``app.workspace_id``), on top of the record-type rules
+# above. Contexts:
+#   * signed-in request or per-workspace job: app.workspace_id set -> that workspace only;
+#   * user set but no workspace: nothing (fail closed);
+#   * neither set (migrations, seed, cross-workspace worker steps): everything.
+# FORCE makes the rules apply to the table owner too; only superusers and
+# BYPASSRLS roles skip them, and production refuses to run the API as one.
+
+TENANT_TABLES = (
+    "users", "user_record_type_access", "record_types", "record_fields", "record_field_options",
+    "records", "record_values", "record_renewals", "record_assignments", "employees",
+    "business_units", "departments", "exchange_rates", "reference_items",
+    "assets", "asset_assignments", "asset_repairs", "asset_maintenance", "asset_borrows",
+    "asset_type_templates", "asset_serial_settings", "documents", "document_links",
+    "reminder_rules", "reminder_logs", "reminder_deliveries", "telegram_bots", "notification_recipients",
+    "user_notifications", "saved_views", "report_jobs", "system_settings", "audit_logs", "roles",
+)
+# Tables that already have permissive record-type policies; the rest get an
+# allow-all permissive policy so the restrictive tenant rule decides alone.
+_HAS_PERMISSIVE = set(TABLES)
+
+_WS = "nullif(current_setting('app.workspace_id', true), '')::int"
+_TENANT = f"(workspace_id = {_WS} OR ({_WS} IS NULL AND {_UID} IS NULL))"
+# Platform-wide rows in system_settings: the worker heartbeats of app/services/operations.py
+# (worker_schedule_*, worker_dispatch_*, worker_reports_*). Every workspace may read them
+# (System health page). Other worker_* keys, such as worker_last_run, are per workspace.
+PLATFORM_SETTING_RE = "^worker_(schedule|dispatch|reports)_"
+_TENANT_READ = {"system_settings": f"({_TENANT} OR (workspace_id IS NULL AND key ~ '{PLATFORM_SETTING_RE}'))",
+                # System roles (workspace_id NULL) are shared and read-only for workspaces.
+                "roles": f"({_TENANT} OR workspace_id IS NULL)"}
+
+_TENANT_POLICIES = ("tenant_select", "tenant_insert", "tenant_update", "tenant_delete", "tenant_base")
+
+
+def tenant_statements(tables: tuple[str, ...] = TENANT_TABLES) -> list[str]:
+    out = []
+    for t in tables:
+        read = _TENANT_READ.get(t, _TENANT)
+        out += [f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY", f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY"]
+        out += [f"DROP POLICY IF EXISTS keepit_{p} ON {t}" for p in _TENANT_POLICIES]
+        out += [
+            f"CREATE POLICY keepit_tenant_select ON {t} AS RESTRICTIVE FOR SELECT USING {read}",
+            f"CREATE POLICY keepit_tenant_insert ON {t} AS RESTRICTIVE FOR INSERT WITH CHECK {_TENANT}",
+            f"CREATE POLICY keepit_tenant_update ON {t} AS RESTRICTIVE FOR UPDATE USING {_TENANT} WITH CHECK {_TENANT}",
+            f"CREATE POLICY keepit_tenant_delete ON {t} AS RESTRICTIVE FOR DELETE USING {_TENANT}",
+        ]
+        if t not in _HAS_PERMISSIVE:
+            out.append(f"CREATE POLICY keepit_tenant_base ON {t} USING (true) WITH CHECK (true)")
+    return out
+
+
+_SYSTEM_ONLY = f"({_WS} IS NULL AND {_UID} IS NULL)"
+
+
+def workspace_table_statements() -> list[str]:
+    """A workspace reads only its own row; only system jobs (sign-up, the
+    platform tools) create or change workspaces."""
+    t = "workspaces"
+    out = [f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY", f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY"]
+    out += [f"DROP POLICY IF EXISTS keepit_{p} ON {t}" for p in _TENANT_POLICIES]
+    out += [
+        f"CREATE POLICY keepit_tenant_base ON {t} USING (true) WITH CHECK (true)",
+        f"CREATE POLICY keepit_tenant_select ON {t} AS RESTRICTIVE FOR SELECT USING (id = {_WS} OR {_SYSTEM_ONLY})",
+        f"CREATE POLICY keepit_tenant_insert ON {t} AS RESTRICTIVE FOR INSERT WITH CHECK {_SYSTEM_ONLY}",
+        f"CREATE POLICY keepit_tenant_update ON {t} AS RESTRICTIVE FOR UPDATE USING {_SYSTEM_ONLY} WITH CHECK {_SYSTEM_ONLY}",
+        f"CREATE POLICY keepit_tenant_delete ON {t} AS RESTRICTIVE FOR DELETE USING {_SYSTEM_ONLY}",
+    ]
+    return out
+
+
+def email_lookup_statements() -> list[str]:
+    """keepit_email_taken(email, except_id): is an email used by any account, in any
+    workspace? Runs as its owner with the workspace context cleared, so it sees
+    every user, but it returns only yes or no."""
+    return ["""CREATE OR REPLACE FUNCTION keepit_email_taken(addr text, except_id integer DEFAULT NULL)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public SET app.workspace_id = '' SET app.user_id = ''
+AS $$ SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(addr) AND (except_id IS NULL OR id <> except_id)) $$"""]
+
+
+def tenant_disable_statements(tables: tuple[str, ...] = TENANT_TABLES) -> list[str]:
+    out = []
+    for t in tables:
+        out += [f"DROP POLICY IF EXISTS keepit_{p} ON {t}" for p in _TENANT_POLICIES]
+        out.append(f"ALTER TABLE {t} NO FORCE ROW LEVEL SECURITY")
+        if t not in _HAS_PERMISSIVE:
+            out.append(f"ALTER TABLE {t} DISABLE ROW LEVEL SECURITY")
+    return out

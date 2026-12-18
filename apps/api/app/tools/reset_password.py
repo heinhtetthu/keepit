@@ -1,6 +1,6 @@
 """Break-glass password reset for an operator with shell access to the server.
 
-    docker compose exec backend python -m app.tools.reset_password <email-or-username>
+    docker compose exec backend python -m app.tools.reset_password <email>
 
 Sets a new random temporary password, which is printed once in the terminal
 and must be changed at the next sign-in. Signs the account out everywhere
@@ -15,7 +15,7 @@ import sys
 from sqlalchemy import func, or_, select
 
 from app.core.security import hash_password
-from app.db.session import AsyncSessionLocal
+from app.db.session import AsyncSessionLocal, use_workspace
 from app.models.user import User
 from app.services.audit import log_audit
 
@@ -28,10 +28,19 @@ def _temporary() -> str:
 async def main(who: str) -> int:
     async with AsyncSessionLocal() as db:
         key = who.strip().lower()
-        user = (await db.execute(select(User).where(or_(func.lower(User.email) == key, func.lower(User.username) == key)))).scalar_one_or_none()
-        if user is None:
+        # Usernames are unique only per workspace, so an email is the sure way to name an account.
+        users = (await db.execute(select(User).where(or_(func.lower(User.email) == key, func.lower(User.username) == key)))).scalars().all()
+        exact = [u for u in users if u.email.lower() == key]
+        if exact:
+            users = exact
+        if not users:
             print(f"No user with email or username '{who}'.", file=sys.stderr)
             return 1
+        if len(users) > 1:
+            print(f"Several workspaces have a user '{who}'; give the email address instead.", file=sys.stderr)
+            return 1
+        user = users[0]
+        await use_workspace(db, user.workspace_id)
         password = _temporary()
         user.hashed_password = hash_password(password)
         user.must_change_password = True

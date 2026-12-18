@@ -4,10 +4,11 @@ from sqlalchemy import Date, ForeignKey, Index, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.models.employee import Employee
 
 
-class RecordAssignment(Base, TimestampMixin):
+class RecordAssignment(WorkspaceMixin, Base, TimestampMixin):
     """One entry of the ownership timeline of a record (license seat).
 
     The span of each entry runs from its effective_date until the next entry's

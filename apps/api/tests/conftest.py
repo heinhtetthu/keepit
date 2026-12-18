@@ -26,6 +26,7 @@ if not TEST_DATABASE_URL:
     # Skips every test module so CI passes without a test database.
         collect_ignore = [
         os.path.join(ROOT, "test_auth.py"),
+        os.path.join(ROOT, "test_signup_and_plans.py"),
         os.path.join(ROOT, "test_records.py"),
         os.path.join(ROOT, "test_reminders.py"),
         os.path.join(ROOT, "test_exports.py"),
@@ -54,6 +55,7 @@ if not TEST_DATABASE_URL:
         os.path.join(ROOT, "test_access_matrix.py"),
         os.path.join(ROOT, "test_inbox.py"),
         os.path.join(ROOT, "test_sso.py"),
+        os.path.join(ROOT, "test_workspaces.py"),
     ]
 else:
     # Isolated test key; never used by deployment or backup scripts.
@@ -107,7 +109,7 @@ else:
         from app import models  # noqa: F401  (register every table on Base.metadata)
         from app.db.base import Base
         from app.db.session import engine, AsyncSessionLocal
-        from app.db.rls import enable_statements, grant_statements
+        from app.db.rls import email_lookup_statements, enable_statements, grant_statements, tenant_statements, workspace_table_statements
         from app.seed import seed
         from app.services.query_cache import clear
         from sqlalchemy.ext.asyncio import create_async_engine
@@ -117,7 +119,7 @@ else:
         async with owner.begin() as conn:
             await conn.run_sync(_reset_schema)
             await conn.run_sync(Base.metadata.create_all)
-            for sql in enable_statements() + grant_statements():
+            for sql in enable_statements() + tenant_statements() + workspace_table_statements() + email_lookup_statements() + grant_statements():
                 await conn.execute(text(sql))
         await owner.dispose()
 

@@ -137,6 +137,9 @@ async def _answer(data: ChatRequest, db: AsyncSession, user):
     if local:
         return local
     fallback = built_in_help(user)
+    from app.services.plans import effective_plan, has_feature, workspace_of
+    if not has_feature(effective_plan(await workspace_of(db, user.workspace_id)), "ai"):
+        return {**fallback, 'notice': 'AI answers are part of Keepit Pro. Built-in guide, record and asset answers are available on every plan.'}
     cfg = await get_ai_config(db)
     _ai_cfg.set(cfg)
     if not cfg.ready:

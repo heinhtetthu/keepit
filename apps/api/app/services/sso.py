@@ -67,7 +67,9 @@ def validate(tenant_id: str, client_id: str) -> None:
 
 async def load(db: AsyncSession) -> SsoConfig:
     from app.services.encryption import decrypt
-    rows = dict((await db.execute(select(SystemSetting.key, SystemSetting.value).where(SystemSetting.key.like("sso_ms_%")))).all())
+    from app.db.session import current_workspace_id
+    rows = dict((await db.execute(select(SystemSetting.key, SystemSetting.value).where(
+        SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key.like("sso_ms_%")))).all())
     secret = rows.get("sso_ms_client_secret") or ""
     if secret:
         try:
@@ -170,7 +172,10 @@ async def finish(db: AsyncSession, code: str | None, state: str | None, cookie: 
     email = str(claims.get("email") or claims.get("preferred_username") or "").strip().lower()
     if "@" not in email:
         raise SsoError("Your Microsoft account has no email address Keepit can match.")
-    user = (await db.execute(select(User).where(func.lower(User.email) == email))).scalar_one_or_none()
+    # Only users of the workspace whose Microsoft tenant vouched for them.
+    from app.db.session import current_workspace_id
+    user = (await db.execute(select(User).where(User.workspace_id == current_workspace_id(db),
+                                                func.lower(User.email) == email))).scalar_one_or_none()
     if user is None or not user.is_active:
         raise SsoError(f"{email} has no active Keepit account. Ask an administrator to add you.")
     return user

@@ -27,21 +27,29 @@ class EmailConfig:
         return bool(self.api_key and self.from_email)
 
 
-async def load_config(db=None) -> EmailConfig:
-    """Workspace settings first, then the environment."""
+async def load_config(db=None, workspace_id: int | None = None) -> EmailConfig:
+    """Workspace settings first, then the environment (the platform sender).
+    With ``db``, the workspace is the one the session is scoped to."""
+    from app.db.session import current_workspace_id, use_workspace
     from app.models.settings import SystemSetting
     from app.services.encryption import decrypt
 
-    async def read(session):
+    async def read(session, ws):
+        if ws is None:
+            return {}
         rows = dict((await session.execute(select(SystemSetting.key, SystemSetting.value).where(
-            SystemSetting.key.in_(("email_api_key", "email_from"))))).all())
+            SystemSetting.workspace_id == ws, SystemSetting.key.in_(("email_api_key", "email_from"))))).all())
         return rows
     if db is None:
-        from app.db.session import AsyncSessionLocal
-        async with AsyncSessionLocal() as session:
-            rows = await read(session)
+        if workspace_id is None:
+            rows = {}
+        else:
+            from app.db.session import AsyncSessionLocal
+            async with AsyncSessionLocal() as session:
+                await use_workspace(session, workspace_id)
+                rows = await read(session, workspace_id)
     else:
-        rows = await read(db)
+        rows = await read(db, current_workspace_id(db))
     key = rows.get("email_api_key")
     if key:
         try:
@@ -74,8 +82,9 @@ async def deliver(cfg: EmailConfig, to: str, subject: str, html: str, text: str)
         return False, f"Could not reach Resend ({type(e).__name__})"
 
 
-async def send_email(to: str, subject: str, html: str, text: str) -> bool:
-    cfg = await load_config()
+async def send_email(to: str, subject: str, html: str, text: str, workspace_id: int | None = None) -> bool:
+    """Send with the workspace's own Resend settings if it has them, else the platform's."""
+    cfg = await load_config(workspace_id=workspace_id)
     if not cfg.ready:
         logger.warning("Email not configured; would send to=%s subject=%s\n%s", to, subject, text)
         return False

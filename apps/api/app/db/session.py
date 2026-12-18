@@ -1,4 +1,5 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -23,11 +24,13 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
 
 
-_RLS_SQL = text("SELECT set_config('app.user_id', :uid, true), set_config('app.is_admin', :admin, true)")
+_RLS_SQL = text("SELECT set_config('app.user_id', :uid, true), set_config('app.is_admin', :admin, true), "
+                "set_config('app.workspace_id', :ws, true)")
 
 
 def _rls_params(ctx: dict) -> dict:
-    return {"uid": str(ctx["user_id"]), "admin": "on" if ctx["is_admin"] else "off"}
+    return {"uid": str(ctx["user_id"] or ""), "admin": "on" if ctx["is_admin"] else "off",
+            "ws": str(ctx["workspace_id"] or "")}
 
 
 @event.listens_for(Session, "after_begin")
@@ -38,8 +41,52 @@ def _reapply_rls(session, transaction, connection):
         connection.execute(_RLS_SQL, _rls_params(ctx))
 
 
-async def set_rls_context(db: AsyncSession, user) -> None:
-    """Scope this request's database session to the signed-in user (see app/db/rls.py)."""
-    ctx = {"user_id": user.id, "is_admin": bool(user.is_superuser)}
+async def _apply(db: AsyncSession, ctx: dict) -> None:
     db.sync_session.info["rls"] = ctx
-    await db.execute(_RLS_SQL, _rls_params(ctx))
+    if db.in_transaction():  # otherwise the after_begin hook applies it
+        await db.execute(_RLS_SQL, _rls_params(ctx))
+
+
+async def set_rls_context(db: AsyncSession, user) -> None:
+    """Scope this request's database session to the signed-in user and their
+    workspace (see app/db/rls.py)."""
+    await _apply(db, {"user_id": user.id, "is_admin": bool(user.is_superuser), "workspace_id": user.workspace_id})
+
+
+async def use_workspace(db: AsyncSession, workspace_id: int | None) -> None:
+    """Scope a system job (worker, seed, sign-in before the user is known) to one
+    workspace: it sees and writes that workspace's rows only. None = all
+    workspaces (system context)."""
+    if workspace_id is None:
+        db.sync_session.info.pop("rls", None)
+        if db.in_transaction():
+            await db.execute(_RLS_SQL, {"uid": "", "admin": "off", "ws": ""})
+        return
+    await _apply(db, {"user_id": None, "is_admin": False, "workspace_id": workspace_id})
+
+
+@asynccontextmanager
+async def workspace_session(workspace_id: int | None = None) -> AsyncIterator[AsyncSession]:
+    """A session for a job inside one workspace (default: the demo workspace)."""
+    from app.models.workspace import DEMO_WORKSPACE_ID
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, workspace_id or DEMO_WORKSPACE_ID)
+        yield db
+
+
+def current_workspace_id(db: AsyncSession) -> int | None:
+    return (db.sync_session.info.get("rls") or {}).get("workspace_id")
+
+
+async def ensure_rls_enforced() -> None:
+    """Workspace isolation depends on row-level security. A superuser or BYPASSRLS
+    login skips it, so production refuses to run the API or worker as one."""
+    import logging
+    async with engine.connect() as conn:
+        bypass = (await conn.execute(text(
+            "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"))).scalar()
+    if bypass:
+        if settings.APP_ENV == "production":
+            raise RuntimeError("DATABASE_URL must use the keepit_app role: this login bypasses row-level security, "
+                               "so workspaces would not be isolated")
+        logging.getLogger("security").warning("Database login bypasses row-level security; workspaces are NOT isolated")

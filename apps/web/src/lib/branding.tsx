@@ -2,16 +2,22 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/store/auth'
 
 export interface Branding { app_name: string; primary_color: string; logo_url: string | null; favicon_url: string | null }
 export const DEFAULT_PRIMARY = '#3287f0'
 const CACHE_KEY = 'brand-css'
 
-/** Public (no sign-in needed) so the login page is branded too. */
+/** Public (no sign-in needed) so the login page is branded too. Signed in,
+ *  it is the user's own workspace branding; signed out, the platform's. */
 export function useBranding() {
+  const userId = useAuthStore((s) => s.user?.id ?? null)
   return useQuery<Branding>({
-    queryKey: ['branding'],
-    queryFn: async () => (await axios.get('/api/v1/branding')).data,
+    queryKey: ['branding', userId],
+    queryFn: async () => {
+      const token = localStorage.getItem('access_token')
+      return (await axios.get('/api/v1/branding', { headers: token ? { Authorization: `Bearer ${token}` } : {} })).data
+    },
     staleTime: 5 * 60_000,
     retry: 1,
   })

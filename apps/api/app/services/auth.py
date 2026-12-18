@@ -20,12 +20,13 @@ _DUMMY_HASH = hash_password('not-a-real-user-password')
 
 
 async def _load_by_identifier(db: AsyncSession, identifier: str) -> User | None:
-    """Match a user by email address OR username (case-insensitive)."""
+    """Match a user by email address (case-insensitive). Emails are unique across
+    all workspaces; usernames only within one, so they are not accepted here."""
     ident = identifier.strip().lower()
+    if "@" not in ident:
+        return None
     result = await db.execute(
-        select(User).where(
-            (func.lower(User.email) == ident) | (func.lower(User.username) == ident)
-        )
+        select(User).where(func.lower(User.email) == ident)
         .with_for_update().options(selectinload(User.roles).selectinload(Role.permissions))
     )
     return result.scalar_one_or_none()
@@ -55,6 +56,9 @@ async def start_session(db: AsyncSession, user: User, method: str = "password") 
     """Issue a new refresh session + token pair (password, passkey, ...)."""
     user.last_login = datetime.now(timezone.utc)
     await db.flush()
+    # From here on the request works inside the user's workspace.
+    from app.db.session import set_rls_context
+    await set_rls_context(db, user)
     await log_audit(db, "login", "auth", user.id, user.email, user_id=user.id, details=f"User logged in ({method})")
     session = AuthSession(
         id=token_urlsafe(32), user_id=user.id, version=user.session_version,
@@ -100,6 +104,8 @@ async def refresh_access_token(db: AsyncSession, refresh_token: str) -> dict:
     user = result.scalar_one_or_none()
     if not user or not user.is_active:
         raise UnauthorizedException("Invalid refresh token")
+    from app.db.session import set_rls_context
+    await set_rls_context(db, user)
     session = (await db.execute(select(AuthSession).where(
         AuthSession.id == session_id, AuthSession.user_id == user_id,
     ).with_for_update())).scalar_one_or_none()

@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.1.0 - 2026-12-19
+
+Self-service sign-up, email invitations and Free/Pro plans (phases 2 and 3 of the SaaS plan).
+
+### Added
+- Sign-up at `/signup`: company name, name, work email and password. Temporary email providers (`app/data/disposable_domains.txt`, subdomains too) and domains that cannot receive mail are refused; Gmail and Outlook are fine. The workspace is created only when the emailed link (`/verify-email`, 24 hours) is opened, and the person who signed up becomes its admin. Sign-ups are rate-limited per IP and per email.
+- Invitations: leave the password blank when adding a user and they get an email to choose their own (`/accept-invite`, 7 days). The Users list shows "Invited" until they accept, with "Resend invitation" in the row menu (the old link stops working). An admin may still set a password directly.
+- Plans (`app/services/plans.py`). Free: 1 user, 25 assets, 50 records, 5 record types (3 come with a new workspace) and 10 documents; no AI answers, API tokens/MCP, Microsoft sign-in, custom branding, custom email sender, exports or Telegram reminders. Pro (yearly, until `plan_expires_at`) has everything. Demo and the staff workspace always count as Pro. When Pro ends nothing is deleted, but the workspace cannot grow past the Free limits.
+- The server enforces limits and features with HTTP 402 `UPGRADE_REQUIRED` (imports are checked as a whole and rolled back). The app opens an "Upgrade to Keepit Pro" dialog, Settings > Plan & usage shows usage bars and what Pro adds, and Pro-only settings show a lock.
+- `GET /workspace/plan`, `POST /auth/signup`, `POST /auth/signup/confirm`, `POST /users/{id}/invitation`.
+- Settings: `SIGNUP_ENABLED`, `SIGNUP_CHECK_MX`, `SIGNUP_LINK_TTL_HOURS`, `INVITE_LINK_TTL_DAYS`.
+
+### Changed
+- Row-level security on `workspaces`: a workspace reads only its own row, and only system jobs create or change workspaces (so nobody can give themselves Pro). Migration `0015_signup_and_invites`.
+- The worker skips Telegram reminders and the asset digest for Free workspaces, and existing API tokens stop working while a workspace is on Free.
+
+### Not yet
+- One email in several workspaces (with a workspace picker) is still to come; for now an email belongs to one workspace.
+- Paying for Pro (QR codes and slip upload) is phase 4; until then the platform admin sets the plan.
+
+## 3.0.0 - 2026-12-18
+
+Keepit becomes multi-company (phase 1 of the SaaS plan).
+
+### Added
+- Workspaces: each customer company is a workspace (`workspaces` table), and every company-owned row carries `workspace_id`. Migration `0013_workspaces` moves all existing data into workspace 1, "Demo", which keeps every feature.
+- Workspace isolation in Postgres: restrictive row-level security policies on every company table (forced for the table owner too), on top of the existing record-type rules. A signed-in user with no workspace in context sees nothing.
+- Platform admins (Keepit staff, `users.is_platform_admin`), created only from the server: `python -m app.tools.create_platform_admin <email> <username>`. They live in an internal "Keepit staff" workspace (`workspaces.is_internal`), and customer admins cannot edit, lock or delete them.
+- `provision_workspace()` sets up a new workspace (starter lists, record types and its first admin), ready for sign-up in phase 2.
+- Isolation tests (`tests/test_workspaces.py`): a second company tries to read, list, search, change and delete Demo's data through the API and directly in SQL.
+
+### Changed
+- Sign in with your email address; usernames no longer sign in. A username is unique only within its workspace (two companies can both have an "allen"); an email is one account across all workspaces (migration `0014_email_sign_in`, `keepit_email_taken()`).
+- `python -m app.tools.reset_password` takes an email (a username only when no other workspace uses it).
+- Names that were unique for the whole system are now unique per workspace: record type slugs, departments, business units, list values, exchange rates, Telegram bots and chats, settings, asset spec templates and auto numbers.
+- Built-in roles are shared by all workspaces and can no longer be edited; custom roles belong to one workspace.
+- The worker runs reminders, asset digests and in-app notifications one workspace at a time; one workspace failing no longer stops the others.
+- Settings, branding, email (Resend) and Microsoft sign-in are per workspace. Before sign-in, the login page shows the Demo workspace's branding and Microsoft sign-in.
+- Production refuses to start the API or worker with a database login that bypasses row-level security (superuser or BYPASSRLS).
+
 ## 2.3.0 - 2026-12-18
 
 - Adding an asset starts by choosing its type; the type can still be changed on the form and later.

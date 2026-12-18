@@ -34,3 +34,6 @@ data/
 # Database backups and dumps (personal data; never commit)
 /*.sql
 *.dump
+
+# Bundled app data (e.g. the disposable email domain list) is source, not runtime data.
+!apps/api/app/data/

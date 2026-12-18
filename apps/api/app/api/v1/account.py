@@ -17,12 +17,12 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
                                       ResidentKeyRequirement, UserVerificationRequirement)
 
-from app.api.deps import API_TOKEN_PREFIX, get_current_user
+from app.api.deps import API_TOKEN_PREFIX, get_current_user, require_feature
 from app.api.v1.auth import _check_origin, _set_refresh_cookie
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundException, UnauthorizedException, ValidationException
 from app.core.security import hash_password
-from app.db.session import get_db
+from app.db.session import get_db, use_workspace
 from app.models.credentials import ApiToken, PasswordResetToken, WebAuthnChallenge, WebAuthnCredential
 from app.models.user import Role, User
 from app.schemas.auth import TokenResponse
@@ -181,7 +181,9 @@ async def request_password_reset(data: ResetRequest, request: Request, db: Async
                          f"<p>Hi {escape(user.name)},</p><p><a href=\"{escape(link)}\">Choose a new password</a>. "
                          f"The link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.</p>"
                          "<p>If you did not ask for this, ignore this email.</p>",
-                         f"Reset your password: {link}\nThe link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.")
+                         f"Reset your password: {link}\nThe link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.",
+                         workspace_id=user.workspace_id)
+        await use_workspace(db, user.workspace_id)
         await log_audit(db, "password_reset.request", "user", user.id, user.email, user_id=user.id)
     return {"message": "If that email has an account, a reset link is on its way."}
 
@@ -194,10 +196,16 @@ async def confirm_password_reset(data: ResetConfirm, request: Request, db: Async
     if row is None or row.used_at or row.expires_at < datetime.now(timezone.utc):
         raise ValidationException("This reset link is invalid or has expired")
     user = await db.get(User, row.user_id)
+    accepting = user.invitation_pending
     user.hashed_password = hash_password(data.password)
     user.must_change_password = False
+    user.invitation_pending = False
     user.session_version += 1  # sign out everywhere
     row.used_at = datetime.now(timezone.utc)
+    await use_workspace(db, user.workspace_id)
+    if accepting:
+        await log_audit(db, "user.invite_accept", "user", user.id, user.email, user_id=user.id, details="Invitation accepted")
+        return {"message": "You're in. Sign in with your email and new password."}
     await log_audit(db, "password_reset.confirm", "user", user.id, user.email, user_id=user.id)
     return {"message": "Password updated. Sign in with your new password."}
 
@@ -214,7 +222,7 @@ async def list_tokens(db: AsyncSession = DB, user: User = Depends(get_current_us
     return [{"id": r.id, "name": r.name, "prefix": r.prefix, "created_at": r.created_at, "last_used_at": r.last_used_at} for r in rows]
 
 
-@router.post("/api-tokens", status_code=201)
+@router.post("/api-tokens", status_code=201, dependencies=[Depends(require_feature("api_tokens"))])
 async def create_token(data: TokenCreate, db: AsyncSession = DB, user: User = Depends(get_current_user)):
     """The token acts with this user's permissions. It is shown once."""
     raw = API_TOKEN_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(30)).decode().rstrip("=")

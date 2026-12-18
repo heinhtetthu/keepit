@@ -16,6 +16,7 @@ import AssistantChat from './AssistantChat'
 import ForcePasswordChange from './ForcePasswordChange'
 import ErrorBoundary from './ErrorBoundary'
 import ConnectionBanner from './ConnectionBanner'
+import UpgradeDialog from './UpgradeDialog'
 import NotificationBell from './NotificationBell'
 import { Toaster } from './ui/toaster'
 import { cn } from '@/lib/utils'
@@ -139,6 +140,7 @@ export default function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <ConnectionBanner />
+        <UpgradeDialog />
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-white/80 px-3 backdrop-blur-xl supports-[backdrop-filter]:bg-white/70 sm:px-5">
           <button onClick={() => setDrawer(true)} className="press rounded-lg p-2 text-gray-600 hover:bg-gray-100 lg:hidden" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <button onClick={() => setCollapsed((c) => !c)} className="press hidden rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 lg:inline-flex"

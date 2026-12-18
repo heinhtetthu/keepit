@@ -36,7 +36,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace python:3.12-slim \
 docker compose up -d --build
 ```
 
-Open **http://localhost** and sign in as `admin` / `admin12345` (development only; change it right away). More: [docs/docker.md](docs/docker.md) · production: [docs/deployment.md](docs/deployment.md).
+Open **http://localhost** and sign in as `admin@example.com` / `admin12345` (development only; change it right away). More: [docs/docker.md](docs/docker.md) · production: [docs/deployment.md](docs/deployment.md).
 
 ## Repository layout
 

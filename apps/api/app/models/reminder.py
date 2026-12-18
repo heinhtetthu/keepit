@@ -4,10 +4,11 @@ from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, T
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.encrypted import EncryptedText
 
 
-class ReminderRule(Base, TimestampMixin):
+class ReminderRule(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "reminder_rules"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -21,7 +22,7 @@ class ReminderRule(Base, TimestampMixin):
     logs: Mapped[list["ReminderLog"]] = relationship(back_populates="rule", cascade="all, delete-orphan")
 
 
-class ReminderLog(Base, TimestampMixin):
+class ReminderLog(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "reminder_logs"
     __table_args__ = (
         UniqueConstraint("record_id", "reminder_rule_id", "recipient_id", "scheduled_date", name="uq_reminder_log"),
@@ -52,11 +53,12 @@ recipient_bots = Table(
 )
 
 
-class TelegramBot(Base, TimestampMixin):
+class TelegramBot(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "telegram_bots"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_telegram_bots_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
     bot_token: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
@@ -65,12 +67,13 @@ class TelegramBot(Base, TimestampMixin):
     )
 
 
-class NotificationRecipient(Base, TimestampMixin):
+class NotificationRecipient(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "notification_recipients"
+    __table_args__ = (UniqueConstraint("workspace_id", "telegram_chat_id", name="uq_notification_recipients_chat"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     display_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    telegram_chat_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    telegram_chat_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     telegram_username: Mapped[str | None] = mapped_column(String(255))
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Which app user owns this Telegram account. A user may own several

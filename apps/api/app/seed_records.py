@@ -206,6 +206,9 @@ async def seed_due_now(db: AsyncSession) -> None:
 
 async def run_seed_records():
     async with AsyncSessionLocal() as db:
+        from app.db.session import use_workspace
+        from app.models.workspace import DEMO_WORKSPACE_ID
+        await use_workspace(db, DEMO_WORKSPACE_ID)
         await seed_records(db)
         await seed_rules(db)
         await seed_due_now(db)

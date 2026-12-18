@@ -29,6 +29,8 @@ async def _api_token_user(request: Request, token: str, db: AsyncSession) -> Use
         raise UnauthorizedException("Invalid API token")
     if not user.is_active:
         raise ForbiddenException("User account is deactivated")
+    from app.services.plans import ensure_feature
+    await ensure_feature(db, user.workspace_id, "api_tokens")
     now = datetime.now(timezone.utc)
     if row.last_used_at is None or (now - row.last_used_at).total_seconds() > 300:
         row.last_used_at = now
@@ -110,3 +112,37 @@ def require_any_permission(*permissions: str):
 
 def has_permission(user: User, permission: str) -> bool:
     return user.is_superuser or permission in user.permissions
+
+
+async def public_db(db: AsyncSession = Depends(get_db, scope="function")) -> AsyncSession:
+    """Session for pages shown before sign-in (login branding, SSO): scoped to
+    the platform's public workspace, never to every workspace."""
+    from app.db.session import use_workspace
+    from app.models.workspace import DEMO_WORKSPACE_ID
+    await use_workspace(db, DEMO_WORKSPACE_ID)
+    return db
+
+
+async def optional_user_db(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(security),
+                           db: AsyncSession = Depends(get_db, scope="function")) -> AsyncSession:
+    """Signed in: the user's workspace. Signed out (or an expired token): the public workspace."""
+    try:
+        await get_current_user(request, credentials, db)
+    except (UnauthorizedException, ForbiddenException):
+        return await public_db(db)
+    return db
+
+
+def ensure_can_manage(actor: User, target: User) -> None:
+    """Only Keepit staff may change a platform admin's account or access."""
+    if target.is_platform_admin and not actor.is_platform_admin:
+        raise ForbiddenException("This is a Keepit platform admin account; it can only be changed by Keepit staff")
+
+
+def require_feature(feature: str):
+    """Route dependency: the signed-in user's workspace plan must include ``feature``
+    (app/services/plans.py); otherwise 402 with code UPGRADE_REQUIRED."""
+    async def checker(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")) -> None:
+        from app.services.plans import ensure_feature
+        await ensure_feature(db, user.workspace_id, feature)
+    return checker

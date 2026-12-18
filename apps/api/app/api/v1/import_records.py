@@ -79,6 +79,9 @@ async def commit_import(
 ):
     await access_service.ensure_type_access(db, user, type_id, write=True)
     record_type = await _load_type(db, type_id)
-    return await import_records.commit_import(
+    result = await import_records.commit_import(
         db, record_type, file, _parse_mapping(mapping), user.id, on_name_conflict
     )
+    from app.services.plans import ensure_within
+    await ensure_within(db, user.workspace_id, "records")
+    return result

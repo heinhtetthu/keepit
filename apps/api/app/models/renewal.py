@@ -4,9 +4,10 @@ from sqlalchemy import Boolean, Date, ForeignKey, Index, Numeric, String, Text, 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 
 
-class RecordRenewal(Base, TimestampMixin):
+class RecordRenewal(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "record_renewals"
     __table_args__ = (Index("ix_renewals_record_old_date", "record_id", "old_date"),)
 

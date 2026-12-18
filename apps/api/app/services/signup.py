@@ -1,0 +1,167 @@
+"""Self-service sign-up and email invitations.
+
+Sign-up: anyone with a real company email may create a Free workspace. The
+request waits in ``signup_requests`` until the link in the confirmation email
+is opened; only then is the workspace created and its first admin signed in.
+
+Invitations: an admin adds a person by email; the account exists at once (so
+its access can be set) but has no usable password until the person opens the
+invitation link and chooses one.
+"""
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from hashlib import sha256
+from html import escape
+from pathlib import Path
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from app.core.config import get_settings
+from app.core.exceptions import ConflictException, ValidationException
+from app.core.security import hash_password
+from app.models.credentials import PasswordResetToken
+from app.models.signup import SignupRequest
+from app.models.user import User
+from app.models.workspace import Workspace
+from app.services.email import send_email
+
+DISPOSABLE_FILE = Path(__file__).resolve().parent.parent / "data" / "disposable_domains.txt"
+
+
+@lru_cache
+def disposable_domains() -> frozenset[str]:
+    lines = DISPOSABLE_FILE.read_text().splitlines()
+    return frozenset(x.strip().lower() for x in lines if x.strip() and not x.startswith("#"))
+
+
+def is_disposable(domain: str) -> bool:
+    parts = domain.lower().strip(".").split(".")
+    # The domain itself or any parent (e.g. x.mailinator.com) is on the list.
+    return any(".".join(parts[i:]) in disposable_domains() for i in range(len(parts) - 1))
+
+
+async def check_email_domain(email: str) -> None:
+    """Refuse throwaway providers and domains that cannot receive mail."""
+    domain = email.rsplit("@", 1)[-1].lower()
+    if is_disposable(domain):
+        raise ValidationException("Please use your work email. Temporary email addresses are not accepted.")
+    if get_settings().SIGNUP_CHECK_MX:
+        from email_validator import EmailNotValidError, validate_email
+        try:
+            await run_in_threadpool(validate_email, email, check_deliverability=True)
+        except EmailNotValidError:
+            raise ValidationException("That email domain cannot receive mail. Check the address.")
+
+
+def _token() -> tuple[str, str]:
+    raw = secrets.token_urlsafe(32)
+    return raw, sha256(raw.encode()).hexdigest()
+
+
+def _link(path: str, raw: str) -> str:
+    return f"{get_settings().FRONTEND_URL.rstrip('/')}{path}?token={raw}"
+
+
+async def _email_free(db: AsyncSession, email: str) -> bool:
+    return not (await db.execute(select(func.keepit_email_taken(email)))).scalar()
+
+
+# ------------------------------------------------------------------ sign-up
+async def start_signup(db: AsyncSession, *, email: str, name: str, company_name: str, password: str) -> None:
+    s = get_settings()
+    if not s.SIGNUP_ENABLED:
+        raise ValidationException("Sign-up is closed right now.")
+    email = email.strip().lower()
+    await check_email_domain(email)
+    if not await _email_free(db, email):
+        # Say so plainly: the person can sign in or reset their password instead.
+        raise ConflictException("That email already has a Keepit account. Sign in, or reset your password.")
+    await db.execute(delete(SignupRequest).where(SignupRequest.email == email, SignupRequest.used_at.is_(None)))
+    raw, digest = _token()
+    db.add(SignupRequest(email=email, name=name.strip(), company_name=company_name.strip(), hashed_password=hash_password(password),
+                         token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(hours=s.SIGNUP_LINK_TTL_HOURS)))
+    await db.flush()
+    link = _link("/verify-email", raw)
+    await send_email(
+        email, f"Confirm your {s.APP_NAME} account",
+        f"<p>Hi {escape(name)},</p><p>Confirm your email to create the {escape(company_name)} workspace on {escape(s.APP_NAME)}:</p>"
+        f"<p><a href=\"{escape(link)}\">Confirm my email</a></p><p>The link expires in {s.SIGNUP_LINK_TTL_HOURS} hours. "
+        "If you did not sign up, ignore this email.</p>",
+        f"Confirm your email to create your {s.APP_NAME} workspace: {link}\nThe link expires in {s.SIGNUP_LINK_TTL_HOURS} hours.")
+
+
+def _slug_base(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:50]
+    return slug or "workspace"
+
+
+async def _free_slug(db: AsyncSession, name: str) -> str:
+    base = _slug_base(name)
+    taken = set((await db.execute(select(Workspace.slug).where(Workspace.slug.like(f"{base}%")))).scalars())
+    if base not in taken:
+        return base
+    n = 2
+    while f"{base}-{n}" in taken:
+        n += 1
+    return f"{base}-{n}"
+
+
+def _username_from(email: str) -> str:
+    local = re.sub(r"[^a-z0-9._-]+", "", email.split("@", 1)[0].lower())
+    return local or "admin"
+
+
+async def confirm_signup(db: AsyncSession, raw: str) -> User:
+    """Create the workspace and its first admin. Runs in system context (before sign-in)."""
+    from app.seed import provision_workspace
+    row = (await db.execute(select(SignupRequest).where(SignupRequest.token_hash == sha256(raw.encode()).hexdigest())
+                            .with_for_update())).scalar_one_or_none()
+    if row is None or row.used_at or row.expires_at < datetime.now(timezone.utc):
+        raise ValidationException("This confirmation link is invalid or has expired. Sign up again to get a new one.")
+    if not await _email_free(db, row.email):
+        raise ConflictException("That email already has a Keepit account. Sign in instead.")
+    row.used_at = datetime.now(timezone.utc)
+    slug = await _free_slug(db, row.company_name)
+    _, user = await provision_workspace(db, row.company_name, slug, {
+        "email": row.email, "username": _username_from(row.email), "name": row.name, "hashed_password": row.hashed_password})
+    # The company name is also the workspace's display name in the app.
+    from app.models.settings import SystemSetting
+    db.add(SystemSetting(key="app_name", value=row.company_name, description="Workspace name"))
+    from app.services.audit import log_audit
+    await log_audit(db, "workspace.create", "workspace", user.workspace_id, row.company_name, user_id=user.id,
+                    details="Workspace created by self-service sign-up")
+    await db.flush()
+    from app.services.user import get_user
+    return await get_user(db, user.id)
+
+
+# ------------------------------------------------------------------ invitations
+async def send_invitation(db: AsyncSession, user: User, inviter: User) -> None:
+    """(Re)send the invitation email with a fresh link; earlier links stop working."""
+    s = get_settings()
+    await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
+    raw, digest = _token()
+    db.add(PasswordResetToken(user_id=user.id, token_hash=digest, purpose="invite",
+                              expires_at=datetime.now(timezone.utc) + timedelta(days=s.INVITE_LINK_TTL_DAYS)))
+    await db.flush()
+    from app.models.settings import SystemSetting
+    company = (await db.execute(select(SystemSetting.value).where(
+        SystemSetting.workspace_id == user.workspace_id, SystemSetting.key == "app_name"))).scalar() or s.APP_NAME
+    link = _link("/accept-invite", raw)
+    await send_email(
+        user.email, f"{inviter.name} invited you to {company} on {s.APP_NAME}",
+        f"<p>Hi {escape(user.name)},</p><p>{escape(inviter.name)} invited you to the {escape(company)} workspace on {escape(s.APP_NAME)}.</p>"
+        f"<p><a href=\"{escape(link)}\">Accept the invitation and choose a password</a></p>"
+        f"<p>The link expires in {s.INVITE_LINK_TTL_DAYS} days. You will sign in with this email address.</p>",
+        f"{inviter.name} invited you to {company} on {s.APP_NAME}. Accept and choose a password: {link}\n"
+        f"The link expires in {s.INVITE_LINK_TTL_DAYS} days.",
+        workspace_id=user.workspace_id)
+
+
+def unusable_password() -> str:
+    """A hash nobody knows the password for: an invited user cannot sign in until they accept."""
+    return hash_password(secrets.token_urlsafe(48))

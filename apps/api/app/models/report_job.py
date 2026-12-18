@@ -3,9 +3,10 @@ from sqlalchemy import String, Integer, ForeignKey, DateTime, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 
 
-class ReportJob(Base, TimestampMixin):
+class ReportJob(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = 'report_jobs'
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)

@@ -1,16 +1,18 @@
-from sqlalchemy import Boolean, ForeignKey, String, Text, Integer
+from sqlalchemy import Boolean, ForeignKey, String, Text, Integer, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 
 
-class RecordType(Base, TimestampMixin):
+class RecordType(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "record_types"
+    __table_args__ = (UniqueConstraint("workspace_id", "slug", name="uq_record_types_slug"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    slug: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text)
     icon: Mapped[str | None] = mapped_column(String(100))
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -41,7 +43,7 @@ class RecordType(Base, TimestampMixin):
     )
 
 
-class RecordField(Base, TimestampMixin):
+class RecordField(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "record_fields"
 
     FIELD_TYPES = [
@@ -76,7 +78,7 @@ class RecordField(Base, TimestampMixin):
     )
 
 
-class RecordFieldOption(Base, TimestampMixin):
+class RecordFieldOption(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "record_field_options"
 
     id: Mapped[int] = mapped_column(primary_key=True)

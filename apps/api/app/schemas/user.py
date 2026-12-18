@@ -15,7 +15,8 @@ class UserCreate(BaseModel):
     email: EmailStr
     name: str = Field(min_length=1, max_length=255)
     username: str = Field(min_length=1, max_length=255)
-    password: str = Field(min_length=8, max_length=255)
+    # Leave out to invite: the person gets an email and chooses their own password.
+    password: str | None = Field(default=None, min_length=8, max_length=255)
     role_id: int | None = None
     is_active: bool = True
 
@@ -72,6 +73,7 @@ class UserResponse(BaseModel):
     mfa_enabled: bool = False
     is_active: bool
     is_superuser: bool
+    invitation_pending: bool = False
     last_login: datetime | None
     roles: list["RoleResponse"]
     permissions: list[str]

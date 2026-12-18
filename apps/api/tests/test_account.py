@@ -11,7 +11,7 @@ async def _login(client, password="admin12345"):
 async def test_password_reset_flow(client, monkeypatch):
     sent = {}
 
-    async def fake_send(to, subject, html, text):
+    async def fake_send(to, subject, html, text, workspace_id=None):
         sent["to"], sent["text"] = to, text
         return True
     monkeypatch.setattr("app.api.v1.account.send_email", fake_send)

@@ -343,7 +343,9 @@ async def get_reminder_logs(db: AsyncSession, page: int = 1, page_size: int = 25
 
 
 async def _set_heartbeat(db: AsyncSession) -> None:
-    result = await db.execute(select(SystemSetting).where(SystemSetting.key == "worker_last_run"))
+    from app.db.session import current_workspace_id
+    result = await db.execute(select(SystemSetting).where(
+        SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == "worker_last_run"))
     setting = result.scalar_one_or_none()
     now_iso = datetime.now(timezone.utc).isoformat()
     if setting:
@@ -438,7 +440,7 @@ async def _retry_failed(db: AsyncSession, recipients_by_id: dict) -> dict:
 
 async def process_due_reminders(db: AsyncSession) -> dict:
     settings = get_settings()
-    if not (await db.execute(text("SELECT pg_try_advisory_xact_lock(73492101)"))).scalar():
+    if not (await db.execute(text("SELECT pg_try_advisory_xact_lock(73492101, coalesce(nullif(current_setting('app.workspace_id', true), '')::int, 0))"))).scalar():
         return {"sent": 0, "failed": 0, "skipped": 0}
     today = await app_today(db)
 

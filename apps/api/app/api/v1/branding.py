@@ -9,15 +9,16 @@ import hashlib
 import json
 import re
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_permission
+from app.api.deps import optional_user_db, require_permission, require_feature
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundException, ValidationException
-from app.db.session import get_db
+from app.db.session import current_workspace_id, get_db, use_workspace
+from app.models.workspace import DEMO_WORKSPACE_ID
 from app.models.settings import SystemSetting
 from app.services.audit import log_audit
 
@@ -30,7 +31,8 @@ KINDS = {"logo", "favicon"}
 
 
 async def _get(db: AsyncSession, key: str) -> SystemSetting | None:
-    return (await db.execute(select(SystemSetting).where(SystemSetting.key == key))).scalar_one_or_none()
+    return (await db.execute(select(SystemSetting).where(
+        SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == key))).scalar_one_or_none()
 
 
 async def _set(db: AsyncSession, key: str, value: str | None, description: str) -> None:
@@ -49,7 +51,8 @@ def _version(raw: str | None) -> str | None:
 
 
 @router.get("/branding")
-async def get_branding(db: AsyncSession = DB):
+async def get_branding(db: AsyncSession = Depends(optional_user_db)):
+    ws = current_workspace_id(db)
     name = await _get(db, "app_name")
     color = await _get(db, "brand_primary")
     logo, fav = await _get(db, "brand_logo"), await _get(db, "brand_favicon")
@@ -57,15 +60,17 @@ async def get_branding(db: AsyncSession = DB):
     return {
         "app_name": (name.value if name and name.value and name.value != "Renewly" else None) or get_settings().APP_NAME,
         "primary_color": (color.value if color else None) or DEFAULT_PRIMARY,
-        "logo_url": f"/api/v1/branding/logo?v={lv}" if lv else None,
-        "favicon_url": f"/api/v1/branding/favicon?v={fv}" if fv else None,
+        "logo_url": f"/api/v1/branding/logo?v={lv}&w={ws}" if lv else None,
+        "favicon_url": f"/api/v1/branding/favicon?v={fv}&w={ws}" if fv else None,
     }
 
 
 @router.get("/branding/{kind}")
-async def get_image(kind: str, db: AsyncSession = DB):
+async def get_image(kind: str, w: int | None = Query(None, ge=1), db: AsyncSession = DB):
+    """Logos are public (the sign-in page shows them); ``w`` picks the workspace."""
     if kind not in KINDS:
         raise NotFoundException("Not found")
+    await use_workspace(db, w or DEMO_WORKSPACE_ID)
     row = await _get(db, f"brand_{kind}")
     if not row or not row.value:
         raise NotFoundException("Not set")
@@ -89,7 +94,7 @@ class BrandingUpdate(BaseModel):
         return v
 
 
-@router.put("/settings/branding")
+@router.put("/settings/branding", dependencies=[Depends(require_feature("branding"))])
 async def update_branding(data: BrandingUpdate, db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
     await _set(db, "brand_primary", data.primary_color if data.primary_color != DEFAULT_PRIMARY else None, "Primary brand colour")
     await log_audit(db, "settings.branding", "settings", None, "Branding", new_values=data.model_dump(), user_id=user.id)
@@ -97,7 +102,7 @@ async def update_branding(data: BrandingUpdate, db: AsyncSession = DB, user=Depe
     return await get_branding(db)
 
 
-@router.put("/settings/branding/{kind}")
+@router.put("/settings/branding/{kind}", dependencies=[Depends(require_feature("branding"))])
 async def upload_image(kind: str, file: UploadFile = File(...), db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
     if kind not in KINDS:
         raise NotFoundException("Not found")

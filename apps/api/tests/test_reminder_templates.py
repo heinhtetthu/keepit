@@ -61,9 +61,9 @@ async def test_template_limits_fallback_and_safe_notice():
 
 
 async def _setup(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.services.clock import app_today
-    token = (await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})).json()["access_token"]
+    token = (await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     response = await client.post("/api/v1/record-types", headers=headers, json={"name": "Dynamic messages", "fields": [
         {"name": "Expiry", "field_type": "date"}, {"name": "Vendor", "field_type": "text"},
@@ -74,7 +74,7 @@ async def _setup(client):
     rt = response.json()
     fields = {f["name"]: f["id"] for f in rt["fields"]}
     await client.put(f"/api/v1/record-types/{rt['id']}", headers=headers, json={"reminder_field_id": fields["Expiry"]})
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         today = await app_today(db)
     values = [{"field_id": fields[name], "value": value} for name, value in {
         "Expiry": (today + timedelta(days=7)).isoformat(), "Vendor": "AT&T <Ops>", "Cost": 12.5,
@@ -86,13 +86,13 @@ async def _setup(client):
 
 
 async def test_type_message_save_preview_reset_and_rule_overrides(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import RecordType
     headers, rt, fields, record, _ = await _setup(client)
     endpoint = f"/api/v1/reminders/types/{rt['id']}/message"
     data = (await client.get(endpoint, headers=headers)).json()
     assert data["template"] is None and f"field_{fields['License Key']}" not in data["default_template"]
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         stored = await db.get(RecordType, rt["id"])
         stored.reminder_config = {"other_setting": "preserved"}
         await db.commit()
@@ -117,12 +117,12 @@ async def test_type_message_save_preview_reset_and_rule_overrides(client):
     })).status_code == 400
     reset = await client.put(endpoint, headers=headers, json={"template": None})
     assert reset.status_code == 200 and reset.json()["template"] is None
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await db.get(RecordType, rt["id"])).reminder_config == {"other_setting": "preserved"}
 
 
 async def test_scheduled_early_and_legacy_retry_messages_use_dynamic_values(client, monkeypatch):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import ReminderDelivery, ReminderLog
     from app.services.reminder import process_due_reminders
     from app.services.delivery import dispatch_deliveries
@@ -141,7 +141,7 @@ async def test_scheduled_early_and_legacy_retry_messages_use_dynamic_values(clie
     })).json()
     send = AsyncMock(return_value=(True, None))
     monkeypatch.setattr(notification_service, "send", send)
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await process_due_reminders(db)
         await db.commit()
         queued = (await db.execute(select(ReminderDelivery.message))).scalar_one()
@@ -150,7 +150,7 @@ async def test_scheduled_early_and_legacy_retry_messages_use_dynamic_values(clie
     await client.put(endpoint, headers=headers, json={"template": "New {record_name}"})
     await dispatch_deliveries()
     assert send.call_args.args[2] == queued
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         db.add(ReminderLog(record_id=record["id"], reminder_rule_id=rule["id"], recipient_id=recipient["id"],
                            scheduled_date=datetime.now(timezone.utc) - timedelta(days=1), status="failed"))
         await db.commit()
@@ -162,7 +162,7 @@ async def test_scheduled_early_and_legacy_retry_messages_use_dynamic_values(clie
     early = (await client.post(f"/api/v1/records/by-type/{rt['id']}", headers=headers, json={"name": "Early record", "values": values})).json()
     await client.put(f"/api/v1/records/{early['id']}/renewal-options", headers=headers, json={"renew_before_days": 7})
     await client.put(endpoint, headers=headers, json={"template": "Early {record_name}: {field.vendor}"})
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await process_due_reminders(db)
         await db.commit()
         bodies = (await db.execute(select(ReminderDelivery.message))).scalars().all()
@@ -170,11 +170,11 @@ async def test_scheduled_early_and_legacy_retry_messages_use_dynamic_values(clie
 
 
 async def test_message_permissions_and_real_preview_access(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import User, Role, Permission, UserRecordTypeAccess
     from app.core.security import hash_password
     headers, rt, _, record, _ = await _setup(client)
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         permissions = (await db.execute(select(Permission).where(Permission.name.in_(["reminder.view", "reminder.edit"])))).scalars().all()
         user = User(email="message@example.com", username="message", name="Message editor", hashed_password=hash_password("test-password-only"),
                     roles=[Role(name="Message editor", permissions=list(permissions))])
@@ -182,12 +182,12 @@ async def test_message_permissions_and_real_preview_access(client):
         await db.flush()
         uid = user.id
         await db.commit()
-    token = (await client.post("/api/v1/auth/login", json={"identifier": "message", "password": "test-password-only"})).json()["access_token"]
+    token = (await client.post("/api/v1/auth/login", json={"identifier": "message@example.com", "password": "test-password-only"})).json()["access_token"]
     limited = {"Authorization": f"Bearer {token}"}
     endpoint = f"/api/v1/reminders/types/{rt['id']}/message"
     assert (await client.get(endpoint, headers=limited)).status_code == 403
     assert (await client.put(endpoint, headers=limited, json={"template": "Changed"})).status_code == 403
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         db.add(UserRecordTypeAccess(user_id=uid, record_type_id=rt["id"]))
         await db.commit()
     assert (await client.post(endpoint + "/preview", headers=limited, json={})).status_code == 200
@@ -195,5 +195,5 @@ async def test_message_permissions_and_real_preview_access(client):
     viewer_role = (await client.get("/api/v1/users/roles", headers=headers)).json()
     viewer = next(r for r in viewer_role if r["name"] == "Records viewer")
     await client.put(f"/api/v1/users/{uid}", headers=headers, json={"role_id": viewer["id"]})
-    token = (await client.post("/api/v1/auth/login", json={"identifier": "message", "password": "test-password-only"})).json()["access_token"]
+    token = (await client.post("/api/v1/auth/login", json={"identifier": "message@example.com", "password": "test-password-only"})).json()["access_token"]
     assert (await client.put(endpoint, headers={"Authorization": f"Bearer {token}"}, json={"template": "Changed"})).status_code == 403

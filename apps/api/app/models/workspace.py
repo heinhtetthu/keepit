@@ -1,0 +1,29 @@
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, TimestampMixin
+
+# The workspace that existed before multi-tenancy (kept as the demo environment).
+DEMO_WORKSPACE_ID = 1
+# Keepit's own internal workspace, home of the platform admins (Keepit staff).
+STAFF_WORKSPACE_SLUG = "keepit-staff"
+
+
+class Workspace(Base, TimestampMixin):
+    """One customer company. Every company-owned row carries its workspace_id,
+    and Postgres row-level security keeps workspaces apart (app/db/rls.py)."""
+    __tablename__ = "workspaces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(String(63), unique=True, nullable=False, index=True)
+    # free | pro. Pro unlocks every feature until plan_expires_at.
+    plan: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default="free")
+    plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # active | suspended
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Internal to Keepit (the staff workspace): never a customer, never billed.
+    is_internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")

@@ -1,0 +1,124 @@
+"""Plans: what a workspace may use.
+
+Free: very limited, for trying Keepit. Pro (yearly): everything, until
+``plan_expires_at``. The demo and internal (staff) workspaces always count as
+Pro. When Pro lapses the workspace is Free again; nothing is deleted, but
+anything over a Free limit can no longer grow.
+"""
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import UpgradeRequiredException
+from app.models.workspace import Workspace
+
+FREE, PRO = "free", "pro"
+
+# What Free may hold. Pro has no limits.
+FREE_LIMITS = {"users": 1, "assets": 25, "records": 50, "record_types": 5, "documents": 10}
+
+# Pro-only features, with the wording the app shows.
+FEATURES = {
+    "ai": "Ask Keepit (AI assistant)",
+    "api_tokens": "API tokens and the MCP server",
+    "sso": "Sign in with Microsoft 365",
+    "branding": "Custom colour, logo and favicon",
+    "exports": "Excel, PDF and CSV exports",
+    "reminders": "Telegram reminders and the asset digest",
+    "custom_email": "Sending email from your own domain",
+}
+
+LIMIT_LABELS = {"users": "users", "assets": "assets", "records": "records", "record_types": "record types", "documents": "documents"}
+
+
+def _n(count: int, limit: str) -> str:
+    label = LIMIT_LABELS[limit]
+    return f"{count} {label[:-1] if count == 1 else label}"
+
+
+def effective_plan(ws: Workspace | None) -> str:
+    if ws is None:
+        return FREE
+    if ws.is_demo or ws.is_internal:
+        return PRO
+    if ws.plan == PRO and (ws.plan_expires_at is None or ws.plan_expires_at > datetime.now(timezone.utc)):
+        return PRO
+    return FREE
+
+
+async def workspace_of(db: AsyncSession, workspace_id: int) -> Workspace | None:
+    return await db.get(Workspace, workspace_id)
+
+
+def has_feature(plan: str, feature: str) -> bool:
+    return plan == PRO or feature not in FEATURES
+
+
+async def ensure_feature(db: AsyncSession, workspace_id: int, feature: str) -> None:
+    if not has_feature(effective_plan(await workspace_of(db, workspace_id)), feature):
+        raise UpgradeRequiredException(f"{FEATURES[feature]} is part of Keepit Pro. Upgrade to use it.",
+                                       {"feature": feature})
+
+
+async def usage(db: AsyncSession, workspace_id: int) -> dict[str, int]:
+    """Current counts for every Free limit (row-level security scopes them to the workspace)."""
+    from app.models.asset import Asset
+    from app.models.document import Document
+    from app.models.record import Record
+    from app.models.record_type import RecordType
+    from app.models.user import User
+
+    async def count(q):
+        return int((await db.execute(q)).scalar() or 0)
+    return {
+        # Keepit staff never count against a customer's seats.
+        "users": await count(select(func.count(User.id)).where(User.workspace_id == workspace_id, User.is_platform_admin.is_(False))),
+        "assets": await count(select(func.count(Asset.id)).where(Asset.workspace_id == workspace_id, Asset.deleted_at.is_(None))),
+        "records": await count(select(func.count(Record.id)).where(Record.workspace_id == workspace_id, Record.deleted_at.is_(None))),
+        "record_types": await count(select(func.count(RecordType.id)).where(RecordType.workspace_id == workspace_id)),
+        "documents": await count(select(func.count(Document.id)).where(Document.workspace_id == workspace_id, Document.deleted_at.is_(None))),
+    }
+
+
+async def ensure_room(db: AsyncSession, workspace_id: int, limit: str, adding: int = 1) -> None:
+    """Refuse to add ``adding`` more of something when Free's limit would be passed."""
+    if effective_plan(await workspace_of(db, workspace_id)) == PRO:
+        return
+    cap = FREE_LIMITS[limit]
+    used = (await usage(db, workspace_id))[limit]
+    if used + adding > cap:
+        raise UpgradeRequiredException(
+            f"The Free plan includes up to {_n(cap, limit)} (you have {used}). Upgrade to Keepit Pro for unlimited {LIMIT_LABELS[limit]}.",
+            {"limit": limit, "max": cap, "used": used})
+
+
+async def summary(db: AsyncSession, workspace_id: int) -> dict:
+    ws = await workspace_of(db, workspace_id)
+    plan = effective_plan(ws)
+    return {
+        "workspace": {"id": ws.id, "name": ws.name, "slug": ws.slug},
+        "plan": plan,
+        "stored_plan": ws.plan,
+        "expires_at": ws.plan_expires_at,
+        "is_demo": ws.is_demo,
+        "limits": None if plan == PRO else FREE_LIMITS,
+        "usage": await usage(db, workspace_id),
+        "features": {name: has_feature(plan, name) for name in FEATURES},
+        "feature_labels": FEATURES,
+    }
+
+
+async def ensure_within(db: AsyncSession, workspace_id: int, limit: str) -> None:
+    """After a bulk change (imports), refuse it if the workspace is now over a Free
+    limit; raising rolls the whole change back."""
+    if effective_plan(await workspace_of(db, workspace_id)) == PRO:
+        return
+    await db.flush()
+    cap = FREE_LIMITS[limit]
+    used = (await usage(db, workspace_id))[limit]
+    if used > cap:
+        raise UpgradeRequiredException(
+            f"This would bring you to {used} {LIMIT_LABELS[limit]}; the Free plan includes up to {_n(cap, limit)}. "
+            f"Nothing was imported. Upgrade to Keepit Pro for unlimited {LIMIT_LABELS[limit]}.",
+            {"limit": limit, "max": cap, "used": used})

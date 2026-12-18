@@ -130,8 +130,8 @@ async def test_record_history_restore_and_access(client):
     grant = await client.put(f"/api/v1/users/{uid}/record-type-access", headers=h, json={"record_type_ids": [rt["id"]]})
     assert grant.status_code == 200, grant.text
     from sqlalchemy import text
-    from app.db.session import AsyncSessionLocal
-    async with AsyncSessionLocal() as db:
+    from app.db.session import workspace_session
+    async with workspace_session() as db:
         await db.execute(text("UPDATE user_record_type_access SET can_edit = false WHERE user_id = :u"), {"u": uid})
         await db.commit()
     viewer = await _login(client, "rec-viewer@example.com", "password123")

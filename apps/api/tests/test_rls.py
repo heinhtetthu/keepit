@@ -20,6 +20,7 @@ async def test_rls_policies_limit_rows_and_writes(client):
         from app.db.rls import grant_statements
         for sql in grant_statements():
             await conn.execute(text(sql))
+        await conn.execute(text("SELECT set_config('app.workspace_id', '1', true)"))  # rows go into the demo workspace
         types = dict((await conn.execute(text("SELECT name, id FROM record_types"))).all())
         uid = (await conn.execute(text(
             "INSERT INTO users (email, username, name, hashed_password, is_active, is_superuser, session_version, must_change_password,"
@@ -34,7 +35,8 @@ async def test_rls_policies_limit_rows_and_writes(client):
 
     u = urlparse(owner_url)
     app_engine = create_async_engine(urlunparse(u._replace(netloc=f"keepit_app:{PW}@{u.hostname}:{u.port or 5432}")))
-    scope = text("SELECT set_config('app.user_id', :u, true), set_config('app.is_admin', 'off', true)")
+    scope = text("SELECT set_config('app.user_id', :u, true), set_config('app.is_admin', 'off', true), "
+                 "set_config('app.workspace_id', '1', true)")
     try:
         async with app_engine.connect() as conn:
             # System context (worker, seed): everything visible.

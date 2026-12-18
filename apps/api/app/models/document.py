@@ -5,13 +5,14 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 
 DOCUMENT_CATEGORIES = ("Invoice", "Warranty", "Purchase Order", "Repair Record", "Contract", "Policy", "Report", "License", "Other")
 LINK_ENTITY_TYPES = ("asset", "employee", "record", "borrow")
 
 
-class Document(Base, TimestampMixin, LegacyMixin):
+class Document(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "documents"
     __table_args__ = (
         legacy_unique("documents"),
@@ -38,7 +39,7 @@ class Document(Base, TimestampMixin, LegacyMixin):
     links: Mapped[list["DocumentLink"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
 
 
-class DocumentLink(Base):
+class DocumentLink(WorkspaceMixin, Base):
     __tablename__ = "document_links"
     __table_args__ = (
         UniqueConstraint("document_id", "entity_type", "entity_id", name="uq_document_link"),

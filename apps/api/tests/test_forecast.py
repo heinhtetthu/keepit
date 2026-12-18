@@ -31,7 +31,7 @@ async def test_forecast_limits_parallel_queries_and_releases_slots(monkeypatch):
     assert await forecast.renewal_forecast(None, None) == {"ok": True}
 
 
-async def _login(client, identifier="admin", password="admin12345"):
+async def _login(client, identifier="admin@example.com", password="admin12345"):
     response = await client.post("/api/v1/auth/login", json={"identifier": identifier, "password": password})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
@@ -39,10 +39,10 @@ async def _login(client, identifier="admin", password="admin12345"):
 
 async def _data(monkeypatch):
     from app.services import forecast
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import RecordType, RecordField, Record, RecordValue, RecordRenewal
     monkeypatch.setattr(forecast, "app_today", AsyncMock(return_value=date(2028, 1, 31)))
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         types = []
         for label in ("Forecast subscriptions", "Private subscriptions"):
             rt = RecordType(name=label, slug=label.replace(" ", "-"))
@@ -122,9 +122,9 @@ async def test_forecast_money_recurrence_coverage_and_pagination(client, monkeyp
     })).json()
     assert future["total"] == 1 and future["items"][0]["renewal_date"] == "2028-03-31"
     # Malformed legacy prices remain unknown; an explicit zero is priced/free.
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import Record, RecordField, RecordValue
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         record_id = (await db.execute(select(Record.id).where(Record.name == "Unknown cost"))).scalar_one()
         field_id = (await db.execute(select(RecordField.id).where(RecordField.record_type_id == tid, RecordField.name == "Cost"))).scalar_one()
         value = RecordValue(record_id=record_id, field_id=field_id, value={"value": "not-a-number"})
@@ -134,7 +134,7 @@ async def test_forecast_money_recurrence_coverage_and_pagination(client, monkeyp
     malformed = await client.get("/api/v1/reports/forecast", headers=admin, params={"record_type_id": tid, "months": 3})
     assert malformed.status_code == 200, malformed.text
     assert malformed.json()["summary"]["unpriced_renewals"] == 2
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         value = await db.get(RecordValue, value_id)
         value.value = {"value": 0}
         from app.services.query_cache import invalidate
@@ -162,10 +162,10 @@ async def test_forecast_filters_and_csv(client, monkeypatch):
 
 async def test_forecast_access_and_export_permission(client, monkeypatch):
     tid, private_tid = await _data(monkeypatch)
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import User, Role, Permission, UserRecordTypeAccess
     from app.core.security import hash_password
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         permission = (await db.execute(select(Permission).where(Permission.name == "report.view"))).scalar_one()
         user = User(email="forecast@example.test", username="forecast", name="Forecast viewer",
                     hashed_password=hash_password("forecast-test-only"), roles=[Role(name="Forecast only", permissions=[permission])])
@@ -173,11 +173,11 @@ async def test_forecast_access_and_export_permission(client, monkeypatch):
         await db.flush()
         uid = user.id
         await db.commit()
-    limited = await _login(client, "forecast", "forecast-test-only")
+    limited = await _login(client, "forecast@example.test", "forecast-test-only")
     empty = await client.get("/api/v1/reports/forecast", headers=limited)
     assert empty.status_code == 200, empty.text
     assert empty.json()["total"] == 0 and empty.json()["options"]["business_units"] == []
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         db.add(UserRecordTypeAccess(user_id=uid, record_type_id=tid))
         await db.commit()
     visible = await client.get("/api/v1/reports/forecast", headers=limited)

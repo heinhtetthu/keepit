@@ -10,8 +10,8 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 async def _login(client):
     from app.seed import seed
-    from app.db.session import AsyncSessionLocal
-    async with AsyncSessionLocal() as db:
+    from app.db.session import workspace_session
+    async with workspace_session() as db:
         await seed(db)
     resp = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     return resp.json()["access_token"]
@@ -34,8 +34,8 @@ async def _setup(client, headers, auto_renew: bool, expiry_offset: int = 7):
     # The engine/reminder worker only look at the type's reminder (expiry)
     # field; point it at Expiry Date like production types do.
     from app.models.record_type import RecordType
-    from app.db.session import AsyncSessionLocal
-    async with AsyncSessionLocal() as db:
+    from app.db.session import workspace_session
+    async with workspace_session() as db:
         rt_obj = await db.get(RecordType, rt["id"])
         rt_obj.reminder_field_id = fmap["Expiry Date"]
         await db.commit()
@@ -60,13 +60,13 @@ async def _setup(client, headers, auto_renew: bool, expiry_offset: int = 7):
 
 
 async def test_auto_renew_on_expiry_uses_explicit_cycle_or_yearly_default(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.renewal import RecordRenewal
     from app.services.clock import app_today
     from app.services.record import _add_months, auto_renew_due_records
 
     headers = {"Authorization": f"Bearer {await _login(client)}"}
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         today = await app_today(db)
     expected = {}
     record_ids = []
@@ -98,7 +98,7 @@ async def test_auto_renew_on_expiry_uses_explicit_cycle_or_yearly_default(client
             if months:
                 expected[record_id] = _add_months(today, months)
 
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await auto_renew_due_records(db)
         await auto_renew_due_records(db)
         renewals = (await db.scalars(select(RecordRenewal).where(
@@ -111,14 +111,14 @@ async def test_auto_renew_on_expiry_uses_explicit_cycle_or_yearly_default(client
 async def test_early_renewal_moves_expiry_immediately(client):
     from app.services.record import auto_renew_due_records
     from app.models.record import Record
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
 
     token = await _login(client)
     headers = {"Authorization": f"Bearer {token}"}
     record, fmap = await _setup(client, headers, auto_renew=True, expiry_offset=14)
     expiry = (date.today() + timedelta(days=14)).isoformat()
 
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         res = await auto_renew_due_records(db)
         assert res["auto_renewed"] >= 1
 
@@ -148,13 +148,13 @@ async def test_early_renewal_moves_expiry_immediately(client):
 
 async def test_early_renewal_no_duplicate_on_second_run(client):
     from app.services.record import auto_renew_due_records
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
 
     token = await _login(client)
     headers = {"Authorization": f"Bearer {token}"}
     record, _ = await _setup(client, headers, auto_renew=True)
 
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         first = await auto_renew_due_records(db)
         assert first["auto_renewed"] >= 1
         second = await auto_renew_due_records(db)
@@ -167,13 +167,13 @@ async def test_overdue_record_applies_pre_recorded_renewal(client):
     from app.services.record import auto_renew_due_records
     from app.models.record import Record
     from app.models.renewal import RecordRenewal
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
 
     token = await _login(client)
     headers = {"Authorization": f"Bearer {token}"}
     record, fmap = await _setup(client, headers, auto_renew=True)
 
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         # make it overdue, with a pre-recorded early renewal for the same term
         past = date.today() - timedelta(days=1)
         rec = (await db.execute(
@@ -211,14 +211,14 @@ async def test_non_auto_record_gets_early_reminder(client):
     from app.services.record import auto_renew_due_records
     from app.services.reminder import process_due_reminders
     from app.models.renewal import RecordRenewal
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
 
     token = await _login(client)
     headers = {"Authorization": f"Bearer {token}"}
     record, fmap = await _setup(client, headers, auto_renew=False, expiry_offset=14)
     expiry = (date.today() + timedelta(days=14)).isoformat()
 
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         # the engine must leave non-auto records alone
         res = await auto_renew_due_records(db)
         from app.models.record import Record
@@ -263,7 +263,7 @@ async def test_type_default_lead_applies_without_record_setting(client):
     """A type-wide 'renew 30 days early' default (domains) needs no per-record setup."""
     from app.services.record import auto_renew_due_records
     from app.models.record import Record
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
 
     token = await _login(client)
     headers = {"Authorization": f"Bearer {token}"}
@@ -271,12 +271,12 @@ async def test_type_default_lead_applies_without_record_setting(client):
     clear = await client.put(f"/api/v1/records/{record['id']}/renewal-options", json={"renew_before_days": None}, headers=headers)
     assert clear.status_code == 200 and clear.json()["renew_before_days"] is None
     # outside the at-expiry window: nothing happens yet
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await auto_renew_due_records(db))["auto_renewed"] == 0
         await db.rollback()
     resp = await client.put(f"/api/v1/record-types/{record['record_type_id']}", json={"renew_before_days": 30}, headers=headers)
     assert resp.status_code == 200 and resp.json()["renew_before_days"] == 30
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await auto_renew_due_records(db))["auto_renewed"] == 1
         await db.commit()
         rec = (await db.execute(select(Record).where(Record.id == record["id"]).options(selectinload(Record.values)))).scalar_one()

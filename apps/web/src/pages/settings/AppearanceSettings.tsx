@@ -37,7 +37,7 @@ function BrandingCard() {
   const [color, setColor] = useState<string | null>(null)
   const current = color ?? data?.primary_color ?? DEFAULT_PRIMARY
   const valid = /^#[0-9a-fA-F]{6}$/.test(current)
-  const refresh = (b: unknown) => qc.setQueryData(['branding'], b)
+  const refresh = (b: unknown) => qc.setQueriesData({ queryKey: ['branding'] }, b)
   const preview = (hex: string) => {
     if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return
     let tag = document.getElementById('brand-vars') as HTMLStyleElement | null

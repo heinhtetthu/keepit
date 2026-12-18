@@ -3,7 +3,7 @@ from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_permission
+from app.api.deps import require_permission, require_feature
 from app.db.session import get_db
 from app.services import record as record_service
 from app.services import export as export_service
@@ -36,7 +36,7 @@ async def forecast(params=Depends(_forecast_params), page: int = Query(1, ge=1, 
     return await renewal_forecast(db, user, **params, page=page, page_size=page_size)
 
 
-@router.get("/forecast.csv")
+@router.get("/forecast.csv", dependencies=[Depends(require_feature("exports"))])
 async def forecast_csv(params=Depends(_forecast_params), db: AsyncSession = Depends(get_db, scope="function"),
                        user=Depends(require_permission("report.export"))):
     data = await renewal_forecast(db, user, **params, page_size=1)
@@ -93,7 +93,7 @@ async def allocation_report(
     return await assignment_service.allocation_report(db, record_type_id, s, e, product)
 
 
-@router.get("/{record_type_id}/excel")
+@router.get("/{record_type_id}/excel", dependencies=[Depends(require_feature("exports"))])
 async def export_excel(
     record_type_id: int,
     search: str | None = None, status: str | None = None,
@@ -111,7 +111,7 @@ async def export_excel(
     )
 
 
-@router.get("/{record_type_id}/pdf")
+@router.get("/{record_type_id}/pdf", dependencies=[Depends(require_feature("exports"))])
 async def export_pdf(
     record_type_id: int,
     search: str | None = None, status: str | None = None,

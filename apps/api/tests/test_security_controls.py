@@ -9,7 +9,7 @@ pytestmark = pytest.mark.asyncio(loop_scope='session')
 
 
 async def login(client, **extra):
-    return await client.post('/api/v1/auth/login', json={'identifier': 'admin', 'password': 'admin12345', **extra})
+    return await client.post('/api/v1/auth/login', json={'identifier': 'admin@example.com', 'password': 'admin12345', **extra})
 
 
 async def test_totp_reference_and_encryption():
@@ -22,22 +22,22 @@ async def test_totp_reference_and_encryption():
 
 
 async def test_shared_throttle_and_browser_credentials(client):
-    response = await client.post('/api/v1/auth/login', headers={'X-Renewly-Client': 'browser'}, json={'identifier': 'admin', 'password': 'admin12345'})
+    response = await client.post('/api/v1/auth/login', headers={'X-Renewly-Client': 'browser'}, json={'identifier': 'admin@example.com', 'password': 'admin12345'})
     assert response.status_code == 200 and 'refresh_token' not in response.json()
     assert 'HttpOnly' in response.headers['set-cookie']
     for _ in range(20):
-        failed = await client.post('/api/v1/auth/login', json={'identifier': 'missing', 'password': 'incorrect'})
+        failed = await client.post('/api/v1/auth/login', json={'identifier': 'missing@example.com', 'password': 'incorrect'})
         assert failed.status_code == 401
-    assert (await client.post('/api/v1/auth/login', json={'identifier': 'missing', 'password': 'incorrect'})).status_code == 429
+    assert (await client.post('/api/v1/auth/login', json={'identifier': 'missing@example.com', 'password': 'incorrect'})).status_code == 429
 
 
 async def test_mfa_login_replay_recovery(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import User
     from app.services.mfa import recovery_codes
     secret = new_secret()
     recovery, hashes = recovery_codes()
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         user = (await db.execute(select(User).where(User.username == 'admin'))).scalar_one()
         user.mfa_secret = encrypt(secret); user.mfa_recovery_hashes = hashes
         await db.commit()
@@ -50,7 +50,7 @@ async def test_mfa_login_replay_recovery(client):
 
 
 async def test_sensitive_values_masked_encrypted_and_audited(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     token = (await login(client)).json()['access_token']
     headers = {'Authorization': f'Bearer {token}'}
     rt = (await client.post('/api/v1/record-types', headers=headers, json={'name': 'Protected', 'fields': [{'name': 'Private credential', 'field_type': 'secret'}]})).json()
@@ -58,7 +58,7 @@ async def test_sensitive_values_masked_encrypted_and_audited(client):
     assert not field['searchable'] and not field['show_in_reports']
     record = (await client.post(f"/api/v1/records/by-type/{rt['id']}", headers=headers, json={'name': 'Private record', 'values': [{'field_id': field['id'], 'value': 'PRIVATE_FIXTURE_VALUE'}]})).json()
     assert record['values'][0]['value'] is None and record['values'][0]['display_value'] == '[Protected]'
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         raw = (await db.execute(text('SELECT value::text FROM record_values WHERE record_id=:rid'), {'rid': record['id']})).scalar_one()
         assert 'PRIVATE_FIXTURE_VALUE' not in raw and 'enc:v1:' in raw
     response = await client.post(f"/api/v1/records/{record['id']}/fields/{field['id']}/reveal", headers=headers, json={'password': 'admin12345'})
@@ -72,7 +72,7 @@ async def test_sensitive_values_masked_encrypted_and_audited(client):
 
 
 async def test_trash_retention_and_audit_tampering(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.audit import AuditLog
     from app.models.record import Record
     token = (await login(client)).json()['access_token']
@@ -84,7 +84,7 @@ async def test_trash_retention_and_audit_tampering(client):
     assert (await client.get(f'/api/v1/records/{rid}', headers=headers)).status_code == 404
     assert (await client.get('/api/v1/records/trash', headers=headers)).json()['total'] == 1
     assert (await client.post(f'/api/v1/records/{rid}/purge', headers=headers, json={'password': 'admin12345'})).status_code == 400
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert await db.get(Record, rid)
         entry = (await db.execute(select(AuditLog).order_by(AuditLog.id.desc()).limit(1))).scalar_one()
         entry.details = 'modified outside audit service'
@@ -98,7 +98,7 @@ async def test_trash_retention_and_audit_tampering(client):
 async def test_background_report_access_expiry_and_encryption(client, monkeypatch, tmp_path):
     from app.services import report_jobs
     from app.models.report_job import ReportJob
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from datetime import timedelta
     monkeypatch.setattr(report_jobs, 'ROOT', tmp_path)
     token = (await login(client)).json()['access_token']
@@ -115,7 +115,7 @@ async def test_background_report_access_expiry_and_encryption(client, monkeypatc
     assert not raw.startswith(b'PK') and b'Export fixture' not in raw
     download = await client.get(f'/api/v1/reports/jobs/{jid}/download', headers=headers)
     assert download.status_code == 200 and download.content.startswith(b'PK')
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         job = await db.get(ReportJob, jid)
         job.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
         await db.commit()
@@ -125,7 +125,7 @@ async def test_background_report_access_expiry_and_encryption(client, monkeypatc
 
 
 async def test_classification_encrypts_history_and_expires_old_reports(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.report_job import ReportJob
     headers = {'Authorization': f"Bearer {(await login(client)).json()['access_token']}"}
     rt = (await client.post('/api/v1/record-types', headers=headers, json={'name': 'Classify existing text', 'fields': [{'name': 'Private data', 'field_type': 'text'}]})).json()
@@ -135,7 +135,7 @@ async def test_classification_encrypts_history_and_expires_old_reports(client):
     job = (await client.post('/api/v1/reports/jobs', headers=headers, json={'kind': 'excel', 'record_type_id': rt['id']})).json()
     changed = await client.put(f'/api/v1/record-types/fields/{fid}', headers=headers, json={'field_type': 'secret'})
     assert changed.status_code == 200, changed.text
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         raw = (await db.execute(text('SELECT value::text FROM record_values WHERE record_id=:id'), {'id': record['id']})).scalar_one()
         assert 'PRIVATE_AFTER_EDIT' not in raw and 'enc:v1:' in raw
         assert (await db.get(ReportJob, job['id'])).expires_at < datetime.now(timezone.utc)
@@ -158,9 +158,9 @@ async def test_purge_right_after_delete_with_fresh_backup(client, monkeypatch):
     assert (await client.post(f'/api/v1/records/{rid}/purge', headers=headers, json={'password': 'admin12345'})).status_code == 400
     assert (await client.delete(f'/api/v1/records/{rid}', headers=headers)).status_code == 204
     assert (await client.post(f'/api/v1/records/{rid}/purge', headers=headers, json={'password': 'admin12345'})).status_code == 204
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.record import Record
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert await db.get(Record, rid) is None
 
 
@@ -172,7 +172,7 @@ async def test_break_glass_password_reset(client, capsys):
     out = capsys.readouterr().out
     temp = next(line.strip() for line in out.splitlines() if line.strip().startswith('Kp-'))
     assert (await client.get('/api/v1/auth/me', headers=headers)).status_code == 401  # old sessions revoked
-    r = await client.post('/api/v1/auth/login', json={'identifier': 'admin', 'password': temp})
+    r = await client.post('/api/v1/auth/login', json={'identifier': 'admin@example.com', 'password': temp})
     assert r.status_code == 200
     me = await client.get('/api/v1/auth/me', headers={'Authorization': f"Bearer {r.json()['access_token']}"})
     assert me.json()['must_change_password'] is True

@@ -5,12 +5,13 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.session import get_db
+from app.api.deps import public_db
 from app.services import sso
 from app.services.throttle import limit
 
 router = APIRouter(prefix="/auth/sso", tags=["auth"])
-DB = Depends(get_db, scope="function")
+# Before sign-in: Microsoft sign-in is configured on the public (demo) workspace.
+DB = Depends(public_db)
 
 
 def _login_page(error: str | None = None, done: bool = False) -> RedirectResponse:

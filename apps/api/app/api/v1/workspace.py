@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, has_permission, require_permission, require_superuser
+from app.api.deps import get_current_user, has_permission, require_permission, require_superuser, require_feature
 from app.core.exceptions import NotFoundException, ValidationException
 from app.db.session import get_db
 from app.models.asset import Asset
@@ -89,7 +89,7 @@ async def ai_providers(user=Depends(require_superuser)):
     return provider_catalogue()
 
 
-@router.put("/settings/ai")
+@router.put("/settings/ai", dependencies=[Depends(require_feature("ai"))])
 async def put_ai(data: AISettings, db: AsyncSession = DB, user=Depends(require_superuser)):
     from app.services.ai import CUSTOM
     provider = _provider_id(data.provider, data.base_url)
@@ -123,7 +123,7 @@ async def _probe_config(db, data: AIProbe):
     return AIConfig(base_url=base_url, api_key=key, model=(data.model or "").strip() or saved.model, provider=provider)
 
 
-@router.post("/settings/ai/models")
+@router.post("/settings/ai/models", dependencies=[Depends(require_feature("ai"))])
 async def ai_models(data: AIProbe, db: AsyncSession = DB, user=Depends(require_superuser)):
     from app.services.ai import list_models
     cfg = await _probe_config(db, data)
@@ -132,7 +132,7 @@ async def ai_models(data: AIProbe, db: AsyncSession = DB, user=Depends(require_s
     return await list_models(cfg)
 
 
-@router.post("/settings/ai/test")
+@router.post("/settings/ai/test", dependencies=[Depends(require_feature("ai"))])
 async def ai_test(data: AIProbe, db: AsyncSession = DB, user=Depends(require_superuser)):
     from app.services.ai import test_connection
     cfg = await _probe_config(db, data)
@@ -336,7 +336,7 @@ async def get_email(db: AsyncSession = DB, user=Depends(require_superuser)):
     return {**_email_view(await load_config(db)), "last_test": await last_check(db, "email")}
 
 
-@router.put("/settings/email")
+@router.put("/settings/email", dependencies=[Depends(require_feature("custom_email"))])
 async def put_email(data: EmailSettingsIn, db: AsyncSession = DB, user=Depends(require_superuser)):
     """System administrators only. The key is stored encrypted and never sent back."""
     import re
@@ -394,7 +394,7 @@ async def get_sso(db: AsyncSession = DB, user=Depends(require_superuser)):
     return await _sso_view(db)
 
 
-@router.put("/settings/sso")
+@router.put("/settings/sso", dependencies=[Depends(require_feature("sso"))])
 async def put_sso(data: SsoSettingsIn, db: AsyncSession = DB, user=Depends(require_superuser)):
     """System administrators only. The client secret is stored encrypted and never sent back."""
     from app.services import sso
@@ -482,3 +482,10 @@ async def search_all(q: str = Query(..., min_length=1, max_length=200), limit: i
         results += [{"kind": "document", "id": d.id, "title": d.title, "url": f"/documents?open={d.id}",
                      "subtitle": f"{d.category} · {d.file_name}"} for d in rows]
     return {"results": results}
+
+
+@router.get("/workspace/plan")
+async def workspace_plan(db: AsyncSession = DB, user=Depends(get_current_user)):
+    """This workspace's plan, its Free limits and current usage, and which Pro features it has."""
+    from app.services.plans import summary
+    return await summary(db, user.workspace_id)

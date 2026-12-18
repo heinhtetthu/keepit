@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Plus, Pencil, Trash2, X, KeyRound, Shield, ShieldCheck, Users as UsersIcon } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, KeyRound, Mail, Shield, ShieldCheck, Users as UsersIcon } from 'lucide-react'
+import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,7 @@ interface UserRow {
   name: string
   is_active: boolean
   is_superuser: boolean
+  invitation_pending?: boolean
   mfa_enabled?: boolean
   last_login: string | null
   roles: { id: number; name: string; scope?: string | null; level?: number | null }[]
@@ -194,6 +196,7 @@ export default function Users() {
     onSuccess: (res: any) => {
       invalidate()
       const created = !editing
+      if (created && res?.data?.invitation_pending) toast.success(`Invitation sent to ${res.data.email}`)
       closeModal()
       if (created && me?.is_superuser && res?.data?.id) setAccessFor({ id: res.data.id, name: res.data.name })
     },
@@ -204,6 +207,12 @@ export default function Users() {
     mutationFn: async (id: number) => api.delete(`/users/${id}`),
     onSuccess: invalidate,
     onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to delete user'),
+  })
+
+  const resendInvite = useMutation({
+    mutationFn: async (id: number) => api.post(`/users/${id}/invitation`),
+    onSuccess: (res: any) => toast.success(res.data.message),
+    onError: (err: any) => toast.error(err.response?.data?.error?.message || 'Could not send the invitation'),
   })
 
   const toggleActive = useMutation({
@@ -248,11 +257,8 @@ export default function Users() {
       username: draft.username.trim().toLowerCase(),
       is_active: draft.is_active,
     }
+    // New users without a password get an invitation email and choose their own.
     if (draft.password) payload.password = draft.password
-    if (!editing && !draft.password) {
-      setFormError('Password is required for new users')
-      return
-    }
     saveMutation.mutate(payload)
   }
 
@@ -319,7 +325,9 @@ export default function Users() {
     { id: 'status', label: 'Status', sort: 'status', render: (u) => (
       <button disabled={!canEdit || u.id === me?.id} onClick={(e) => { e.stopPropagation(); toggleActive.mutate(u) }} className="disabled:cursor-default"
         title={u.id === me?.id ? "You can't deactivate yourself" : (u.is_active ? 'Click to deactivate' : 'Click to activate')}>
-        <Badge variant={u.is_active ? 'success' : 'destructive'} className={pill}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
+        {u.invitation_pending && u.is_active
+          ? <Badge variant="warning" className={pill} title="Has not accepted the invitation yet">Invited</Badge>
+          : <Badge variant={u.is_active ? 'success' : 'destructive'} className={pill}>{u.is_active ? 'Active' : 'Inactive'}</Badge>}
       </button>) },
     { id: 'last_login', label: 'Last sign-in', sort: 'last_login', render: (u) => <span className="text-xs tabular-nums text-gray-500">{u.last_login ? new Date(u.last_login).toLocaleString() : 'Never'}</span> },
     { id: 'created_at', label: 'Added', sort: 'created_at', render: (u) => <span className="text-xs tabular-nums text-gray-500">{new Date(u.created_at).toLocaleDateString()}</span> },
@@ -329,6 +337,7 @@ export default function Users() {
     <RowMenu items={[
       { label: 'Access', icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !me?.is_superuser },  // only system administrators change access
       { label: 'Edit user', icon: <Pencil />, onSelect: () => openEdit(u), hidden: !canEdit },
+      { label: 'Resend invitation', icon: <Mail />, onSelect: () => resendInvite.mutate(u.id), hidden: !canCreate || !u.invitation_pending },
       { label: 'Delete user', icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id,
         onSelect: () => { if (confirm(`Delete user "${u.name}"? This cannot be undone.`)) deleteMutation.mutate(u.id) } },
     ]} />
@@ -438,7 +447,7 @@ export default function Users() {
                     required
                     spellCheck={false}
                   />
-                  <p className="text-xs text-gray-400">Can be used to sign in instead of the email address.</p>
+                  <p className="text-xs text-gray-400">A short name shown in lists. People sign in with their email.</p>
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">Email</label>
@@ -447,16 +456,16 @@ export default function Users() {
                 <div className="space-y-1">
                   <label className="text-sm font-medium flex items-center gap-1.5">
                     <KeyRound className="h-3.5 w-3.5 text-gray-400" />
-                    {editing ? 'New password (leave blank to keep current)' : 'Password'}
+                    {editing ? 'New password (leave blank to keep current)' : 'Password (optional)'}
                   </label>
                   <Input
                     type="password"
                     value={draft.password}
                     onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-                    placeholder={editing ? '........' : 'Min. 8 characters'}
-                    required={!editing}
+                    placeholder={editing ? '........' : 'Leave blank to send an invitation'}
                     minLength={8}
                   />
+                  {!editing && <p className="text-xs text-gray-400">{draft.password ? 'They sign in with this password and their email.' : 'We email them a link to choose their own password. The link lasts 7 days.'}</p>}
                 </div>
                 <p className="rounded-lg bg-gray-50 p-2.5 text-xs text-gray-600">{editing ? 'Change what this person can do with the Access button in the user list.' : 'After saving you can choose their access to assets and records.'}</p>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
@@ -470,7 +479,7 @@ export default function Users() {
                 <div className="flex justify-end gap-2 pt-1">
                   <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>
                   <Button type="submit" disabled={saveMutation.isPending}>
-                    {saveMutation.isPending ? 'Saving...' : editing ? 'Save changes' : 'Create user'}
+                    {saveMutation.isPending ? 'Saving...' : editing ? 'Save changes' : draft.password ? 'Create user' : 'Send invitation'}
                   </Button>
                 </div>
               </form>

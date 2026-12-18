@@ -5,11 +5,12 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 from app.models.renewal import RecordRenewal
 
 
-class Record(Base, TimestampMixin, LegacyMixin):
+class Record(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "records"
     __table_args__ = (UniqueConstraint("record_type_id", "name", name="uq_record_type_name"), legacy_unique("records"),
         Index("ix_records_live_type_name", "record_type_id", "name", "id", postgresql_where=text("deleted_at IS NULL AND archived = false")),
@@ -39,7 +40,7 @@ class Record(Base, TimestampMixin, LegacyMixin):
     )
 
 
-class RecordValue(Base, TimestampMixin):
+class RecordValue(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "record_values"
     __table_args__ = (
         UniqueConstraint("record_id", "field_id", name="uq_record_field"),

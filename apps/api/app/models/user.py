@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Table, Column, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Table, Column, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import OptionalWorkspaceMixin, WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 
 user_roles = Table(
@@ -31,11 +32,14 @@ class Permission(Base, TimestampMixin):
     roles: Mapped[list["Role"]] = relationship(secondary=role_permissions, back_populates="permissions")
 
 
-class Role(Base, TimestampMixin):
+class Role(OptionalWorkspaceMixin, Base, TimestampMixin):
+    """System roles are shared by every workspace (workspace_id NULL, read-only
+    there); custom roles belong to one workspace."""
     __tablename__ = "roles"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_roles_name", postgresql_nulls_not_distinct=True),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text)
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Structured access: scope = assets | records | workspace | assistant; NULL = custom role.
@@ -46,17 +50,22 @@ class Role(Base, TimestampMixin):
     users: Mapped[list["User"]] = relationship(secondary=user_roles, back_populates="roles")
 
 
-class User(Base, TimestampMixin, LegacyMixin):
+class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "users"
-    __table_args__ = (legacy_unique("users"),)
+    # Email identifies the account everywhere (sign-in); a username only within its workspace.
+    __table_args__ = (legacy_unique("users"), UniqueConstraint("workspace_id", "username", name="uq_users_username"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
-    username: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    username: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Keepit staff. Created only from the server command line (app.tools.create_platform_admin).
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Invited by email and has not chosen a password yet (cannot sign in until then).
+    invitation_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     last_login: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     mfa_secret: Mapped[str | None] = mapped_column(Text)
@@ -89,7 +98,7 @@ class User(Base, TimestampMixin, LegacyMixin):
         return perms
 
 
-class UserRecordTypeAccess(Base, TimestampMixin):
+class UserRecordTypeAccess(WorkspaceMixin, Base, TimestampMixin):
     """Explicit per-user grant: user may access listed record types.
 
     A user with no rows sees no record types unless they are a superuser.

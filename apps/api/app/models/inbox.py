@@ -4,9 +4,10 @@ from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uniqu
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.tenant import WorkspaceMixin
 
 
-class UserNotification(Base):
+class UserNotification(WorkspaceMixin, Base):
     """An in-app notification (the bell). `dedupe_key` stops the worker from
     repeating the same reminder for the same person."""
     __tablename__ = "user_notifications"

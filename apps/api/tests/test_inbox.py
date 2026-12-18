@@ -21,9 +21,9 @@ async def test_bell_notifications_follow_access(client):
     pw = f"T{secrets.token_urlsafe(10)}9a!"
     u = (await client.post("/api/v1/users", headers=h, json={"email": "bell@bell-corp.com", "username": "bell", "name": "Bell", "password": pw})).json()
     await client.put(f"/api/v1/users/{u['id']}/access", headers=h, json={"records": "viewer"})
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.services.inbox import generate_for_all
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         first = await generate_for_all(db)
         await db.commit()
         again = await generate_for_all(db)

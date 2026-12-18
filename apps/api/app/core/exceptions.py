@@ -28,3 +28,10 @@ class ConflictException(AppException):
 class ValidationException(AppException):
     def __init__(self, message: str = "Validation failed"):
         super().__init__("VALIDATION_ERROR", message, status.HTTP_400_BAD_REQUEST)
+
+
+class UpgradeRequiredException(AppException):
+    """The workspace's plan does not include this (402). ``details`` names the
+    feature or the limit, so the app can show the upgrade dialog."""
+    def __init__(self, message: str, details: dict | None = None):
+        super().__init__("UPGRADE_REQUIRED", message, status.HTTP_402_PAYMENT_REQUIRED, details)

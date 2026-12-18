@@ -75,6 +75,8 @@ async def upload_document(
         link_list = TypeAdapter(list[DocumentLinkIn]).validate_json(links) if links else []
     except ValidationError:
         raise ValidationException("links must be a JSON list of {entity_type, entity_id}")
+    from app.services.plans import ensure_room
+    await ensure_room(db, user.workspace_id, "documents")
     doc = await svc.upload(db, file_name=file.filename or "", content_type=file.content_type, data=data, title=title,
                            category=category, description=description, tags=tag_list, reference_number=reference_number,
                            expiry_date=expiry_date, links=link_list, user_id=user.id)

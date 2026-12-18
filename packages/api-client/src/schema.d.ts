@@ -795,6 +795,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signup
+         * @description Start a sign-up: checks the email and sends the confirmation link.
+         */
+        post: operations["signup_api_v1_auth_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/signup/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Open the emailed link: creates the workspace and signs its owner in.
+         */
+        post: operations["confirm_api_v1_auth_signup_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sso/microsoft/callback": {
         parameters: {
             query?: never;
@@ -949,7 +989,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Image */
+        /**
+         * Get Image
+         * @description Logos are public (the sign-in page shows them); ``w`` picks the workspace.
+         */
         get: operations["get_image_api_v1_branding__kind__get"];
         put?: never;
         post?: never;
@@ -3414,6 +3457,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{user_id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend Invitation
+         * @description Send the invitation email again with a new link (the old one stops working).
+         */
+        post: operations["resend_invitation_api_v1_users__user_id__invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}/record-type-access": {
         parameters: {
             query?: never;
@@ -3469,6 +3532,26 @@ export interface paths {
         post?: never;
         /** Delete View */
         delete: operations["delete_view_api_v1_views__view_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspace/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workspace Plan
+         * @description This workspace's plan, its Free limits and current usage, and which Pro features it has.
+         */
+        get: operations["workspace_plan_api_v1_workspace_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4354,6 +4437,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /** Token */
+            token: string;
+        };
         /** CurrencySettings */
         CurrencySettings: {
             /** Default Currency */
@@ -4921,7 +5009,8 @@ export interface components {
         };
         /**
          * LoginRequest
-         * @description Users may sign in with their email address or their username.
+         * @description Users sign in with their email address. Usernames are unique only within a
+         *     workspace, so they cannot identify an account at sign-in.
          */
         LoginRequest: {
             /** Identifier */
@@ -6138,6 +6227,22 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
+        /** SignupIn */
+        SignupIn: {
+            /** Accept Terms */
+            accept_terms: boolean;
+            /** Company Name */
+            company_name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Name */
+            name: string;
+            /** Password */
+            password: string;
+        };
         /** SpecFieldsIn */
         SpecFieldsIn: {
             /** Keys */
@@ -6257,7 +6362,7 @@ export interface components {
             /** Name */
             name: string;
             /** Password */
-            password: string;
+            password?: string | null;
             /** Role Id */
             role_id?: number | null;
             /** Username */
@@ -6282,6 +6387,11 @@ export interface components {
             has_avatar: boolean;
             /** Id */
             id: number;
+            /**
+             * Invitation Pending
+             * @default false
+             */
+            invitation_pending: boolean;
             /** Is Active */
             is_active: boolean;
             /** Is Superuser */
@@ -7964,6 +8074,72 @@ export interface operations {
             };
         };
     };
+    signup_api_v1_auth_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_auth_signup_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     microsoft_callback_api_v1_auth_sso_microsoft_callback_get: {
         parameters: {
             query?: {
@@ -8270,7 +8446,9 @@ export interface operations {
     };
     get_image_api_v1_branding__kind__get: {
         parameters: {
-            query?: never;
+            query?: {
+                w?: number | null;
+            };
             header?: never;
             path: {
                 kind: string;
@@ -13825,6 +14003,37 @@ export interface operations {
             };
         };
     };
+    resend_invitation_api_v1_users__user_id__invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_user_record_type_access_api_v1_users__user_id__record_type_access_get: {
         parameters: {
             query?: never;
@@ -14016,6 +14225,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workspace_plan_api_v1_workspace_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

@@ -4,7 +4,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
 async def test_search_counts_and_pages_are_not_multiplied_by_field_matches(client):
-    tokens = (await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})).json()
+    tokens = (await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})).json()
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
     rt = (await client.post("/api/v1/record-types", headers=headers, json={
         "name": "Search performance", "fields": [

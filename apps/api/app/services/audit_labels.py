@@ -109,6 +109,9 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "report.queue": ("Queued a report", OTHER),
     # Users, roles and access
     "user.create": ("Added user", CHANGE),
+    "user.invite": ("Sent an invitation again", CHANGE),
+    "user.invite_accept": ("Accepted the invitation", CHANGE),
+    "workspace.create": ("Created the workspace", CHANGE),
     "user.update": ("Updated user", CHANGE),
     "user.delete": ("Deleted user", DELETION),
     "user.access_update": ("Changed user access", CHANGE),

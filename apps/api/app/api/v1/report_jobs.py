@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
-from app.api.deps import require_permission, get_current_user
+from app.api.deps import require_permission, get_current_user, require_feature
 from app.db.session import get_db
 from app.models.report_job import ReportJob
 from app.services import report_jobs as service
@@ -44,7 +44,7 @@ async def get_job(db, user, job_id):
     return job
 
 
-@router.post('', status_code=202)
+@router.post('', status_code=202, dependencies=[Depends(require_feature("exports"))])
 async def create(data: JobCreate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(get_current_user)):
     from app.core.exceptions import ForbiddenException
     permission = 'report.view' if data.kind == 'allocation' else 'report.export'

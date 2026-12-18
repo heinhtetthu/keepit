@@ -118,7 +118,7 @@ async def _dashboard_stats(db, user):
     from app.models.reminder import ReminderRule, ReminderLog, NotificationRecipient, TelegramBot
     from app.models.settings import SystemSetting
     last_run = (await db.execute(
-        select(SystemSetting.value).where(SystemSetting.key == "worker_last_run")
+        select(SystemSetting.value).where(SystemSetting.workspace_id == user.workspace_id, SystemSetting.key == "worker_last_run")
     )).scalar()
     day_ago = datetime.now(timezone.utc) - timedelta(hours=24)
     rules_query = select(func.count(ReminderRule.id)).where(ReminderRule.active == True)

@@ -2,7 +2,8 @@ from pydantic import BaseModel, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
-    """Users may sign in with their email address or their username."""
+    """Users sign in with their email address. Usernames are unique only within a
+    workspace, so they cannot identify an account at sign-in."""
     identifier: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=1, max_length=1024)
     otp: str | None = Field(default=None, max_length=128)

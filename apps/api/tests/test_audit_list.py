@@ -6,17 +6,17 @@ pytestmark = pytest.mark.asyncio(loop_scope='session')
 
 
 async def _headers(client):
-    token = (await client.post('/api/v1/auth/login', json={'identifier': 'admin', 'password': 'admin12345'})).json()['access_token']
+    token = (await client.post('/api/v1/auth/login', json={'identifier': 'admin@example.com', 'password': 'admin12345'})).json()['access_token']
     return {'Authorization': f'Bearer {token}'}
 
 
 async def _seed_entries():
     from sqlalchemy import select
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import User
     from app.models.audit import AuditLog
     from app.services.audit import log_audit
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         admin = (await db.execute(select(User).where(User.username == 'admin'))).scalar_one()
         await log_audit(db, 'asset.update', 'asset', 7, 'Dell Latitude', old_values={'location': 'HQ', 'brand': 'Dell'},
                         new_values={'location': 'Branch', 'brand': 'Dell'}, user_id=admin.id)

@@ -94,7 +94,7 @@ async def test_superuser_still_sees_everything(client):
 
 async def test_auto_renewal_log_is_scoped_and_excludes_manual_history(client):
     from datetime import date
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.record import Record
     from app.models.renewal import RecordRenewal
 
@@ -114,7 +114,7 @@ async def test_auto_renewal_log_is_scoped_and_excludes_manual_history(client):
     guide = (await client.get("/api/v1/help/guide", headers=limited)).json()
     assert all(section["id"] != "audit" for section in guide)
 
-    async with AsyncSessionLocal() as db, db.begin():
+    async with workspace_session() as db, db.begin():
         visible = Record(record_type_id=alpha["id"], name="Visible record")
         hidden = Record(record_type_id=beta["id"], name="Hidden record")
         db.add_all([visible, hidden])

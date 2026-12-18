@@ -3,16 +3,17 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 
 REFERENCE_KINDS = ("brand", "asset_type", "location", "region", "vendor")
 
 
-class ReferenceItem(Base, TimestampMixin, LegacyMixin):
+class ReferenceItem(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     """Admin-managed lookup lists (brands, asset types, locations, regions, vendors).
     Departments are the shared `business_units` table."""
     __tablename__ = "reference_items"
-    __table_args__ = (UniqueConstraint("kind", "name", name="uq_reference_kind_name"), legacy_unique("reference_items"))
+    __table_args__ = (UniqueConstraint("workspace_id", "kind", "name", name="uq_reference_kind_name"), legacy_unique("reference_items"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(30), nullable=False, index=True)

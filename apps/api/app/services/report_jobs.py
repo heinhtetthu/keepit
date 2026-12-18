@@ -61,6 +61,8 @@ async def process_report_job():
             job = await db.get(ReportJob, job_id)
             user = await get_user(db, job.user_id)
             if not user.is_active: raise ForbiddenException('Account is inactive')
+            from app.db.session import set_rls_context
+            await set_rls_context(db, user)  # build the report exactly as the user would see it
             await authorize(db, user, job)
             from app.models.record_type import RecordField
             await db.execute(select(RecordField.id).where(RecordField.record_type_id == job.record_type_id).with_for_update(read=True))

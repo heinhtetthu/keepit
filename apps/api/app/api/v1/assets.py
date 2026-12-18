@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_permission
+from app.api.deps import require_permission, require_feature
 from app.db.session import get_db
 from app.models.asset import AssetMaintenance, AssetRepair
 from app.schemas import asset as s
@@ -37,12 +37,17 @@ async def asset_summary(db: AsyncSession = DB, user=Depends(require_permission("
 
 @router.post("", response_model=s.AssetResponse, status_code=201)
 async def create_asset(data: s.AssetCreate, db: AsyncSession = DB, user=Depends(require_permission("asset.create"))):
+    from app.services.plans import ensure_room
+    await ensure_room(db, user.workspace_id, "assets")
     return await svc.create_asset(db, data, user.id)
 
 
 @router.post("/import")
 async def import_assets(data: s.AssetImportRequest, db: AsyncSession = DB, user=Depends(require_permission("asset.create"))):
-    return await svc.import_assets(db, data, user.id)
+    from app.services.plans import ensure_within
+    result = await svc.import_assets(db, data, user.id)
+    await ensure_within(db, user.workspace_id, "assets")
+    return result
 
 
 @router.post("/bulk-assign")
@@ -81,7 +86,7 @@ async def _upload(file: UploadFile) -> bytes:
     return content
 
 
-@router.get("/repairs/export.csv")
+@router.get("/repairs/export.csv", dependencies=[Depends(require_feature("exports"))])
 async def export_repairs(db: AsyncSession = DB, user=Depends(require_permission("itlog.view"))):
     """Every repair, in the columns the import reads."""
     return _csv_file(await transfer.export_repairs(db), "repairs")
@@ -94,7 +99,7 @@ async def import_repairs_csv(file: UploadFile = File(...), dry_run: bool = True,
     return await transfer.import_repairs(db, await _upload(file), user.id, dry_run)
 
 
-@router.get("/maintenance/export.csv")
+@router.get("/maintenance/export.csv", dependencies=[Depends(require_feature("exports"))])
 async def export_maintenance(db: AsyncSession = DB, user=Depends(require_permission("itlog.view"))):
     return _csv_file(await transfer.export_maintenance(db), "maintenance")
 
@@ -105,7 +110,7 @@ async def import_maintenance_csv(file: UploadFile = File(...), dry_run: bool = T
     return await transfer.import_maintenance(db, await _upload(file), user.id, dry_run)
 
 
-@router.get("/templates/export.csv")
+@router.get("/templates/export.csv", dependencies=[Depends(require_feature("exports"))])
 async def export_templates(db: AsyncSession = DB, user=Depends(require_permission("asset.view"))):
     return _csv_file(await transfer.export_templates(db), "spec-templates")
 

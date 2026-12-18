@@ -5,10 +5,11 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 
 
-class Employee(Base, TimestampMixin, LegacyMixin):
+class Employee(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     """Shared employee master list: license-seat owners (Renewly) and asset
     holders/borrowers (AssetWise). One employee may belong to several business
     units (AssetWise's "department" maps to a business unit)."""

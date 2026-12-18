@@ -35,6 +35,10 @@ api.interceptors.response.use(
     if (body && typeof body === 'object' && body?.detail?.error?.message) {
       error.response.data = { error: body.detail.error }
     }
+    // The plan does not include this: open the upgrade dialog (components/UpgradeDialog.tsx).
+    if (status === 402 && error.response?.data?.error?.code === 'UPGRADE_REQUIRED') {
+      window.dispatchEvent(new CustomEvent('keepit:upgrade', { detail: error.response.data.error }))
+    }
     if (['MFA_REQUIRED', 'MFA_INVALID'].includes(error.response?.data?.error?.code)) {
       return Promise.reject(error)
     }

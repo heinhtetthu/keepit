@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = ""
     PASSWORD_RESET_TTL_MINUTES: int = 30
+    # Self-service sign-up (anyone may create a Free workspace).
+    SIGNUP_ENABLED: bool = True
+    SIGNUP_CHECK_MX: bool = True  # refuse email domains that cannot receive mail
+    SIGNUP_LINK_TTL_HOURS: int = 24
+    INVITE_LINK_TTL_DAYS: int = 7
 
     # Passkeys (WebAuthn). RP id must be the site's registrable domain.
     WEBAUTHN_RP_ID: str = "localhost"

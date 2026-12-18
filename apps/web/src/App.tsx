@@ -15,6 +15,8 @@ const Documents = lazy(() => import('./pages/assets/Documents'))
 const EmployeeDetail = lazy(() => import('./pages/assets/EmployeeDetail'))
 const EmployeesPage = lazy(() => import('./pages/assets/EmployeesPage'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const Signup = lazy(() => import('./pages/Signup'))
+const VerifyEmail = lazy(() => import('./pages/Signup').then((m) => ({ default: m.VerifyEmail })))
 const Records = lazy(() => import('./pages/Records'))
 const RecordDetail = lazy(() => import('./pages/RecordDetail'))
 const Renewals = lazy(() => import('./pages/Renewals'))
@@ -130,6 +132,9 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/accept-invite" element={<ResetPassword />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route index element={<HomeRedirect />} />
           <Route path="dashboard" element={<RequirePermission permission={['record.view', 'asset.view']}><Home /></RequirePermission>} />

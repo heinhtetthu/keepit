@@ -274,11 +274,18 @@ def _not_null(changes: dict[str, Any], *fields: str) -> None:
 
 
 # ---------------------------------------------------------------- serials
+async def _by_type(db: AsyncSession, model, asset_type: str, lock: bool = False):
+    """The workspace's row for an asset type (serial setting or spec template)."""
+    from app.db.session import current_workspace_id
+    q = select(model).where(model.workspace_id == current_workspace_id(db), model.asset_type == asset_type)
+    return (await db.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
+
+
 async def _consume_serial(db: AsyncSession, asset_type: str, serial: str | None) -> None:
     """If the saved serial equals the pending generated one, advance the counter."""
     if not serial:
         return
-    setting = await db.get(AssetSerialSetting, asset_type, with_for_update=True)
+    setting = await _by_type(db, AssetSerialSetting, asset_type, lock=True)
     if not setting or not setting.enabled or setting.reserved_number is None:
         return
     if format_serial_number(setting.format, setting.reserved_number, _today(), asset_type) == serial:
@@ -287,7 +294,7 @@ async def _consume_serial(db: AsyncSession, asset_type: str, serial: str | None)
 
 
 async def generate_serial(db: AsyncSession, asset_type: str) -> str:
-    setting = await db.get(AssetSerialSetting, asset_type, with_for_update=True)
+    setting = await _by_type(db, AssetSerialSetting, asset_type, lock=True)
     if not setting or not setting.enabled or not setting.format:
         raise ValidationException("Auto product numbers are not enabled for this asset type")
     if setting.reserved_number is None:
@@ -317,7 +324,7 @@ async def upsert_serial_setting(db: AsyncSession, asset_type: str, data: s.Seria
         err = validate_serial_format(data.format)
         if err:
             raise ValidationException(err)
-    row = await db.get(AssetSerialSetting, asset_type)
+    row = await _by_type(db, AssetSerialSetting, asset_type)
     if row is None:
         row = AssetSerialSetting(asset_type=asset_type, enabled=data.enabled, format=data.format.strip(), next_number=data.next_number or 1)
         db.add(row)
@@ -340,7 +347,7 @@ async def list_templates(db: AsyncSession) -> list[AssetTypeTemplate]:
 
 async def upsert_template(db: AsyncSession, asset_type: str, data: s.TemplateUpsert, user_id: int) -> AssetTypeTemplate:
     attrs = list(dict.fromkeys(a.strip()[:50] for a in data.attributes if a.strip()))
-    row = await db.get(AssetTypeTemplate, asset_type)
+    row = await _by_type(db, AssetTypeTemplate, asset_type)
     if row is None:
         row = AssetTypeTemplate(asset_type=asset_type, attributes=attrs)
         db.add(row)
@@ -352,7 +359,7 @@ async def upsert_template(db: AsyncSession, asset_type: str, data: s.TemplateUps
 
 
 async def delete_template(db: AsyncSession, asset_type: str, user_id: int) -> None:
-    row = await db.get(AssetTypeTemplate, asset_type)
+    row = await _by_type(db, AssetTypeTemplate, asset_type)
     if row:
         await db.delete(row)
         await log_audit(db, "asset_template.delete", "settings", None, asset_type, user_id=user_id)

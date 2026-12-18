@@ -43,9 +43,9 @@ async def test_session_rotation_reuse_logout_and_password_revocation(client):
     ])
     assert all(r.status_code == 200 for r in concurrent)
     assert {r.json()["refresh_token"] for r in concurrent} == {new["refresh_token"]}
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.session import AuthSession
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await db.execute(update(AuthSession).where(AuthSession.id == decode_token(new["refresh_token"])["sid"]).values(
             refresh_issued_at=datetime.now(timezone.utc) - timedelta(seconds=6),
         ))
@@ -65,7 +65,7 @@ async def test_session_rotation_reuse_logout_and_password_revocation(client):
 
 
 async def test_cookie_refresh_and_origin_check(client):
-    response = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
+    response = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     cookie = response.headers["set-cookie"]
     assert "HttpOnly" in cookie and "SameSite=strict" in cookie
     assert response.headers["cache-control"] == "no-store"
@@ -88,7 +88,7 @@ async def test_authorization_and_field_validation(client):
         "password": "password123", "role_id": role["id"],
     })
     uid = user.json()["id"]
-    limited, _ = await login(client, "manager", "password123")
+    limited, _ = await login(client, "manager@example.com", "password123")
     assert (await client.get(f"/api/v1/reports/allocation?record_type_id={rt['id']}&start=2026-01-01&end=2026-12-31", headers=limited)).status_code == 403
     assert (await client.post("/api/v1/users/roles", headers=limited, json={"name": "Escalation"})).status_code == 403
     assert (await client.put(f"/api/v1/users/{uid}", headers=limited, json={"role_id": role["id"]})).status_code == 403
@@ -114,14 +114,14 @@ async def test_authorization_and_field_validation(client):
 
 
 async def queue_reminder(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.services.clock import app_today
     from app.services.reminder import process_due_reminders
     admin, _ = await login(client)
     rt = await make_type(client, admin)
     await client.put(f"/api/v1/record-types/{rt['id']}", headers=admin,
                      json={"reminder_field_id": rt["fields"][0]["id"]})
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         today = await app_today(db)
     await client.post(f"/api/v1/records/by-type/{rt['id']}", headers=admin, json={
         "name": "Due", "values": [{"field_id": rt["fields"][0]["id"], "value": (today + timedelta(days=7)).isoformat()}],
@@ -136,7 +136,7 @@ async def queue_reminder(client):
     await client.post("/api/v1/reminders/recipients", headers=admin, json={
         "display_name": "Admin", "telegram_chat_id": "test", "telegram_bot_ids": [bot["id"]], "user_id": user["id"],
     })
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await process_due_reminders(db)
         await db.commit()
         await process_due_reminders(db)
@@ -144,7 +144,7 @@ async def queue_reminder(client):
 
 
 async def test_outbox_is_durable_and_claimed_once(client, monkeypatch):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.delivery import ReminderDelivery
     from app.models.reminder import ReminderLog
     from app.services.delivery import dispatch_deliveries
@@ -153,12 +153,12 @@ async def test_outbox_is_durable_and_claimed_once(client, monkeypatch):
     monkeypatch.setattr(notification_service, "send", send)
     await queue_reminder(client)
     send.assert_not_awaited()
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await db.execute(select(func.count(ReminderDelivery.id)))).scalar() == 1
     # A provider exception is persisted as a retry without holding a DB lock.
     send.side_effect = RuntimeError("worker interrupted")
     await dispatch_deliveries()
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         from datetime import datetime, timezone, timedelta
         job = (await db.execute(select(ReminderDelivery))).scalar_one()
         assert job.status == 'retry'
@@ -168,14 +168,14 @@ async def test_outbox_is_durable_and_claimed_once(client, monkeypatch):
     send.reset_mock()
     await asyncio.gather(dispatch_deliveries(), dispatch_deliveries())
     assert send.await_count == 1
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await db.execute(select(ReminderLog.status))).scalar() == "sent"
     await dispatch_deliveries()
     assert send.await_count == 1
 
 
 async def test_outbox_backoff_and_cancelled_recipient(client, monkeypatch):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.delivery import ReminderDelivery
     from app.models.reminder import NotificationRecipient
     from app.services.delivery import dispatch_deliveries
@@ -186,13 +186,13 @@ async def test_outbox_backoff_and_cancelled_recipient(client, monkeypatch):
     await dispatch_deliveries()
     await dispatch_deliveries()
     assert send.await_count == 1
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await db.execute(update(ReminderDelivery).values(available_at=datetime.now(timezone.utc) - timedelta(seconds=1)))
         await db.execute(update(NotificationRecipient).values(active=False))
         await db.commit()
     await dispatch_deliveries()
     assert send.await_count == 1
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await db.execute(select(ReminderDelivery.status))).scalar() == "cancelled"
         # Deleting a bot must retain its job so it can be cancelled, not leave
         # the parent reminder permanently pending after an ON DELETE CASCADE.
@@ -207,20 +207,20 @@ async def test_outbox_backoff_and_cancelled_recipient(client, monkeypatch):
         await db.commit()
     await dispatch_deliveries()
     assert send.await_count == 1
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await db.execute(select(func.count(ReminderDelivery.id)))).scalar() == 2
         assert set((await db.execute(select(ReminderDelivery.status))).scalars()) == {"cancelled"}
 
 
 async def test_expired_lease_reclaimed_and_stale_claim_cannot_send(client, monkeypatch):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.delivery import ReminderDelivery
     from app.services.delivery import claim_jobs, deliver_claim
     from app.services.notification import notification_service
     await queue_reminder(client)
     first = (await claim_jobs(1))[0]
     assert not await claim_jobs(1)
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         await db.execute(update(ReminderDelivery).values(leased_until=datetime.now(timezone.utc) - timedelta(seconds=1)))
         await db.commit()
     second = (await claim_jobs(1))[0]
@@ -234,12 +234,12 @@ async def test_expired_lease_reclaimed_and_stale_claim_cannot_send(client, monke
 
 
 async def test_timezone_dashboard_and_bulk_import(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.services.clock import app_today
     admin, _ = await login(client)
     assert (await client.put("/api/v1/settings", headers=admin, json={"timezone": "Invalid/Zone"})).status_code == 422
     await client.put("/api/v1/settings", headers=admin, json={"timezone": "Asia/Yangon"})
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert str(await app_today(db, datetime(2026, 1, 1, 20, tzinfo=timezone.utc))) == "2026-01-02"
         today = await app_today(db)
     rt = await make_type(client, admin)
@@ -259,13 +259,13 @@ async def test_timezone_dashboard_and_bulk_import(client):
     # Reporting a tracked type must not persist baseline ownership on GET.
     await client.put(f"/api/v1/record-types/{rt['id']}", headers=admin, json={"track_ownership": True})
     from app.models.assignment import RecordAssignment
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         before = (await db.execute(select(func.count(RecordAssignment.id)))).scalar()
     report = await client.get("/api/v1/reports/allocation", headers=admin, params={
         "record_type_id": rt["id"], "start": today.isoformat(), "end": today.isoformat(),
     })
     assert report.status_code == 200, report.text
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         assert (await db.execute(select(func.count(RecordAssignment.id)))).scalar() == before
     from app.services.import_records import read_tabular, MAX_IMPORT_ROWS
     from app.core.exceptions import ValidationException

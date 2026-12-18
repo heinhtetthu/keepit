@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import require_permission, require_superuser
+from app.api.deps import ensure_can_manage, require_permission, require_superuser
 from app.core.exceptions import NotFoundException, ValidationException
 from app.db.session import get_db
 from app.models.record_type import RecordType
@@ -79,6 +79,7 @@ async def get_access(user_id: int, db: AsyncSession = Depends(get_db, scope="fun
 async def set_access(user_id: int, data: AccessProfile, db: AsyncSession = Depends(get_db, scope="function"), actor=Depends(require_superuser)):
     """Replace a user's access. Only system administrators may change access."""
     user = await _user(db, user_id)
+    ensure_can_manage(actor, user)
     before = (await profile_for(db, user)).model_dump()
     if user.id == actor.id and not data.superuser:
         raise ValidationException("You cannot remove your own system administrator access")

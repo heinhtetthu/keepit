@@ -152,6 +152,8 @@ async def type_summary(record_type_id: int, db: AsyncSession = Depends(get_db, s
 @router.post("/by-type/{record_type_id}", response_model=RecordResponse, status_code=201)
 async def create_record(record_type_id: int, data: RecordCreate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("record.create"))):
     await access_service.ensure_type_access(db, user, record_type_id, write=True)
+    from app.services.plans import ensure_room
+    await ensure_room(db, user.workspace_id, "records")
     return await record_service.create_record(db, record_type_id, data, user.id)
 
 

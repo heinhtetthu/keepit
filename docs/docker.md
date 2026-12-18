@@ -20,7 +20,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace python:3.12-slim \
 docker compose up -d --build
 ```
 
-Open http://localhost and sign in as `admin` / `admin12345` (development only). `AUTO_SEED=true` creates the admin and the defaults on an empty database. Seeding is idempotent and refuses the default password when `DEPLOYMENT_ENV=production`.
+Open http://localhost and sign in as `admin@example.com` / `admin12345` (development only). `AUTO_SEED=true` creates the admin and the defaults on an empty database. Seeding is idempotent and refuses the default password when `DEPLOYMENT_ENV=production`.
 
 ## Everyday commands
 

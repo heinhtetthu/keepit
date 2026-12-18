@@ -6,9 +6,9 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
 async def _setup(client):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.services.clock import app_today
-    token = (await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})).json()["access_token"]
+    token = (await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     response = await client.post("/api/v1/record-types", headers=headers, json={"name": "Upcoming subs", "fields": [
         {"name": "Expiry", "field_type": "date"}, {"name": "Auto Renewal", "field_type": "boolean"},
@@ -18,7 +18,7 @@ async def _setup(client):
     rt = response.json()
     fields = {f["name"]: f["id"] for f in rt["fields"]}
     await client.put(f"/api/v1/record-types/{rt['id']}", headers=headers, json={"reminder_field_id": fields["Expiry"]})
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         today = await app_today(db)
 
     async def record(name, offset, auto):

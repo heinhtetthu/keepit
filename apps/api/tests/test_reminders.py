@@ -5,8 +5,8 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 async def _login(client):
     from app.seed import seed
-    from app.db.session import AsyncSessionLocal
-    async with AsyncSessionLocal() as db:
+    from app.db.session import workspace_session
+    async with workspace_session() as db:
         await seed(db)
     resp = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     return resp.json()["access_token"]
@@ -59,8 +59,8 @@ async def test_create_recipient(client):
 
 async def test_duplicate_prevention(client):
     from app.seed import seed
-    from app.db.session import AsyncSessionLocal
-    async with AsyncSessionLocal() as db:
+    from app.db.session import workspace_session
+    async with workspace_session() as db:
         await seed(db)
     token = await _login(client)
     headers = {"Authorization": f"Bearer {token}"}
@@ -78,7 +78,7 @@ async def test_duplicate_prevention(client):
         "user_id": await _admin_user_id(client, headers),
     }, headers=headers)
     from app.services.reminder import process_due_reminders
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         result1 = await process_due_reminders(db)
         await db.commit()
         result2 = await process_due_reminders(db)

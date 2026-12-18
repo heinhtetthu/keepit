@@ -176,6 +176,9 @@ TLDS = [".com", ".com.mm", ".net", ".org", ".asia", ".co"]
 
 async def main() -> None:
     async with AsyncSessionLocal() as db:
+        from app.db.session import use_workspace
+        from app.models.workspace import DEMO_WORKSPACE_ID
+        await use_workspace(db, DEMO_WORKSPACE_ID)  # sample data goes into the demo workspace
         if (await db.execute(select(User).where(User.username == "it.helpdesk"))).scalar_one_or_none():
             raise SystemExit("Sample data is already there (user it.helpdesk exists).")
         seeder = User(email="it.helpdesk@example.com", username="it.helpdesk", name="IT Helpdesk", is_active=True, is_superuser=True,

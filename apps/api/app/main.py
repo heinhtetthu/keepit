@@ -17,6 +17,8 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_production()
+    from app.db.session import ensure_rls_enforced
+    await ensure_rls_enforced()
     yield
 
 

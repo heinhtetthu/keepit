@@ -16,7 +16,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
 async def admin(client):
-    token = (await client.post('/api/v1/auth/login', json={'identifier': 'admin', 'password': 'admin12345'})).json()['access_token']
+    token = (await client.post('/api/v1/auth/login', json={'identifier': 'admin@example.com', 'password': 'admin12345'})).json()['access_token']
     return {'Authorization': f'Bearer {token}'}
 
 
@@ -28,9 +28,9 @@ async def test_guide_calendar_and_all_timezones(client):
     assert len(zones) > 400 and {'UTC', 'Asia/Yangon', 'Pacific/Chatham', 'America/Argentina/Buenos_Aires'} <= set(zones)
     assert (await client.put('/api/v1/settings', headers=headers, json={'timezone': 'not/a/zone'})).status_code == 422
     assert (await client.put('/api/v1/settings', headers=headers, json={'timezone': 'Pacific/Kiritimati'})).status_code == 200
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.services.clock import app_today
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         today = await app_today(db)
     calendar = (await client.get('/api/v1/settings/calendar', headers=headers)).json()
     assert calendar == {'today': today.isoformat(), 'in_30_days': (today + timedelta(days=30)).isoformat()}
@@ -76,14 +76,14 @@ async def test_chat_rejects_type_access_and_missing_key(client, monkeypatch):
     assert (await client.get('/api/v1/help/chat/status', headers=headers)).json() == {'available': True, 'ai_configured': False, 'ai_allowed': True}
     body = {'messages': [{'role': 'user', 'content': 'Hi'}]}
     assert (await client.post('/api/v1/help/chat', headers=headers, json=body)).json()['source'] == 'builtin'
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import User, Role, Permission
     from app.core.security import hash_password
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         perms = (await db.execute(select(Permission).where(Permission.name.in_(['record.view', 'assistant.use'])))).scalars().all()
         db.add(User(email='assistant@example.com', username='assistant-test', name='Limited', hashed_password=hash_password('test-password'), roles=[Role(name='Assistant test', permissions=list(perms))]))
         await db.commit()
-    token = (await client.post('/api/v1/auth/login', json={'identifier': 'assistant-test', 'password': 'test-password'})).json()['access_token']
+    token = (await client.post('/api/v1/auth/login', json={'identifier': 'assistant@example.com', 'password': 'test-password'})).json()['access_token']
     limited = {'Authorization': f'Bearer {token}'}
     assert (await client.get('/api/v1/help/chat/types', headers=limited)).json() == []
     monkeypatch.setattr(settings, 'OPENAI_API_KEY', 'test-key')

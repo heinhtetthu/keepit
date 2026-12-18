@@ -1,3 +1,5 @@
+from app.models.workspace import Workspace
+from app.models.signup import SignupRequest
 from app.models.user import User, Role, Permission, UserRecordTypeAccess, user_roles, role_permissions
 from app.models.session import AuthSession
 from app.models.security import RateBucket
@@ -21,6 +23,7 @@ from app.models.document import Document, DocumentLink
 from app.models.credentials import WebAuthnCredential, WebAuthnChallenge, PasswordResetToken, ApiToken
 
 __all__ = [
+    "Workspace", "SignupRequest",
     "RateBucket",
     "ReportJob",
     "AuthSession",

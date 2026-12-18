@@ -1,18 +1,19 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, cast, func, select, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, cast, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+from app.db.tenant import WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 
 ASSIGNMENT_STATUSES = ("Assigned", "Unassigned", "Borrowed")
 CONDITION_STATUSES = ("Operational", "In Repair", "Written-Off")
 
 
-class Asset(Base, TimestampMixin, LegacyMixin):
+class Asset(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "assets"
     __table_args__ = (
         legacy_unique("assets"),
@@ -51,7 +52,7 @@ class Asset(Base, TimestampMixin, LegacyMixin):
         return f"{name} ({self.serial_number})" if self.serial_number else name
 
 
-class _AssetChild(TimestampMixin, LegacyMixin):
+class _AssetChild(WorkspaceMixin, TimestampMixin, LegacyMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
@@ -121,19 +122,23 @@ class AssetBorrow(Base, _AssetChild):
     covers_repair_id: Mapped[int | None] = mapped_column(ForeignKey("asset_repairs.id", ondelete="SET NULL"), index=True)
 
 
-class AssetTypeTemplate(Base, TimestampMixin):
+class AssetTypeTemplate(WorkspaceMixin, Base, TimestampMixin):
     """Which spec attributes apply to an asset type (cpu, ram, custom names...)."""
     __tablename__ = "asset_type_templates"
+    __table_args__ = (UniqueConstraint("workspace_id", "asset_type", name="uq_asset_type_templates_type"),)
 
-    asset_type: Mapped[str] = mapped_column(String(100), primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    asset_type: Mapped[str] = mapped_column(String(100), nullable=False)
     attributes: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
 
 
-class AssetSerialSetting(Base, TimestampMixin):
+class AssetSerialSetting(WorkspaceMixin, Base, TimestampMixin):
     """Auto product-number generation per asset type. No row = off."""
     __tablename__ = "asset_serial_settings"
+    __table_args__ = (UniqueConstraint("workspace_id", "asset_type", name="uq_asset_serial_settings_type"),)
 
-    asset_type: Mapped[str] = mapped_column(String(100), primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    asset_type: Mapped[str] = mapped_column(String(100), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     format: Mapped[str] = mapped_column(String(40), default="", nullable=False)
     next_number: Mapped[int] = mapped_column(BigInteger, default=1, nullable=False)

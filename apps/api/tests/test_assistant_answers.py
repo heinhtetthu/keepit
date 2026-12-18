@@ -12,7 +12,7 @@ from app.services import assistant_answers as answers
 pytestmark = pytest.mark.asyncio(loop_scope='session')
 
 
-async def login(client, identifier='admin', password='admin12345'):
+async def login(client, identifier='admin@example.com', password='admin12345'):
     response = await client.post('/api/v1/auth/login', json={'identifier': identifier, 'password': password})
     return {'Authorization': f"Bearer {response.json()['access_token']}"}
 
@@ -46,14 +46,14 @@ async def test_guide_and_casual_answers_need_no_provider(client, monkeypatch):
 
 
 async def test_record_answers_respect_boundaries_access_and_limits(client, monkeypatch):
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models import RecordType, RecordField, Record, RecordValue, User, Role, Permission, UserRecordTypeAccess
     from app.core.security import hash_password
     today = date(2030, 1, 1)
     async def fixed_today(db): return today
     monkeypatch.setattr(answers, 'app_today', fixed_today)
     monkeypatch.setattr(get_settings(), 'OPENAI_API_KEY', '')
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         rt = RecordType(name='Visible subscriptions', slug='visible-subscriptions')
         private = RecordType(name='Private type', slug='private-type')
         db.add_all([rt, private]); await db.flush()
@@ -80,7 +80,7 @@ async def test_record_answers_respect_boundaries_access_and_limits(client, monke
         db.add(UserRecordTypeAccess(user_id=user.id, record_type_id=rt.id))
         tid, hidden_tid, uid = rt.id, private.id, user.id
         await db.commit()
-    headers = await login(client, 'builtin-test', 'test-password')
+    headers = await login(client, 'builtin@example.com', 'test-password')
     upcoming = (await ask(client, headers, 'What expires in the next 30 days?')).json()
     assert upcoming['source'] == 'records' and '13 records expiring' in upcoming['answer']
     assert 'earliest 10 of 13' in upcoming['answer'] and 'Upcoming 0' in upcoming['answer']
@@ -102,7 +102,7 @@ async def test_record_answers_respect_boundaries_access_and_limits(client, monke
         response = (await ask(client, headers, question)).json()
         assert response['source'] == 'records' and 'records expiring' not in response['answer']
     # Revocation is checked afresh, even for a locally answered question.
-    async with AsyncSessionLocal() as db:
+    async with workspace_session() as db:
         from sqlalchemy import delete
         await db.execute(delete(UserRecordTypeAccess).where(UserRecordTypeAccess.user_id == uid))
         await db.commit()
@@ -150,10 +150,10 @@ async def test_every_answer_is_free_of_em_and_en_dashes(client, monkeypatch):
     async def dashed(messages, context):
         return f'Two steps {EM} open Assets, then 1{EN}3 filters.'
     monkeypatch.setattr(assistant, 'ask_openai', dashed)
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import workspace_session
     from app.models.settings import SystemSetting
     from sqlalchemy import delete
-    async with AsyncSessionLocal() as db:  # clear the per-user AI cooldown left by earlier tests
+    async with workspace_session() as db:  # clear the per-user AI cooldown left by earlier tests
         await db.execute(delete(SystemSetting).where(SystemSetting.key.like('ai_cooldown:%')))
         await db.commit()
     ai = (await ask(client, headers, 'Explain quantum physics')).json()

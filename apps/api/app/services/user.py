@@ -9,6 +9,7 @@ from app.models.user import UserRecordTypeAccess
 from app.models.record_type import RecordType
 from app.schemas.user import UserCreate, UserUpdate, RoleCreate, RoleUpdate
 from app.services.audit import log_audit
+from app.db.session import current_workspace_id
 
 
 async def get_users(db: AsyncSession, page: int = 1, page_size: int = 25, search: str | None = None):
@@ -40,7 +41,7 @@ async def update_profile(db: AsyncSession, user: User, data) -> User:
     if data.username and data.username != user.username:
         user.session_version += 1
         existing_name = await db.execute(
-            select(User).where(User.username == data.username, User.id != user.id)
+            select(User).where(User.workspace_id == user.workspace_id, User.username == data.username, User.id != user.id)
         )
         if existing_name.scalar_one_or_none():
             raise ConflictException(f"Username '{data.username}' is already taken")
@@ -52,14 +53,24 @@ async def update_profile(db: AsyncSession, user: User, data) -> User:
     return user
 
 
+async def email_taken(db: AsyncSession, email: str, except_id: int | None = None) -> bool:
+    """Emails identify an account across every workspace, but a workspace can only
+    see its own users; a database function answers yes/no for all of them."""
+    return bool((await db.execute(select(func.keepit_email_taken(email, except_id)))).scalar())
+
+
 async def create_user(db: AsyncSession, data: UserCreate) -> User:
-    existing = await db.execute(select(User).where(User.email == data.email))
-    if existing.scalar_one_or_none():
+    if await email_taken(db, data.email):
         raise ConflictException("Email already registered")
-    existing_name = await db.execute(select(User).where(User.username == data.username))
+    existing_name = await db.execute(select(User).where(User.workspace_id == current_workspace_id(db), User.username == data.username))
     if existing_name.scalar_one_or_none():
         raise ConflictException(f"Username '{data.username}' is already taken")
-    user = User(email=data.email, username=data.username, name=data.name, hashed_password=hash_password(data.password), is_active=data.is_active)
+    if data.password:
+        user = User(email=data.email, username=data.username, name=data.name, hashed_password=hash_password(data.password), is_active=data.is_active)
+    else:
+        from app.services.signup import unusable_password
+        user = User(email=data.email, username=data.username, name=data.name, hashed_password=unusable_password(),
+                    is_active=data.is_active, invitation_pending=True)
     if data.role_id:
         role = await db.execute(select(Role).where(Role.id == data.role_id))
         r = role.scalar_one_or_none()
@@ -75,12 +86,11 @@ async def update_user(db: AsyncSession, user_id: int, data: UserUpdate) -> User:
     await db.refresh(user, with_for_update=True)
     user.session_version += 1
     if data.email and data.email != user.email:
-        existing = await db.execute(select(User).where(User.email == data.email, User.id != user_id))
-        if existing.scalar_one_or_none():
+        if await email_taken(db, data.email, except_id=user_id):
             raise ConflictException("Email already registered")
         user.email = data.email
     if data.username and data.username != user.username:
-        existing_name = await db.execute(select(User).where(User.username == data.username, User.id != user_id))
+        existing_name = await db.execute(select(User).where(User.workspace_id == user.workspace_id, User.username == data.username, User.id != user_id))
         if existing_name.scalar_one_or_none():
             raise ConflictException(f"Username '{data.username}' is already taken")
         user.username = data.username
@@ -126,7 +136,15 @@ async def get_roles(db: AsyncSession):
     return result.scalars().all()
 
 
+async def _check_role_name(db: AsyncSession, name: str, role_id: int | None = None) -> None:
+    """Custom role names must not repeat a system role or another role of this workspace."""
+    clash = (await db.execute(select(Role.id).where(func.lower(Role.name) == name.strip().lower(), Role.id != (role_id or 0)))).first()
+    if clash:
+        raise ConflictException("A role with that name already exists")
+
+
 async def create_role(db: AsyncSession, data: RoleCreate) -> Role:
+    await _check_role_name(db, data.name)
     role = Role(name=data.name, description=data.description)
     if data.permission_ids:
         perms = await db.execute(select(Permission).where(Permission.id.in_(data.permission_ids)))
@@ -142,7 +160,10 @@ async def update_role(db: AsyncSession, role_id: int, data: RoleUpdate) -> Role:
     role = result.scalar_one_or_none()
     if not role:
         raise NotFoundException("Role not found")
+    if role.is_system or role.workspace_id is None:
+        raise ConflictException("System roles cannot be changed")
     if data.name is not None:
+        await _check_role_name(db, data.name, role.id)
         role.name = data.name
     if data.description is not None:
         role.description = data.description
@@ -159,7 +180,7 @@ async def delete_role(db: AsyncSession, role_id: int) -> None:
     role = result.scalar_one_or_none()
     if not role:
         raise NotFoundException("Role not found")
-    if role.is_system:
+    if role.is_system or role.workspace_id is None:
         raise ConflictException("System roles cannot be deleted")
     await db.delete(role)
 

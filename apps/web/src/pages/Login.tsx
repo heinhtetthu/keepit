@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '../store/auth'
 import api from '@/lib/api'
@@ -100,12 +100,13 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && <div className="animate-pop-in rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
             <div className="space-y-2">
-            <label className="text-sm font-medium">Email or username</label>
+            <label className="text-sm font-medium">Email</label>
             <Input
-              type="text"
+              type="email"
+              autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="you@company.com or your username"
+              placeholder="you@company.com"
               required
               autoFocus
             />
@@ -152,6 +153,7 @@ export default function Login() {
               </a>
             </div>
           )}
+          <p className="mt-5 text-center text-sm text-gray-500">New to {brand}? <Link className="text-primary hover:underline" to="/signup">Create a free workspace</Link></p>
           {forgot && (
             <form className="mt-4 space-y-2 border-t pt-4" onSubmit={async (e) => {
               e.preventDefault()

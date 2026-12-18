@@ -4,7 +4,7 @@ from datetime import date, datetime
 from types import SimpleNamespace
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_any_permission, require_permission, require_superuser
+from app.api.deps import require_any_permission, require_permission, require_superuser, require_feature
 from app.db.session import get_db
 from app.models.reminder import ReminderRule
 from app.schemas.common import PaginatedResponse
@@ -117,7 +117,7 @@ async def list_rules(record_type_id: int | None = None, db: AsyncSession = Depen
     return [r for r in rules if allowed is None or r.record_type_id in allowed]
 
 
-@router.post("/rules", response_model=ReminderRuleResponse, status_code=201)
+@router.post("/rules", response_model=ReminderRuleResponse, status_code=201, dependencies=[Depends(require_feature("reminders"))])
 async def create_rule(data: ReminderRuleCreate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("reminder.create"))):
     await access_service.ensure_type_access(db, user, data.record_type_id, write=True)
     return await reminder_service.create_rule(db, data)
@@ -189,7 +189,7 @@ async def list_bots(active_only: bool = False, db: AsyncSession = Depends(get_db
     return await reminder_service.get_bots(db, active_only)
 
 
-@router.post("/bots", response_model=TelegramBotResponse, status_code=201)
+@router.post("/bots", response_model=TelegramBotResponse, status_code=201, dependencies=[Depends(require_feature("reminders"))])
 async def create_bot(data: TelegramBotCreate, db: AsyncSession = Depends(get_db, scope="function"), _=Depends(require_permission("reminder.create"))):
     return await reminder_service.create_bot(db, data)
 

@@ -16,7 +16,7 @@ async def heartbeat(kind, success=False, failure=False):
     if failure: updates[f'worker_{kind}_failure'] = now
     async with AsyncSessionLocal() as db, db.begin():
         for key, value in updates.items():
-            await db.execute(insert(SystemSetting).values(key=key, value=value).on_conflict_do_update(index_elements=[SystemSetting.key], set_={'value': value}))
+            await db.execute(insert(SystemSetting).values(key=key, value=value).on_conflict_do_update(index_elements=[SystemSetting.workspace_id, SystemSetting.key], set_={'value': value}))
 
 
 async def worker_status(db):
@@ -47,7 +47,7 @@ async def record_check(db, name: str, ok: bool, message: str | None = None) -> N
     """Remember the result of a manual check (e.g. a test email) for the System health page."""
     value = json.dumps({'ok': ok, 'at': datetime.now(timezone.utc).isoformat(), 'message': (message or '')[:300]})
     await db.execute(insert(SystemSetting).values(key=f'check_{name}', value=value, description=f'Last {name} check')
-                     .on_conflict_do_update(index_elements=[SystemSetting.key], set_={'value': value}))
+                     .on_conflict_do_update(index_elements=[SystemSetting.workspace_id, SystemSetting.key], set_={'value': value}))
 
 
 async def last_check(db, name: str) -> dict | None:

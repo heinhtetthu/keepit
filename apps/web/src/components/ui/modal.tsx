@@ -5,13 +5,15 @@ import { cn } from '@/lib/utils'
 
 /** Dialog: bottom sheet on phones, centred card on larger screens.
     Fades/scales in and out; Escape, backdrop and × close it. */
-export default function Modal({ title, subtitle, onClose, children, footer, size = 'md' }: {
+export default function Modal({ title, subtitle, onClose, children, footer, size = 'md', onTop = false }: {
   title: ReactNode
   subtitle?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Above other open dialogs (e.g. the upgrade prompt over a form). */
+  onTop?: boolean
 }) {
   const [closing, setClosing] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
@@ -37,7 +39,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, size
 
   return createPortal(
     <div
-      className={cn('fixed inset-0 z-[90] flex items-end justify-center bg-gray-950/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 dark:bg-black/60',
+      className={cn('fixed inset-0 flex', onTop ? 'z-[100]' : 'z-[90]', 'items-end justify-center bg-gray-950/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 dark:bg-black/60',
         closing ? 'opacity-0 transition-opacity duration-150' : 'animate-fade-in')}
       onMouseDown={close}
     >

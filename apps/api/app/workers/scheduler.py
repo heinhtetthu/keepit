@@ -3,7 +3,10 @@ import logging
 
 
 from app.core.config import get_settings
-from app.db.session import AsyncSessionLocal
+from sqlalchemy import select
+
+from app.db.session import AsyncSessionLocal, use_workspace
+from app.models.workspace import Workspace
 from app.services.reminder import process_due_reminders
 from app.services.delivery import dispatch_deliveries
 from app.services.operations import heartbeat
@@ -13,24 +16,47 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("worker")
 
 
-async def run_reminder_cycle():
-    await heartbeat('schedule')
+async def active_workspace_ids() -> list[int]:
     async with AsyncSessionLocal() as db:
+        return list((await db.execute(select(Workspace.id).where(Workspace.status == "active").order_by(Workspace.id))).scalars())
+
+
+async def run_workspace_cycle(workspace_id: int) -> dict:
+    """One workspace's reminders, asset digest and in-app notifications, inside
+    that workspace only (settings, bots and rows of other workspaces are invisible)."""
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, workspace_id)
         try:
-            result = await process_due_reminders(db)
-            await db.commit()
-            from app.services.asset_alerts import run_asset_digest
-            result["asset_digest"] = await run_asset_digest(db)
-            await db.commit()
+            from app.services.plans import effective_plan, has_feature, workspace_of
+            if has_feature(effective_plan(await workspace_of(db, workspace_id)), "reminders"):
+                result = await process_due_reminders(db)
+                await db.commit()
+                from app.services.asset_alerts import run_asset_digest
+                result["asset_digest"] = await run_asset_digest(db)
+                await db.commit()
+            else:
+                result = {"reminders": "not on this plan"}
             from app.services.inbox import generate_for_all
             result["in_app"] = await generate_for_all(db)
             await db.commit()
-            await heartbeat('schedule', success=True)
-            logger.info("Reminder cycle completed: %s", result)
+            return result
         except Exception:
             await db.rollback()
-            await heartbeat('schedule', failure=True)
-            logger.exception("Reminder cycle failed")
+            raise
+
+
+async def run_reminder_cycle():
+    await heartbeat('schedule')
+    failed = False
+    for workspace_id in await active_workspace_ids():
+        try:
+            result = await run_workspace_cycle(workspace_id)
+            logger.info("Reminder cycle completed for workspace %s: %s", workspace_id, result)
+        except Exception:
+            # One workspace's failure must not stop the others.
+            failed = True
+            logger.exception("Reminder cycle failed for workspace %s", workspace_id)
+    await heartbeat('schedule', failure=failed, success=not failed)
 
 
 async def schedule_loop():
@@ -57,6 +83,8 @@ async def delivery_loop():
 async def main():
     settings = get_settings()
     settings.validate_production()
+    from app.db.session import ensure_rls_enforced
+    await ensure_rls_enforced()
     await asyncio.gather(schedule_loop(), delivery_loop(), report_loop())
 
 
