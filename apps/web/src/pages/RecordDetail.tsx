@@ -21,6 +21,7 @@ import { Expiry, Switch } from '../components/DynamicTable'
 import type { RecordDetailResponse, RecordType, RecordAssignment } from '../types'
 import { Select } from '@/components/ui/select'
 import EntityHistory from '@/components/history/EntityHistory'
+import { useEmployees } from '@workspace/core'
 
 interface Renewal {
   id: number
@@ -101,6 +102,8 @@ export default function RecordDetail() {
     enabled: !!id && tracked,
     retry: 1,
   })
+  // Names in employee fields link to that person's page; seat holders open on their License seats tab.
+  const { data: people = [] } = useEmployees(true)
   const { data: calendar } = useQuery<{ today: string }>({
     queryKey: ['application-calendar'],
     queryFn: async () => (await api.get('/settings/calendar')).data,
@@ -179,6 +182,9 @@ export default function RecordDetail() {
   const shownInHeader = new Set([sf.assignee?.id, sf.email?.id, sf.expiry?.id, sf.autoRenew?.id, sf.currency?.id, sf.cost?.id, cycleField?.field_id].filter(Boolean) as number[])
   if (!tracked) { shownInHeader.delete(sf.assignee?.id as number); shownInHeader.delete(sf.email?.id as number) }
   const backTo = `/records/${typeSlug || record.record_type_slug}`
+  const personId = (name?: string | null, known?: number | null) => known ?? (name ? people.find((p) => p.name === name)?.id ?? null : null)
+  const personLink = (id: number | null) => (id ? `/employees/${id}?tab=${tracked ? 'seats' : 'assets'}` : null)
+  const holderLink = personLink(personId(holder, ownership[0] && ownership[0].employee_name === holder ? ownership[0].employee_id : null))
   const shownHistoryTab = !tracked && historyTab === 'ownership' ? 'renewals' : historyTab
 
   return (
@@ -214,10 +220,12 @@ export default function RecordDetail() {
       {tracked && (
         <section className="flex flex-col gap-4 rounded-xl border bg-white p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar name={holder} size="lg" />
+            {holderLink ? <Link to={holderLink} aria-label={`Open ${holder}`} className="rounded-full"><Avatar name={holder} size="lg" /></Link> : <Avatar name={holder} size="lg" />}
             <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Assigned to</p>
-              <p className={cn('truncate text-lg font-semibold', !holder && 'italic text-gray-400')}>{holder || 'Unassigned'}</p>
+              <p className={cn('truncate text-lg font-semibold', !holder && 'italic text-gray-400')}>
+                {holderLink ? <Link to={holderLink} title="Open their License seats" className="hover:text-primary hover:underline">{holder}</Link> : holder || 'Unassigned'}
+              </p>
               <p className="truncate text-sm text-gray-500">
                 {[email, valueOf(sf.businessUnit?.id) as string, since && `since ${since}`].filter(Boolean).join(' · ') || 'Give this seat to someone'}
               </p>
@@ -297,6 +305,7 @@ export default function RecordDetail() {
                 {v.field_type === 'secret' ? <SecretReveal recordId={record.id} fieldId={v.field_id} />
                   : v.field_type === 'boolean' ? (v.value ? 'Yes' : 'No')
                     : v.field_type === 'url' && v.value ? <a href={String(v.value)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{String(v.value)}</a>
+                    : v.field_type === 'employee' && v.value && personLink(personId(String(v.value))) ? <Link to={personLink(personId(String(v.value)))!} className="text-primary hover:underline">{v.display_value || String(v.value)}</Link>
                       : (v.display_value || String(v.value ?? '-'))}
               </dd>
             </div>
@@ -328,7 +337,9 @@ export default function RecordDetail() {
                 <Avatar name={a.employee_name === 'Unassigned' ? null : a.employee_name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
-                    <span className={cn('font-medium', a.employee_name === 'Unassigned' && 'italic text-gray-500')}>{a.employee_name}</span>
+                    {personLink(personId(a.employee_name === 'Unassigned' ? null : a.employee_name, a.employee_id))
+                      ? <Link to={personLink(personId(a.employee_name, a.employee_id))!} className="font-medium hover:text-primary hover:underline">{a.employee_name}</Link>
+                      : <span className={cn('font-medium', a.employee_name === 'Unassigned' && 'italic text-gray-500')}>{a.employee_name}</span>}
                     {a.business_unit && <span className="text-gray-500"> · {a.business_unit}</span>}
                   </p>
                   <p className="text-xs text-gray-500">

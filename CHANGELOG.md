@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.14.0 - 2026-12-20
+
+Clickable seat holders and complete repair, maintenance and borrow logs on the asset page.
+
+### Changed
+* **Licence pages:** the seat holder and every name under Who had it link to that employee, opening on their License seats tab. Employee fields on other record types link to the person too. Employee pages open the tab named in the address (`?tab=seats`, `?tab=borrows`).
+* **Asset page › Repairs:** a summary (repairs, open now, money spent, last repair) and a timeline showing every field of each repair: date, days open so far, issue, status, who repaired it, warranty, cost or "No charge", notes, loaners still out and when it was logged. Filter by In progress or Complete.
+* **Asset page › Maintenance:** a summary (checks, last check, body condition, open findings) and each check with asset status, operating system, body condition, the checklist with findings first (Show all for the rest), component notes and general notes.
+* **Asset page › Borrows:** a summary (times lent, out now, usual loan length, returned late) and each loan with the borrower (linked to the employee), email, repair-loaner badge, borrowed, due and returned dates, days out, overdue or late status, notes and a Return button that asks for the return date and condition.
+
 ## 3.13.1 - 2026-12-19
 
 ### Fixed

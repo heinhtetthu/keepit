@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Mail, Pencil, Phone } from 'lucide-react'
 import EmployeeFormDialog from '@/components/EmployeeFormDialog'
 import { formatDate, useEmployeeOverview } from '@workspace/core'
@@ -13,6 +13,7 @@ import { LinkedDocuments } from '@/components/documents/DocumentDialogs'
 import EntityHistory from '@/components/history/EntityHistory'
 
 type Tab = 'assets' | 'seats' | 'history' | 'borrows' | 'documents'
+const TABS: Tab[] = ['assets', 'seats', 'history', 'borrows', 'documents']
 
 /** Employee 360: everything a person holds across assets and license seats. */
 export default function EmployeeDetail() {
@@ -20,7 +21,12 @@ export default function EmployeeDetail() {
   const navigate = useNavigate()
   const can = useCan()
   const { data, isLoading } = useEmployeeOverview(id)
-  const [tab, setTab] = useState<Tab>(() => (can('asset.view') ? 'assets' : 'history'))
+  // Links can open a tab directly, e.g. /employees/12?tab=seats from a licence page.
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('tab') as Tab | null
+  const [tab, setTabState] = useState<Tab>(() => (asked && TABS.includes(asked) ? asked : can('asset.view') ? 'assets' : 'history'))
+  const setTab = (t: Tab) => { setTabState(t); setParams((p) => { p.set('tab', t); return p }, { replace: true }) }
+  useEffect(() => { if (asked && TABS.includes(asked) && asked !== tab) setTabState(asked) }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState(false)
   useEffect(() => { if (data) pushRecent({ url: `/employees/${id}`, label: data.employee.name, sublabel: 'Employee', kind: 'page', icon: null }) }, [data, id])
   if (isLoading) return <p className="p-8 text-center text-sm text-gray-400">Loading…</p>

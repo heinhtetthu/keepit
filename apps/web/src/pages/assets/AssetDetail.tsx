@@ -2,7 +2,7 @@ import { bookValue, lifecycleStage } from '@/lib/lifecycle'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil, QrCode } from 'lucide-react'
-import { errorMessage, formatDate, formatMoney, specLabel, daysUntil, useAsset, useAssetMutation, type Maintenance, type Repair } from '@workspace/core'
+import { errorMessage, formatDate, formatMoney, specLabel, daysUntil, useAsset, useAssetMutation, type Borrow, type Maintenance, type Repair } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import RowMenu from '@/components/ui/menu'
@@ -10,7 +10,8 @@ import { toast } from '@/components/ui/toaster'
 import { pushRecent } from '@/store/recent'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import QrDialog from '@/components/assets/QrDialog'
-import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog } from '@/components/assets/ActionDialogs'
+import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog } from '@/components/assets/ActionDialogs'
+import { BorrowLog, MaintenanceLog, RepairLog } from '@/components/assets/AssetLogs'
 import { AssignmentBadge, ConditionBadge, EmptyState, Tabs, useCan, useConfirm } from '@/components/assets/shared'
 import { LinkedDocuments } from '@/components/documents/DocumentDialogs'
 import EntityHistory from '@/components/history/EntityHistory'
@@ -26,13 +27,13 @@ export default function AssetDetail() {
   const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'repair' | 'maintenance' | 'borrow' | 'qr'>(null)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [maint, setMaint] = useState<Maintenance | null>(null)
+  const [returning, setReturning] = useState<Borrow | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const retire = useAssetMutation((api, _: void) => api.assets.retire(id))
   const remove = useAssetMutation((api, _: void) => api.assets.remove(id))
   const restore = useAssetMutation((api, _: void) => api.assets.restore(id))
   const delRepair = useAssetMutation((api, rid: number) => api.assets.deleteRepair(id, rid))
   const delMaint = useAssetMutation((api, mid: number) => api.assets.deleteMaintenance(id, mid))
-  const returnBorrow = useAssetMutation((api, bid: number) => api.borrows.return(bid))
   const delAssignment = useAssetMutation((api, aid: number) => api.assets.deleteAssignment(id, aid))
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function AssetDetail() {
               { label: 'Log repair', onSelect: () => { setRepair(null); setDialog('repair') }, hidden: !can('itlog.manage') },
               { label: 'Log maintenance', onSelect: () => { setMaint(null); setDialog('maintenance') }, hidden: !can('itlog.manage') },
               { label: 'Lend (borrow)', onSelect: () => setDialog('borrow'), hidden: !can('itlog.manage') || a.assignment_status !== 'Unassigned' || writtenOff },
-              { label: 'Return borrowed item', onSelect: () => openBorrow && returnBorrow.mutate(openBorrow.id, { onSuccess: () => toast.success('Returned') }), hidden: !can('itlog.manage') || !openBorrow },
+              { label: 'Return borrowed item', onSelect: () => openBorrow && setReturning(openBorrow), hidden: !can('itlog.manage') || !openBorrow },
               { label: 'Retire (write off)', divider: true, hidden: !can('asset.edit') || writtenOff, onSelect: () => confirm('Retire asset', 'Mark this asset Written-Off and unassign it?', () => retire.mutateAsync(undefined), 'Retire') },
               { label: 'Move to trash', danger: true, hidden: !can('asset.delete'), onSelect: () => confirm('Delete asset', 'Move this asset to trash? You can restore it later.', () => remove.mutateAsync(undefined).then(() => navigate('/assets')), 'Delete') },
             ]} />
@@ -111,25 +112,20 @@ export default function AssetDetail() {
           menu: h.assigned_to && can('asset.edit') ? [{ label: 'Delete history entry', danger: true, onSelect: () => confirm('Delete history entry', 'Remove this past assignment from the history?', () => delAssignment.mutateAsync(h.id), 'Delete') }] : undefined,
         }))} />
       ))}
-      {tab === 'repairs' && (a.repairs.length === 0 ? <EmptyState title="No repairs" /> : (
-        <List rows={a.repairs.map((r) => ({
-          key: r.id, main: r.issue, sub: `${formatDate(r.repair_date)} · ${r.status}${r.vendor ? ` · ${r.vendor}` : ''}${r.cost ? ` · ${formatMoney(r.cost, r.currency)}` : ''}`,
-          menu: can('itlog.manage') ? [{ label: 'Edit', onSelect: () => { setRepair(r); setDialog('repair') } }, { label: 'Delete', danger: true, onSelect: () => confirm('Delete repair', 'Delete this repair entry?', () => delRepair.mutateAsync(r.id), 'Delete') }] : undefined,
-        }))} />
-      ))}
-      {tab === 'maintenance' && (a.maintenance.length === 0 ? <EmptyState title="No maintenance logged" /> : (
-        <List rows={a.maintenance.map((m) => ({
-          key: m.id, main: `${formatDate(m.maintenance_date)} · body ${m.body_condition}`,
-          sub: [m.operating_system, (m.components ?? []).filter((c) => !['Good', 'Done', 'Not Applicable'].includes(c.status)).map((c) => `${c.component}: ${c.status}`).join(', '), m.notes].filter(Boolean).join(' · ') || 'All checks passed',
-          menu: can('itlog.manage') ? [{ label: 'Edit', onSelect: () => { setMaint(m); setDialog('maintenance') } }, { label: 'Delete', danger: true, onSelect: () => confirm('Delete maintenance', 'Delete this maintenance entry?', () => delMaint.mutateAsync(m.id), 'Delete') }] : undefined,
-        }))} />
-      ))}
-      {tab === 'borrows' && (a.borrows.length === 0 ? <EmptyState title="Never borrowed" /> : (
-        <List rows={a.borrows.map((b) => ({
-          key: b.id, main: b.borrower_name, sub: `${formatDate(b.borrowed_date)} → ${b.returned_date ? formatDate(b.returned_date) : `due ${formatDate(b.expected_return_date)}`}`,
-          badge: b.overdue ? <span className="text-xs font-medium text-red-600">Overdue</span> : !b.returned_date ? <span className="text-xs text-violet-700">Out</span> : undefined,
-        }))} />
-      ))}
+      {tab === 'repairs' && (
+        <RepairLog repairs={a.repairs} canManage={can('itlog.manage') && !deleted}
+          onAdd={() => { setRepair(null); setDialog('repair') }} onEdit={(r) => { setRepair(r); setDialog('repair') }}
+          onDelete={(r) => confirm('Delete repair', 'Delete this repair entry?', () => delRepair.mutateAsync(r.id), 'Delete')} />
+      )}
+      {tab === 'maintenance' && (
+        <MaintenanceLog entries={a.maintenance} canManage={can('itlog.manage') && !deleted}
+          onAdd={() => { setMaint(null); setDialog('maintenance') }} onEdit={(m) => { setMaint(m); setDialog('maintenance') }}
+          onDelete={(m) => confirm('Delete maintenance', 'Delete this maintenance entry?', () => delMaint.mutateAsync(m.id), 'Delete')} />
+      )}
+      {tab === 'borrows' && (
+        <BorrowLog borrows={a.borrows} canManage={can('itlog.manage') && !deleted} canLend={a.assignment_status === 'Unassigned' && !writtenOff}
+          onLend={() => setDialog('borrow')} onReturn={setReturning} />
+      )}
       {tab === 'documents' && <LinkedDocuments link={{ entity_type: 'asset', entity_id: a.id }} />}
       {tab === 'activity' && <EntityHistory entity="asset" id={a.id} />}
 
@@ -138,6 +134,7 @@ export default function AssetDetail() {
       {dialog === 'repair' && <RepairDialog asset={a} repair={repair ?? undefined} onClose={() => setDialog(null)} />}
       {dialog === 'maintenance' && <MaintenanceDialog asset={a} entry={maint ?? undefined} onClose={() => setDialog(null)} />}
       {dialog === 'borrow' && <BorrowDialog asset={a} onClose={() => setDialog(null)} />}
+      {returning && <ReturnDialog borrow={returning} onClose={() => setReturning(null)} />}
       {dialog === 'qr' && <QrDialog id={a.id} label={a.display_name} onClose={() => setDialog(null)} />}
       {confirmDialog}
     </div>
