@@ -11,6 +11,7 @@ See [docker.md](docker.md) for the stack. Production checklist:
    * `RESEND_*` for password-reset email;
    * an AI provider under Settings → AI (https only, unless `AI_ALLOW_LOCAL_PROVIDER=true` for a local model server).
 6. Keep `./backups` and the encryption keys somewhere else as well; see [backups.md](backups.md).
+7. Fill in who runs the service, for the Terms of Service and Privacy Policy (`/terms`, `/privacy`): `LEGAL_ENTITY_NAME` (your company's legal name), `CONTACT_EMAIL` (where people send privacy and legal requests) and `LEGAL_JURISDICTION` (the country or state whose law applies). Until they are set the pages use neutral wording. Have the text reviewed by a lawyer before launch; it lives in `apps/web/src/pages/legal/content.ts`.
 
 Upgrades: `docker compose up -d --build`. Migrations run automatically, as the owner account, before the API starts.
 
@@ -30,6 +31,22 @@ server {
     }
 }
 ```
+
+### The visitor's real address
+
+Rate limits, sign-up checks and the activity log need the visitor's IP, not the proxy's. nginx takes it from `X-Forwarded-For` only when the request comes from an address in `KEEPIT_TRUSTED_PROXIES` (comma-separated CIDRs). Left empty it trusts private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.1`), which covers a DigitalOcean load balancer, a proxy on the same droplet and Docker. Behind Cloudflare, add its published ranges. With nothing in front of nginx, set it to `none`. Set `TRUST_PROXY_HEADERS=true` for the API as well.
+
+## Rate limits
+
+nginx limits requests per visitor address before they reach the API (`apps/web/nginx.conf`):
+
+| What | Limit |
+|---|---|
+| Every `/api/` call | 20 a second on average, bursts of up to 100 |
+| Sign-in, sign-up, password reset, passkey sign-in, accepting an invitation (POST) | 20 a minute, bursts of up to 10 |
+| Open connections | 50 at once |
+
+Over a limit, nginx answers `429` with `Retry-After: 30` and the API's error shape (`RATE_LIMITED`), so the app shows a clear message. The API adds its own limits per account and email on top (failed sign-ins, sign-up attempts, reset emails), stored in Postgres so they hold across processes. People behind one office address share the nginx limits; raise the numbers in `nginx.conf` if a large office hits them.
 
 ## Health checks
 

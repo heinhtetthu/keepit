@@ -13,7 +13,10 @@ FROM nginx:alpine
 COPY --from=builder /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY apps/web/security-headers.conf /etc/nginx/security-headers.conf
+COPY apps/web/api-proxy.conf /etc/nginx/api-proxy.conf
+COPY --chmod=755 apps/web/trusted-proxies.sh /docker-entrypoint.d/40-keepit-trusted-proxies.sh
 RUN sed -i 's@^pid .*;@pid /tmp/nginx.pid;@; /^user /d' /etc/nginx/nginx.conf \
+    && : > /etc/nginx/trusted-proxies.conf \
     && chown -R nginx:nginx /var/cache/nginx /etc/nginx
 USER nginx
 EXPOSE 8080

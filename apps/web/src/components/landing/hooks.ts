@@ -57,18 +57,18 @@ export function useInView<T extends Element>(once = false) {
   return [ref, seen] as const
 }
 
-/** The section nearest the middle of the screen. */
-export function useActiveSection(ids: readonly string[]) {
+/** The section crossing a band of the screen: the middle by default, or e.g. near the top for long documents. */
+export function useActiveSection(ids: readonly string[], rootMargin = '-45% 0px -50% 0px') {
   const [active, setActive] = useState(ids[0])
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver((entries) => {
       const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
       if (hit) setActive(hit.target.id)
-    }, { rootMargin: '-45% 0px -50% 0px' })
+    }, { rootMargin })
     ids.forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el) })
     return () => io.disconnect()
-  }, [ids])
+  }, [ids, rootMargin])
   return active
 }
 

@@ -95,7 +95,7 @@ export function BackToTop() {
 export function Footer() {
   const columns: { title: string; links: { label: string; section?: string; to?: string }[] }[] = [
     { title: 'Product', links: [...MENU, SECTIONS.find((s) => s.id === 'clips')!].map((s) => ({ label: s.label, section: s.id })) },
-    { title: 'Get started', links: [{ label: 'Create a workspace', to: '/signup' }, { label: 'Sign in', to: '/login' }, { label: 'Forgot your password?', to: '/login' }] },
+    { title: 'Get started', links: [{ label: 'Create a workspace', to: '/signup' }, { label: 'Sign in', to: '/login' }, { label: 'Forgot your password?', to: '/login' }, { label: 'Terms of Service', to: '/terms' }, { label: 'Privacy Policy', to: '/privacy' }] },
     { title: 'Built for', links: ['IT teams', 'Admin & HR', 'Finance', 'Groups of companies'].map((label) => ({ label })) },
   ]
   return (

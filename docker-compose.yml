@@ -61,6 +61,9 @@ services:
       DELETED_RECORD_RETENTION_DAYS: ${DELETED_RECORD_RETENTION_DAYS:-0}
       FORECAST_MAX_CONCURRENT: ${FORECAST_MAX_CONCURRENT:-2}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      LEGAL_ENTITY_NAME: ${LEGAL_ENTITY_NAME:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      LEGAL_JURISDICTION: ${LEGAL_JURISDICTION:-}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       FORECAST_QUERY_TIMEOUT_SECONDS: ${FORECAST_QUERY_TIMEOUT_SECONDS:-15}
@@ -118,6 +121,9 @@ services:
       dockerfile: apps/web/Dockerfile
     ports:
       - "${FRONTEND_PORT:-80}:8080"
+    environment:
+      # Address ranges allowed to pass on the visitor's real IP (load balancer, proxy). See docs/deployment.md.
+      KEEPIT_TRUSTED_PROXIES: ${KEEPIT_TRUSTED_PROXIES:-}
     depends_on:
       backend: { condition: service_healthy }
     networks: [internal]

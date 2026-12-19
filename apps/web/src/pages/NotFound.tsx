@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CalendarClock, LayoutDashboard, Laptop, Users } from 'lucide-react'
-import { PRODUCT_NAME } from '@/lib/branding'
+import { BrandLogo, PRODUCT_NAME } from '@/lib/branding'
 import { useAuthStore } from '@/store/auth'
 
 const PLACES = [
@@ -11,7 +11,7 @@ const PLACES = [
   { to: '/employees', label: 'Employees', text: 'People and what they have', icon: Users },
 ]
 
-/** Shown, inside the app frame, for any address Keepit does not know (signed-out visitors go to sign-in instead). */
+/** Any address Keepit does not have: inside the app frame when signed in, a page of its own when signed out. */
 export default function NotFound() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -20,12 +20,14 @@ export default function NotFound() {
   const canGoBack = typeof window !== 'undefined' && window.history.length > 1
 
   return (
-    <main className="relative -m-4 flex min-h-[calc(100dvh-4rem)] items-center justify-center overflow-hidden px-5 py-12 sm:-m-6">
+    <main className={signedIn ? 'relative -m-4 flex min-h-[calc(100dvh-4rem)] items-center justify-center overflow-hidden px-5 py-12 sm:-m-6'
+      : 'relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-background px-5 py-16'}>
       {/* Soft grid and glow behind the card. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:linear-gradient(rgb(var(--c-gray-200))_1px,transparent_1px),linear-gradient(90deg,rgb(var(--c-gray-200))_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)] opacity-60" />
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/3 h-80 w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-3xl" />
 
       <div className="relative w-full max-w-xl text-center animate-page-in">
+        {!signedIn && <Link to="/" className="mb-10 inline-flex items-center gap-2 text-sm font-semibold text-gray-900"><BrandLogo className="h-7 w-7" />{PRODUCT_NAME}</Link>}
         <p aria-hidden className="select-none bg-gradient-to-b from-primary to-primary/30 bg-clip-text text-[7rem] font-semibold leading-none tracking-tighter text-transparent sm:text-[9rem]">404</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">This page wandered off</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-gray-600">
@@ -43,6 +45,13 @@ export default function NotFound() {
           </Link>
         </div>
 
+        {!signedIn && (
+          <p className="mt-6 text-sm text-gray-500">
+            Have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link>
+            <span className="mx-2 text-gray-300">·</span>
+            New here? <Link to="/signup" className="font-medium text-primary hover:underline">Create a free workspace</Link>
+          </p>
+        )}
         {signedIn && (
           <div className="mt-10 grid gap-2 text-left sm:grid-cols-2">
             {PLACES.map((p) => (

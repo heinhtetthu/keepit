@@ -29,6 +29,10 @@ record-type definitions or ordinary user accounts. Allocation reports enforce
 the same type boundary as other reports. Record writes and imports validate
 field ownership, activity, required values, numeric/date types, and options.
 
+## Request limits
+
+nginx rate-limits every API call per visitor address, with a stricter limit for sign-in, sign-up, password reset, passkeys and invitations; see [deployment.md](deployment.md#rate-limits). The API's own per-account limits stay in place behind it.
+
 ## Reminder delivery
 
 The scheduling transaction creates a reminder log and one durable delivery

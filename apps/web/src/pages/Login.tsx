@@ -1,41 +1,58 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Fingerprint, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { useAuthStore } from '../store/auth'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { KeyRound } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { CardHeader, CardContent } from '@/components/ui/card'
 import { useBrandName } from '@/lib/branding'
+import { cn } from '@/lib/utils'
 import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
+import { Field, PasswordField } from '@/components/auth/fields'
 import { WorkspaceList } from '@/components/WorkspaceSwitcher'
 import type { Membership } from '@/lib/workspaces'
 
+const LAST_EMAIL = 'keepit:last-email'
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+
+function MicrosoftLogo() {
+  return <svg viewBox="0 0 21 21" className="h-4 w-4" aria-hidden><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
+}
+
 export default function Login() {
-  const [identifier, setIdentifier] = useState('')
+  // The email is remembered on this device (never the password) so returning people only type one thing.
+  const [identifier, setIdentifier] = useState(() => { try { return localStorage.getItem(LAST_EMAIL) ?? '' } catch { return '' } })
   const [password, setPassword] = useState('')
   const [otp, setOtp] = useState('')
   const [needsMfa, setNeedsMfa] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [shake, setShake] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [done, setDone] = useState(false)
   const { login } = useAuthStore()
   const brand = useBrandName()
   const navigate = useNavigate()
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   const [choices, setChoices] = useState<Membership[] | null>(null)
+  // Where to go after signing in (set when a signed-out visitor opened an app page). Same-site paths only.
+  const rawNext = new URLSearchParams(window.location.search).get('next')
+  const nextPath = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\') && !rawNext.startsWith('/login') ? rawNext : null
+
+  const fail = (message: string) => { setError(message); setShake((n) => n + 1) }
+
   const finish = async (access_token: string) => {
     localStorage.setItem('access_token', access_token)
     const meRes = await api.get('/auth/me')
+    try { localStorage.setItem(LAST_EMAIL, meRes.data.email) } catch { /* storage blocked */ }
     login(meRes.data, access_token, '')
+    setDone(true)
     // Keepit staff go straight to the platform console.
     if (meRes.data.is_platform_admin) { navigate('/platform', { replace: true }); return }
     // One email can belong to several companies: let them pick where to go.
     const spaces: Membership[] = await api.get('/auth/workspaces').then((r) => r.data).catch(() => [])
-    if (spaces.length > 1) { setChoices(spaces); return }
-    // One workspace: its dashboard (or the first page their access opens).
-    navigate('/', { replace: true })
+    if (spaces.length > 1) { setDone(false); setChoices(spaces); return }
+    // One workspace: the page they asked for before signing in, else their dashboard.
+    navigate(nextPath ?? '/', { replace: true })
   }
 
   // Sign in with Microsoft: the server shows the button only when it is set up.
@@ -44,26 +61,30 @@ export default function Login() {
   useEffect(() => { api.get('/auth/sso/status').then((r) => setMicrosoft(!!r.data?.microsoft)).catch(() => undefined) }, [])
   useEffect(() => {
     const failed = sp.get('sso_error')
-    if (failed) { setError(failed); setSp({}, { replace: true }); return }
+    if (failed) { fail(failed); setSp({}, { replace: true }); return }
     if (sp.get('sso') === 'done') {
       setSp({}, { replace: true })
       // Microsoft returned and the server set the session cookie: turn it into an access token.
-      api.post('/auth/refresh', {}).then((r) => finish(r.data.access_token)).catch(() => setError('Microsoft sign-in did not finish. Please try again.'))
+      api.post('/auth/refresh', {}).then((r) => finish(r.data.access_token)).catch(() => fail('Microsoft sign-in did not finish. Please try again.'))
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // A returning person already has their email filled in: start them on the password.
+  useEffect(() => { if (identifier) passwordRef.current?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const passkeys = typeof window !== 'undefined' && !!window.PublicKeyCredential
   const passkey = async () => {
     setError('')
     try {
       const { signInWithPasskey } = await import('@/lib/passkey')
       await finish((await signInWithPasskey()).access_token)
     } catch (err: any) {
-      if (err?.name !== 'NotAllowedError') setError(err?.response?.data?.error?.message || err?.message || 'Passkey sign-in failed')
+      if (err?.name !== 'NotAllowedError') fail(err?.response?.data?.error?.message || err?.message || 'Passkey sign-in failed')
     }
   }
 
   const [forgot, setForgot] = useState(false)
   const [resetSent, setResetSent] = useState('')
+  const [sending, setSending] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -74,96 +95,90 @@ export default function Login() {
       await finish(res.data.access_token)
     } catch (err: any) {
       if (['MFA_REQUIRED', 'MFA_INVALID'].includes(err.response?.data?.error?.code)) setNeedsMfa(true)
-      setError(err.response?.data?.error?.message || 'Login failed')
+      fail(err.response?.data?.error?.message || 'Sign-in failed. Check your connection and try again.')
     } finally {
       setLoading(false)
     }
   }
 
+  if (choices) {
+    return (
+      <AuthLayout>
+        <AuthHeading title="Choose a workspace" subtitle="Your email belongs to more than one company." />
+        <WorkspaceList items={choices} onPicked={(w) => { if (w.current) navigate(nextPath ?? '/dashboard') }} />
+        <p className="mt-4 text-xs text-gray-500">You can switch any time from your account menu.</p>
+      </AuthLayout>
+    )
+  }
+
+  if (done) {
+    return (
+      <AuthLayout>
+        <div role="status" className="flex flex-col items-center py-10 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 animate-pop-in"><CheckCircle2 className="h-8 w-8" /></span>
+          <p className="mt-4 text-lg font-semibold text-gray-900">Signed in</p>
+          <p className="mt-1 text-sm text-gray-500">Opening your workspace…</p>
+        </div>
+      </AuthLayout>
+    )
+  }
+
   return (
     <AuthLayout>
-        {choices ? (<>
-          <CardHeader><AuthHeading title="Choose a workspace" subtitle="Your email belongs to more than one company." /></CardHeader>
-          <CardContent>
-            <WorkspaceList items={choices} onPicked={(w) => { if (w.current) navigate('/dashboard') }} />
-            <p className="mt-4 text-xs text-gray-500">You can switch any time from your account menu.</p>
-          </CardContent>
-        </>) : (<>
-        <CardHeader><AuthHeading title="Welcome back" subtitle={`Sign in to ${brand}`} /></CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && <div className="animate-pop-in rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-            <div className="space-y-2">
-            <label className="text-sm font-medium">Email</label>
-            <Input
-              type="email"
-              autoComplete="username"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="you@company.com"
-              required
-              autoFocus
-            />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Password</label>
-              <div className="relative">
-                <Input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  title={showPassword ? 'Hide password' : 'Show password'}
-                  tabIndex={-1}
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Signing in…' : 'Sign in'}
-            </Button>
-            {needsMfa && <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Authenticator or recovery code</span><Input aria-label="Authenticator or recovery code" value={otp} onChange={e => setOtp(e.target.value)} autoComplete="one-time-code" autoFocus /></label>}
-            <div className="flex items-center justify-between text-sm">
-              <button type="button" className="text-primary hover:underline" onClick={() => { setForgot(true); setResetSent('') }}>Forgot password?</button>
-              {typeof window !== 'undefined' && window.PublicKeyCredential && (
-                <button type="button" className="inline-flex items-center gap-1 text-gray-700 hover:underline" onClick={passkey}><KeyRound className="h-4 w-4" />Use a passkey</button>
-              )}
-            </div>
-          </form>
-          {microsoft && !needsMfa && (
-            <div className="mt-4 space-y-3">
-              <div className="flex items-center gap-3 text-xs text-gray-400"><span className="h-px flex-1 bg-gray-200" />or<span className="h-px flex-1 bg-gray-200" /></div>
-              {/* The email says which workspace's Microsoft tenant signs the person in; ?workspace=slug links name it directly. */}
-              <a href={`/api/v1/auth/sso/microsoft/start?${sp.get('workspace') ? `workspace=${encodeURIComponent(sp.get('workspace')!)}` : `email=${encodeURIComponent(identifier.trim())}`}`}
-                onClick={(e) => { if (!sp.get('workspace') && !identifier.includes('@')) { e.preventDefault(); setError('Enter your work email first, then choose Sign in with Microsoft.') } }}
-                className="press flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border bg-white text-sm font-medium text-gray-800 shadow-soft hover:bg-gray-50">
-                <svg viewBox="0 0 21 21" className="h-4 w-4" aria-hidden><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
-                Sign in with Microsoft
-              </a>
-            </div>
+      <AuthHeading title={`${greeting()}!`} subtitle={`Sign in to ${brand} to pick up where you left off.`} />
+
+      {(passkeys || microsoft) && !needsMfa && (
+        <div className={cn('grid gap-2', passkeys && microsoft && 'sm:grid-cols-2')}>
+          {passkeys && (
+            <button type="button" onClick={passkey} className="press flex h-11 items-center justify-center gap-2 rounded-xl border bg-white text-sm font-medium text-gray-800 shadow-soft hover:border-gray-300 hover:bg-gray-50">
+              <Fingerprint className="h-4 w-4 text-primary" />Use a passkey
+            </button>
           )}
-          <p className="mt-5 text-center text-sm text-gray-500">New to {brand}? <Link className="text-primary hover:underline" to="/signup">Create a free workspace</Link></p>
-          {forgot && (
-            <form className="mt-4 space-y-2 border-t pt-4" onSubmit={async (e) => {
-              e.preventDefault()
-              try { setResetSent((await api.post('/auth/password-reset/request', { email: identifier })).data.message) }
-              catch (err: any) { setError(err.response?.data?.error?.message || 'Could not send the reset link') }
-            }}>
-              <p className="text-sm text-gray-600">Enter your account email above, then send a reset link.</p>
-              <Button type="submit" variant="outline" className="w-full" disabled={!identifier.includes('@')}>Email me a reset link</Button>
-              {resetSent && <p className="text-sm text-green-700">{resetSent}</p>}
-            </form>
+          {microsoft && (
+            // The email says which workspace's Microsoft tenant signs the person in; ?workspace=slug links name it directly.
+            <a href={`/api/v1/auth/sso/microsoft/start?${sp.get('workspace') ? `workspace=${encodeURIComponent(sp.get('workspace')!)}` : `email=${encodeURIComponent(identifier.trim())}`}`}
+              onClick={(e) => { if (!sp.get('workspace') && !identifier.includes('@')) { e.preventDefault(); fail('Enter your work email first, then choose Sign in with Microsoft.') } }}
+              className="press flex h-11 items-center justify-center gap-2 rounded-xl border bg-white text-sm font-medium text-gray-800 shadow-soft hover:border-gray-300 hover:bg-gray-50">
+              <MicrosoftLogo />Sign in with Microsoft
+            </a>
           )}
-        </CardContent>
-        </>)}
+          <div className={cn('my-3 flex items-center gap-3 text-xs text-gray-400', passkeys && microsoft && 'sm:col-span-2')}><span className="h-px flex-1 bg-gray-200" />or with your email<span className="h-px flex-1 bg-gray-200" /></div>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <div key={shake} role="alert" className="animate-[shake_0.4s_ease-in-out] rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-sm text-red-700">{error}</div>}
+        <Field label="Email" icon={<Mail />} type="email" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)}
+          placeholder="you@company.com" required autoFocus={!identifier} />
+        <PasswordField ref={passwordRef} icon={<Lock />} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required
+          hint={<div className="flex justify-end"><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { setForgot((f) => !f); setResetSent('') }}>Forgot password?</button></div>} />
+        {needsMfa && (
+          <div className="animate-pop-in rounded-xl border border-primary/20 bg-primary/5 p-3.5">
+            <p className="mb-2.5 flex items-center gap-2 text-sm font-medium text-gray-900"><ShieldCheck className="h-4 w-4 text-primary" />One more step</p>
+            <Field label="Authenticator or recovery code" icon={<KeyRound />} aria-label="Authenticator or recovery code" value={otp} onChange={(e) => setOtp(e.target.value)}
+              autoComplete="one-time-code" placeholder="123 456" autoFocus />
+          </div>
+        )}
+        <Button type="submit" size="lg" className="group h-11 w-full rounded-xl text-[15px]" loading={loading}>
+          Sign in{!loading && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
+        </Button>
+      </form>
+
+      {forgot && (
+        <form className="mt-4 space-y-3 rounded-xl border bg-gray-50 p-4 animate-pop-in" onSubmit={async (e) => {
+          e.preventDefault()
+          setSending(true)
+          try { setResetSent((await api.post('/auth/password-reset/request', { email: identifier })).data.message) }
+          catch (err: any) { fail(err.response?.data?.error?.message || 'Could not send the reset link') }
+          finally { setSending(false) }
+        }}>
+          <p className="text-sm text-gray-600">We’ll email a link to <span className="font-medium text-gray-900">{identifier || 'the email above'}</span>. It works for 30 minutes.</p>
+          {resetSent ? <p className="flex items-center gap-2 text-sm text-emerald-700 animate-pop-in"><CheckCircle2 className="h-4 w-4" />{resetSent}</p>
+            : <Button type="submit" variant="outline" className="w-full" loading={sending} disabled={!identifier.includes('@')}>Email me a reset link</Button>}
+        </form>
+      )}
+
+      <p className="mt-8 text-center text-sm text-gray-500">New to {brand}? <Link className="font-medium text-primary hover:underline" to="/signup">Create a free workspace</Link></p>
     </AuthLayout>
   )
 }

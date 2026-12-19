@@ -16,7 +16,7 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -71,7 +71,8 @@ async def _email_free(db: AsyncSession, email: str) -> bool:
 
 
 # ------------------------------------------------------------------ sign-up
-async def start_signup(db: AsyncSession, *, email: str, name: str, company_name: str, password: str) -> None:
+async def start_signup(db: AsyncSession, *, email: str, name: str, company_name: str, password: str,
+                       terms_version: str | None = None) -> None:
     s = get_settings()
     if not s.SIGNUP_ENABLED:
         raise ValidationException("Sign-up is closed right now.")
@@ -86,7 +87,8 @@ async def start_signup(db: AsyncSession, *, email: str, name: str, company_name:
     await db.execute(delete(SignupRequest).where(SignupRequest.email == email, SignupRequest.used_at.is_(None)))
     raw, digest = _token()
     db.add(SignupRequest(email=email, name=name.strip(), company_name=company_name.strip(), hashed_password=hash_password(password),
-                         token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(hours=s.SIGNUP_LINK_TTL_HOURS)))
+                         token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(hours=s.SIGNUP_LINK_TTL_HOURS),
+                         terms_version=terms_version, terms_accepted_at=datetime.now(timezone.utc) if terms_version else None))
     await db.flush()
     link = _link("/verify-email", raw)
     await send_email(
@@ -128,7 +130,15 @@ async def confirm_signup(db: AsyncSession, raw: str) -> User:
         raise ConflictException("That email already has a Keepit account. Sign in instead.")
     row.used_at = datetime.now(timezone.utc)
     user = await create_workspace(db, row.company_name, email=row.email, name=row.name, hashed_password=row.hashed_password,
-                                  username=_username_from(row.email), details="Workspace created by self-service sign-up")
+                                  username=_username_from(row.email), details="Workspace created by self-service sign-up"
+                                  + (f"; accepted the terms and privacy policy of {row.terms_version}" if row.terms_version else ""))
+    if row.terms_version:
+        # Only system jobs may write workspaces (row-level security): step out of the new workspace and back.
+        from app.db.session import use_workspace
+        ws_id = user.workspace_id
+        await use_workspace(db, None)
+        await db.execute(update(Workspace).where(Workspace.id == ws_id).values(terms_version=row.terms_version, terms_accepted_at=row.terms_accepted_at))
+        await use_workspace(db, ws_id)
     from app.services.user import get_user
     return await get_user(db, user.id)
 

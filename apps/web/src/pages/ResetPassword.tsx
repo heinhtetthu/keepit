@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { CardContent, CardHeader } from '@/components/ui/card'
 import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
 
 /** Choose a new password after "Forgot password?". It applies in every workspace the email belongs to. */
@@ -15,8 +14,8 @@ export default function ResetPassword() {
   const [state, setState] = useState<{ ok?: string; error?: string }>({})
   return (
     <AuthLayout>
-      <CardHeader><AuthHeading title="Choose a new password" subtitle="It works in every workspace you belong to." /></CardHeader>
-      <CardContent>
+      <div><AuthHeading title="Choose a new password" subtitle="It works in every workspace you belong to." /></div>
+      <div>
         {state.ok ? <p className="text-sm text-green-700">{state.ok} <Link className="text-primary hover:underline" to="/login">Sign in</Link></p> : (
           <form className="space-y-3" onSubmit={async (e) => {
             e.preventDefault()
@@ -31,7 +30,7 @@ export default function ResetPassword() {
             <Button className="w-full" disabled={!token}>Save password</Button>
           </form>
         )}
-      </CardContent>
+      </div>
     </AuthLayout>
   )
 }

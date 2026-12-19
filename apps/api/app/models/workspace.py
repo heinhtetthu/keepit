@@ -32,3 +32,6 @@ class Workspace(Base, TimestampMixin):
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # Internal to Keepit (the staff workspace): never a customer, never billed.
     is_internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Terms of Service / Privacy Policy version the owner accepted at sign-up, and when (app/core/legal.py).
+    terms_version: Mapped[str | None] = mapped_column(String(20))
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -9194,6 +9194,18 @@
       "minLength": 10,
       "title": "Password",
       "type": "string"
+     },
+     "terms_version": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms Version"
      }
     },
     "required": [
@@ -9977,7 +9989,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.10.0"
+  "version": "3.11.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -16639,6 +16651,26 @@
     "summary": "Mark Read",
     "tags": [
      "inbox"
+    ]
+   }
+  },
+  "/api/v1/legal": {
+   "get": {
+    "description": "Who runs this Keepit service, how to reach them, and which law applies (set in the server's environment).",
+    "operationId": "legal_facts_api_v1_legal_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Legal Facts",
+    "tags": [
+     "legal"
     ]
    }
   },

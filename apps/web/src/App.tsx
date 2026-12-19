@@ -32,6 +32,7 @@ const RecordTypes = lazyPage(() => import('./pages/RecordTypes'))
 const AuditLogs = lazyPage(() => import('./pages/AuditLogs'))
 const Settings = lazyPage(() => import('./pages/Settings'))
 const NotFound = lazyPage(() => import('./pages/NotFound'))
+const LegalPage = lazyPage(() => import('./pages/legal/LegalPage'))
 const SystemGuide = lazyPage(() => import('./pages/SystemGuide'))
 const Trash = lazyPage(() => import('./pages/Trash'))
 
@@ -69,11 +70,20 @@ function AppShell() {
   return user.is_platform_admin ? <PlatformLayout /> : <Layout />
 }
 
+/** First part of every address the app answers (the routes below). Keep in step when adding a page. */
+const APP_SECTIONS = new Set(['dashboard', 'assets', 'it-logs', 'quick-actions', 'documents', 'employees', 'asset-settings', 'records',
+  'renewals', 'auto-renewals', 'reports', 'notifications', 'record-types', 'users', 'audit-logs', 'settings', 'system-guide', 'platform', 'trash'])
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
-  const { pathname } = useLocation()
-  // Signed out: the front page is the public landing page; any app page asks you to sign in.
-  if (!isAuthenticated) return pathname === '/' ? <Landing /> : <Navigate to="/login" replace />
+  const { pathname, search } = useLocation()
+  if (!isAuthenticated) {
+    // Signed out: the front page is the landing page, an app page asks you to sign in (and returns you there),
+    // and an address the app doesn't have is a 404, not a sign-in prompt.
+    if (pathname === '/') return <Landing />
+    if (!APP_SECTIONS.has(pathname.split('/')[1])) return <NotFound />
+    return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />
+  }
   return <>{children}</>
 }
 
@@ -154,6 +164,8 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/welcome" element={<Landing />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/terms" element={<LegalPage doc="terms" />} />
+        <Route path="/privacy" element={<LegalPage doc="privacy" />} />
         <Route path="/" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
           <Route index element={<HomeRedirect />} />
           <Route path="dashboard" element={<RequirePermission permission={['record.view', 'asset.view']}><Home /></RequirePermission>} />

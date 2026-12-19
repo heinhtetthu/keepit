@@ -124,3 +124,24 @@ async def test_invited_user_chooses_a_password(client, monkeypatch):
     rows = users["items"] if isinstance(users, dict) else users
     assert not next(u for u in rows if u["id"] == uid)["invitation_pending"]
     assert (await client.post(f"/api/v1/users/{uid}/invitation", headers=h)).status_code == 409
+
+
+async def test_signup_records_the_accepted_terms_version(client, outbox):
+    from app.core.legal import LEGAL_VERSION
+    body = {"company_name": "Terms Co", "name": "Tess", "email": "tess@termsco.example.com",
+            "password": "terms-password-1", "accept_terms": True}
+    # A tab opened before the terms changed is asked to reload instead of agreeing to text it never saw.
+    r = await client.post("/api/v1/auth/signup", json={**body, "terms_version": "2000-01-01"})
+    assert r.status_code == 400 and "terms were updated" in r.text
+    r = await client.post("/api/v1/auth/signup", json={**body, "terms_version": LEGAL_VERSION})
+    assert r.status_code == 200, r.text
+    r = await client.post("/api/v1/auth/signup/confirm", json={"token": _token(outbox[-1])})
+    assert r.status_code == 200, r.text
+    from sqlalchemy import select
+    from app.db.session import AsyncSessionLocal
+    from app.models.workspace import Workspace
+    async with AsyncSessionLocal() as db:
+        ws = (await db.execute(select(Workspace).where(Workspace.name == "Terms Co"))).scalar_one()
+        assert ws.terms_version == LEGAL_VERSION and ws.terms_accepted_at is not None
+    assert (await client.get("/api/v1/auth/signup/plans")).json()["legal_version"] == LEGAL_VERSION
+    assert (await client.get("/api/v1/legal")).json()["version"] == LEGAL_VERSION

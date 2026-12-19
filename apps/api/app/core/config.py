@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     PASSWORD_RESET_TTL_MINUTES: int = 30
     # Self-service sign-up (anyone may create a Free workspace).
     SIGNUP_ENABLED: bool = True
+    # Shown on the Terms of Service and Privacy Policy pages: the company that runs this
+    # Keepit service, the address for privacy and legal questions, and the governing law.
+    LEGAL_ENTITY_NAME: str = ""
+    CONTACT_EMAIL: str = ""
+    LEGAL_JURISDICTION: str = ""
     SIGNUP_CHECK_MX: bool = True  # refuse email domains that cannot receive mail
     SIGNUP_LINK_TTL_HOURS: int = 24
     INVITE_LINK_TTL_DAYS: int = 7

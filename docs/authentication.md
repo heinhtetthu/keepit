@@ -9,7 +9,8 @@ person across workspaces) and are never accepted at sign-in.
 Ways to sign in:
 
 * **Email and password** (`POST /api/v1/auth/login`). Passwords are hashed with
-  Argon2id (`passlib[argon2]`); new passwords need at least 8 characters.
+  Argon2id (`passlib[argon2]`); new passwords need at least 10 characters. The
+  sign-in page remembers the last email used on that device (never the password).
 * **Authenticator (MFA):** when enrolled, the sign-in also asks for a six-digit
   code or a one-time recovery code.
 * **Passkeys** (WebAuthn: Touch ID, Windows Hello, security keys), added under
@@ -45,8 +46,20 @@ menu switches between them and can create a new workspace on the Free plan.
 
 ## Sign-up, invitations and resets
 
-* **Sign-up** (`app/services/signup.py`): a company name and an email; a
-  confirmation link (24 hours) creates the workspace with that person as its owner.
+* **Sign-up** (`app/services/signup.py`): two short steps (company and your name,
+  then email and password) beside a live preview of the workspace. A confirmation
+  link (24 hours) creates the workspace with that person as its owner.
+* **Terms:** sign-up requires ticking that the person accepts the Terms of Service
+  (`/terms`) and Privacy Policy (`/privacy`); both links open in a new tab. The form
+  sends the version it showed (`terms_version`, the date in
+  `apps/web/src/pages/legal/content.ts`); a stale version is refused, and the
+  accepted version and time are kept on the sign-up, on the workspace
+  (`workspaces.terms_version`, `terms_accepted_at`) and in its activity log.
+  `app/core/legal.py` holds the current version; `tests/test_legal.py` keeps the
+  two equal. Change the date in both when the text changes.
+* **After signing in:** a signed-out visitor who opens an app page goes to
+  `/login?next=<page>` and returns there once signed in (same-site paths only).
+  Unknown addresses show the 404 page instead of the sign-in page.
 * **Invitations:** a user added without a password gets an email link to choose
   one; it lasts 7 days (`INVITE_LINK_TTL_DAYS`).
 * **Password reset:** *Forgot password* emails a single-use link that lasts 30

@@ -4,7 +4,6 @@ import { Building2 } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { CardContent, CardHeader } from '@/components/ui/card'
 import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
 import { enterSession } from '@/lib/workspaces'
 
@@ -45,11 +44,11 @@ export default function AcceptInvite() {
 
   return (
     <AuthLayout>
-      <CardHeader>
+      <div>
         <AuthHeading title="Accept your invitation"
           subtitle={invite ? <>Join <span className="font-medium text-gray-900">{invite.workspace_name}</span> as {invite.email}</> : undefined} />
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div>
         {loadError ? (
           <div className="space-y-3">
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{loadError}</p>
@@ -83,7 +82,7 @@ export default function AcceptInvite() {
             </>)}
           </form>
         )}
-      </CardContent>
+      </div>
     </AuthLayout>
   )
 }

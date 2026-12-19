@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.11.0 - 2026-12-19
+
+Sign-in and sign-up people want to use, published terms, and limits that hold up on a public server.
+
+### Added
+* **Terms of Service and Privacy Policy** at `/terms` and `/privacy`: plain-language pages with an "In short" summary, a contents list that follows your reading, and a print/PDF button. Linked from sign-up (opening in a new tab, so nothing typed is lost), the sign-in pages and the landing footer. Who runs the service, the contact email and the governing law come from `LEGAL_ENTITY_NAME`, `CONTACT_EMAIL` and `LEGAL_JURISDICTION`.
+* **Accepted terms are recorded.** Sign-up sends the version of the terms it showed; Keepit keeps it, and when it was accepted, on the workspace and in its activity log, and refuses an outdated version (migration `0022`).
+* **Web-server rate limits.** nginx limits API calls per visitor address, with a stricter limit for sign-in, sign-up, password reset, passkeys and invitations, and answers with a clear "Too many requests" message. `KEEPIT_TRUSTED_PROXIES` says which proxies may pass on the visitor's real address.
+
+### Changed
+* **A new sign-in page.** A greeting for the time of day, your email remembered on this device, passkey and Microsoft buttons up front, a Caps Lock warning, a gentle shake on a wrong password, the reset link inline, and a short "Signed in" moment. Beside it, a real Keepit screen with a stack of everyday moments (a Telegram reminder, a laptop handed over, an offboarding checklist) that turn on their own.
+* **A new sign-up.** Two short steps, company then you, beside a live preview of your workspace that fills in with your company's and your name as you type. A password strength meter, the Free plan's limits, and a clear "Check your email" screen with the next steps.
+* A **Sign in / Create workspace** switch at the top of both pages, and the same look for invitations and password resets.
+
+### Fixed
+* **Unknown addresses show the 404 page** for signed-out visitors instead of the sign-in page. App pages still ask you to sign in, and now take you back to the page you opened once you have.
+
 ## 3.10.0 - 2026-12-19
 
 A calmer sidebar, clear feedback while Keepit works, and a setup ready for real traffic.

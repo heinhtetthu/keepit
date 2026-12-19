@@ -1,47 +1,50 @@
 import { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { Card } from '@/components/ui/card'
+import { Link, useLocation } from 'react-router-dom'
 import { BrandLogo, useBrandName } from '@/lib/branding'
+import { cn } from '@/lib/utils'
+import { MomentsPanel } from './auth/AuthPanels'
 
-const POINTS = [
-  'Devices, licenses, subscriptions and domains in one place',
-  'Assignments, repairs, borrows and offboarding in a few clicks',
-  'Reminders before anything expires, with documents attached',
-]
-
-/** Sign-in, sign-up, invitation and password pages: brand panel on the left (large screens), card on the right. */
-export default function AuthLayout({ children }: { children: ReactNode }) {
+/** Sign-in, sign-up, invitation and password pages: a story panel on the left (large screens), the form on the right.
+ *  `panel` replaces the default story (sign-up shows a live preview of the workspace being made). */
+export default function AuthLayout({ children, panel }: { children: ReactNode; panel?: ReactNode }) {
   const brand = useBrandName()
+  const { pathname } = useLocation()
+  const switcher = pathname === '/login' || pathname === '/signup'
   return (
     <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-brand-gradient p-12 text-[#ffffffd9] lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-[#ffffff26] blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 right-0 h-[30rem] w-[30rem] rounded-full bg-[#0000001f] blur-3xl" />
-        <Link to="/" className="relative flex w-fit items-center gap-3" title="Back to the front page"><span className="rounded-2xl bg-[#ffffff] p-1.5 shadow-lift"><BrandLogo className="h-8 w-8" /></span><span className="text-xl font-semibold tracking-tight text-[#ffffff]">{brand}</span></Link>
-        <div className="relative mt-auto max-w-md space-y-6">
-          <h2 className="text-4xl font-semibold leading-tight tracking-tight text-[#ffffff]">Everything your company owns.<br /><span className="text-[#ffffffb3]">Who has it. When it renews.</span></h2>
-          <ul className="space-y-3 text-sm text-[#ffffffcc]">
-            {POINTS.map((t, i) => (
-              <li key={t} style={{ animationDelay: `${150 + i * 90}ms` }} className="flex animate-page-in items-start gap-3 [animation-fill-mode:both]"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ffffff]" />{t}</li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative mt-12 text-xs text-[#ffffffa6]">Secure by default: passkeys, MFA and a tamper-evident audit log.</p>
-      </section>
-      <div className="flex items-center justify-center p-4 sm:p-8">
-        <Card className="w-full max-w-md animate-scale-in border-0 shadow-none sm:border sm:shadow-pop">{children}</Card>
+      {panel ?? <MomentsPanel />}
+      <div className="relative flex flex-col px-5 py-6 sm:px-10">
+        <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl lg:hidden" />
+        <header className="relative flex items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-gray-900" title="Back to the front page"><BrandLogo className="h-8 w-8" />{brand}</Link>
+          {switcher && (
+            <nav aria-label="Sign in or create a workspace" className="flex rounded-xl bg-gray-100 p-1 text-sm">
+              {[{ to: '/login', label: 'Sign in' }, { to: '/signup', label: 'Create workspace' }].map((l) => (
+                <Link key={l.to} to={l.to} aria-current={pathname === l.to ? 'page' : undefined}
+                  className={cn('rounded-lg px-3 py-1.5 font-medium transition-all', pathname === l.to ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>{l.label}</Link>
+              ))}
+            </nav>
+          )}
+        </header>
+        <main className="relative flex flex-1 items-center justify-center py-10">
+          <div key={pathname} className="w-full max-w-[26rem] animate-page-in">{children}</div>
+        </main>
+        <footer className="relative flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500">
+          <Link to="/terms" className="hover:text-gray-800">Terms</Link>
+          <Link to="/privacy" className="hover:text-gray-800">Privacy</Link>
+          <span>© {new Date().getFullYear()} {brand}</span>
+        </footer>
       </div>
     </div>
   )
 }
 
-/** Card heading shared by the auth pages (logo shows on small screens, where the brand panel is hidden). */
+/** Page heading shared by the auth pages. */
 export function AuthHeading({ title, subtitle }: { title: ReactNode; subtitle?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 pt-2 lg:items-start">
-      <BrandLogo className="h-12 w-12 lg:hidden" />
-      <h1 className="text-2xl font-semibold leading-none tracking-tight">{title}</h1>
-      {subtitle && <p className="text-center text-sm text-gray-500 lg:text-left">{subtitle}</p>}
+    <div className="space-y-2 pb-6">
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-gray-900">{title}</h1>
+      {subtitle && <p className="text-[15px] text-gray-500">{subtitle}</p>}
     </div>
   )
 }

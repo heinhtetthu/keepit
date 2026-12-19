@@ -22,6 +22,8 @@ class SignupIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=255)
     accept_terms: bool
+    # The "Last updated" date of the terms shown on the form; stale tabs are asked to reload.
+    terms_version: str | None = Field(default=None, max_length=20)
 
 
 class ConfirmIn(BaseModel):
@@ -37,11 +39,15 @@ async def signup(data: SignupIn, request: Request, db: AsyncSession = DB):
     """Start a sign-up: checks the email and sends the confirmation link."""
     _check_origin(request)
     from app.core.exceptions import ValidationException
+    from app.core.legal import LEGAL_VERSION
     if not data.accept_terms:
         raise ValidationException("Please accept the terms to create an account.")
+    if data.terms_version and data.terms_version != LEGAL_VERSION:
+        raise ValidationException("Our terms were updated since this page opened. Reload the page, read them, and try again.")
     await limit(db, f"signup-ip:{_ip(request)}", maximum=10, seconds=3600)
     await limit(db, f"signup-email:{data.email.lower()}", maximum=3, seconds=3600)
-    await signup_service.start_signup(db, email=data.email, name=data.name, company_name=data.company_name, password=data.password)
+    await signup_service.start_signup(db, email=data.email, name=data.name, company_name=data.company_name, password=data.password,
+                                      terms_version=LEGAL_VERSION)
     return {"message": f"Check {data.email} for a link to confirm your email and create your workspace."}
 
 
@@ -61,8 +67,10 @@ async def confirm(data: ConfirmIn, request: Request, response: Response, db: Asy
 @router.get("/plans")
 async def public_plans(db: AsyncSession = Depends(platform_db)):
     """Public (landing and sign-up pages): what Free includes and what Pro costs, as set in the console."""
+    from app.core.legal import LEGAL_VERSION
     from app.services import billing, plans
     price = await billing.current_price(db)
     return {"free_limits": await plans.free_limits(db), "limit_labels": plans.LIMIT_LABELS,
             "pro": {"amount": price.amount, "currency": price.currency, "period": "year"},
-            "pro_features": plans.FEATURES, "grace_days": plans.GRACE.days}
+            "pro_features": plans.FEATURES, "grace_days": plans.GRACE.days,
+            "legal_version": LEGAL_VERSION}

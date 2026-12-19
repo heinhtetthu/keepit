@@ -4,6 +4,7 @@ from app.api.v1 import history
 from app.api.v1 import inbox
 from app.api.v1 import sso
 from app.api.v1 import signup
+from app.api.v1 import legal
 from app.api.v1 import memberships
 from app.api.v1 import billing, platform
 from app.api.v1 import departments
@@ -20,6 +21,7 @@ api_router.include_router(security.router)
 api_router.include_router(operations.router)
 api_router.include_router(report_jobs.router)
 api_router.include_router(help.router)
+api_router.include_router(legal.router)
 api_router.include_router(auth.router)
 api_router.include_router(branding.router)
 api_router.include_router(asset_reports.router)

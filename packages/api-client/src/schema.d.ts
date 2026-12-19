@@ -1831,6 +1831,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legal Facts
+         * @description Who runs this Keepit service, how to reach them, and which law applies (set in the server's environment).
+         */
+        get: operations["legal_facts_api_v1_legal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/checks": {
         parameters: {
             query?: never;
@@ -7013,6 +7033,8 @@ export interface components {
             name: string;
             /** Password */
             password: string;
+            /** Terms Version */
+            terms_version?: string | null;
         };
         /** SpecFieldsIn */
         SpecFieldsIn: {
@@ -10952,6 +10974,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legal_facts_api_v1_legal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
