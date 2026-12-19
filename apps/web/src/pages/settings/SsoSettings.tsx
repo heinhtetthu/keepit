@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/toaster'
 import { Field } from '@/components/assets/shared'
 import { Switch } from '@/components/DynamicTable'
 
-interface Sso { enabled: boolean; ready: boolean; tenant_id: string | null; client_id: string | null; has_secret: boolean; redirect_uri: string }
+interface Sso { enabled: boolean; ready: boolean; tenant_id: string | null; client_id: string | null; has_secret: boolean; redirect_uri: string; sign_in_link: string | null }
 
 /** Settings > Single sign-on: Microsoft 365 (Entra ID) app registration details. */
 export default function SsoSettingsSection() {
@@ -56,8 +56,13 @@ export default function SsoSettingsSection() {
           <Input type="password" autoComplete="off" value={f.client_secret} onChange={(e) => setF({ ...f, client_secret: e.target.value })} placeholder={data?.has_secret ? '••••••••••••' : 'Paste the client secret'} />
         </Field>
       </div>
+      {data?.ready && data.sign_in_link && (
+        <Field label="Your sign-in link" hint="People sign in with Microsoft by typing their work email on the sign-in page. This link skips that step for your company.">
+          <div className="flex gap-2"><Input readOnly value={data.sign_in_link} className="font-mono text-xs" /><Button type="button" variant="outline" size="icon" onClick={() => navigator.clipboard?.writeText(data.sign_in_link!).then(() => toast.success('Link copied'))} aria-label="Copy sign-in link"><Copy className="h-4 w-4" /></Button></div>
+        </Field>
+      )}
       <div className="flex flex-wrap items-center gap-3 border-t pt-3">
-        <label className="flex items-center gap-2 text-sm"><Switch checked={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label="Allow sign in with Microsoft" />Show "Sign in with Microsoft" on the login page</label>
+        <label className="flex items-center gap-2 text-sm"><Switch checked={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label="Allow sign in with Microsoft" />Let your people sign in with Microsoft</label>
         <a className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline" href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noreferrer noopener">Open Entra admin center <ExternalLink className="h-3 w-3" /></a>
         <Button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Button>
       </div>

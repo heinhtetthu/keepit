@@ -127,7 +127,8 @@ async def system_checks(db: AsyncSession = Depends(get_db, scope="function"), us
     elif test and not test.get('ok'):
         add('email', 'Email', 'fail', f"Last test failed: {test.get('message') or 'unknown error'}", 'Check the API key and sender domain.', '/settings/email')
     else:
-        add('email', 'Email', 'ok', f"Resend, sending as {email.from_email}" + (f"; test sent {_ago(_age_hours(test.get('at')))}" if test else '; not tested yet'),
+        sender = "Keepit's own sender" if email.source in ("platform", "environment") else f"Resend, sending as {email.from_email}"
+        add('email', 'Email', 'ok', sender + (f"; test sent {_ago(_age_hours(test.get('at')))}" if test else '; not tested yet'),
             None if test else 'Send a test email to confirm.', '/settings/email')
 
     # Telegram

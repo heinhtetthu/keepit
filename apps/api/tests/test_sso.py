@@ -54,7 +54,7 @@ async def test_microsoft_sign_in(client, monkeypatch):
 
     # The nonce comes from the start step, so capture it from the authorize URL first.
     async def go(**kw):
-        start = await client.get("/api/v1/auth/sso/microsoft/start", follow_redirects=False)
+        start = await client.get("/api/v1/auth/sso/microsoft/start", params={"email": "admin@example.com"}, follow_redirects=False)
         q = parse_qs(urlparse(start.headers["location"]).query)
         holder["nonce"] = q["nonce"][0]
         return await client.get("/api/v1/auth/sso/microsoft/callback", params={"code": "good-code", "state": kw.get("state", q["state"][0])},
@@ -78,3 +78,26 @@ async def test_microsoft_sign_in(client, monkeypatch):
     no_cookie = await client.get("/api/v1/auth/sso/microsoft/callback", params={"code": "good-code", "state": "x"},
                                  cookies={"keepit_sso": ""}, follow_redirects=False)
     assert "sso_error=" in no_cookie.headers["location"]
+
+
+async def test_microsoft_sign_in_finds_each_persons_own_workspace(client, monkeypatch):
+    """Two workspaces, two tenants: the email picks the workspace, and its own tenant signs them in."""
+    from app.services import sso
+    h = await _admin(client)
+    saved = await client.put("/api/v1/settings/sso", json={"enabled": True, "tenant_id": TENANT, "client_id": CLIENT, "client_secret": "s3cret-value"}, headers=h)
+    assert saved.status_code == 200
+    # No email: asked to type it first. Unknown email or a workspace without Microsoft sign-in: a plain refusal.
+    r = await client.get("/api/v1/auth/sso/microsoft/start", follow_redirects=False)
+    assert "Enter%20your%20work%20email" in r.headers["location"]
+    r = await client.get("/api/v1/auth/sso/microsoft/start", params={"email": "nobody@nowhere.example.com"}, follow_redirects=False)
+    assert "not%20set%20up%20for%20this%20email" in r.headers["location"]
+    seen = {}
+
+    async def discover(tenant_id):
+        seen["tenant"] = tenant_id
+        return {"authorization_endpoint": "https://login.microsoftonline.com/x/oauth2/v2.0/authorize", "token_endpoint": "t", "jwks_uri": "j", "issuer": ISSUER}
+    monkeypatch.setattr(sso, "discover", discover)
+    r = await client.get("/api/v1/auth/sso/microsoft/start", params={"email": "Admin@Example.com"}, follow_redirects=False)
+    assert r.headers["location"].startswith("https://login.microsoftonline.com/") and seen["tenant"] == TENANT
+    r = await client.get("/api/v1/auth/sso/microsoft/start", params={"workspace": "demo"}, follow_redirects=False)
+    assert r.headers["location"].startswith("https://login.microsoftonline.com/")

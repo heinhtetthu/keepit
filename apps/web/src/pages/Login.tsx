@@ -141,7 +141,10 @@ export default function Login() {
           {microsoft && !needsMfa && (
             <div className="mt-4 space-y-3">
               <div className="flex items-center gap-3 text-xs text-gray-400"><span className="h-px flex-1 bg-gray-200" />or<span className="h-px flex-1 bg-gray-200" /></div>
-              <a href="/api/v1/auth/sso/microsoft/start" className="press flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border bg-white text-sm font-medium text-gray-800 shadow-soft hover:bg-gray-50">
+              {/* The email says which workspace's Microsoft tenant signs the person in; ?workspace=slug links name it directly. */}
+              <a href={`/api/v1/auth/sso/microsoft/start?${sp.get('workspace') ? `workspace=${encodeURIComponent(sp.get('workspace')!)}` : `email=${encodeURIComponent(identifier.trim())}`}`}
+                onClick={(e) => { if (!sp.get('workspace') && !identifier.includes('@')) { e.preventDefault(); setError('Enter your work email first, then choose Sign in with Microsoft.') } }}
+                className="press flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border bg-white text-sm font-medium text-gray-800 shadow-soft hover:bg-gray-50">
                 <svg viewBox="0 0 21 21" className="h-4 w-4" aria-hidden><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
                 Sign in with Microsoft
               </a>

@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import platform_db
 from app.api.v1.auth import _check_origin, _set_refresh_cookie
 from app.core.config import get_settings
 from app.db.session import get_db
@@ -55,3 +56,13 @@ async def confirm(data: ConfirmIn, request: Request, response: Response, db: Asy
     if request.headers.get("x-renewly-client") == "browser":
         tokens.pop("refresh_token", None)
     return tokens
+
+
+@router.get("/plans")
+async def public_plans(db: AsyncSession = Depends(platform_db)):
+    """Public (landing and sign-up pages): what Free includes and what Pro costs, as set in the console."""
+    from app.services import billing, plans
+    price = await billing.current_price(db)
+    return {"free_limits": await plans.free_limits(db), "limit_labels": plans.LIMIT_LABELS,
+            "pro": {"amount": price.amount, "currency": price.currency, "period": "year"},
+            "pro_features": plans.FEATURES, "grace_days": plans.GRACE.days}

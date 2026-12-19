@@ -63,8 +63,10 @@ async def create(email: str, username: str, name: str | None, print_password: bo
             print(f"The username '{username}' is already used by another Keepit staff account.", file=sys.stderr)
             return 1
         password = _temporary() if print_password else secrets.token_urlsafe(32)
+        # The very first platform admin is Keepit's owner (adds and removes the others in the console).
+        first = not await db.scalar(select(func.count(User.id)).where(User.workspace_id == ws.id, User.is_platform_admin.is_(True)))
         user = User(email=email, username=username, name=name or username, hashed_password=hash_password(password),
-                    is_active=True, is_superuser=True, is_platform_admin=True, must_change_password=True)
+                    is_active=True, is_superuser=True, is_platform_admin=True, must_change_password=True, is_platform_owner=first)
         db.add(user)
         await db.flush()
         await log_audit(db, "user.create", "user", user.id, user.email, details="Platform admin created from the server command line")

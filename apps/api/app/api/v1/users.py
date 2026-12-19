@@ -25,7 +25,7 @@ AVATAR_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp"}
 def _me_response(user: User) -> CurrentUser:
     return CurrentUser(
         id=user.id, email=user.email, username=user.username, name=user.name,
-        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner, theme=user.theme,
+        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner, theme=user.theme, is_platform_owner=bool(user.is_platform_owner and user.support_for_id is None),
         is_platform_admin=bool(user.is_platform_admin and user.support_for_id is None),
         permissions=list(user.permissions), roles=[r.name for r in user.roles],
     )

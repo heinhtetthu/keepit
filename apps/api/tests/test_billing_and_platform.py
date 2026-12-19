@@ -310,3 +310,46 @@ async def test_customers_never_see_keepit_sender_and_support_uses_staff_ai(clien
     r = await client.post("/api/v1/auth/signup", json={"company_name": "Sneaky Co", "name": "X", "email": f"keepit-support-1-w{ws}@example.com",
                                                        "password": "sneaky-password-1", "accept_terms": True})
     assert r.status_code in (409, 422)
+
+
+async def test_keepit_owner_invites_platform_admins(client, mail, capsys):
+    owner = await _staff(client, capsys)
+    assert (await client.get("/api/v1/auth/me", headers=owner)).json()["is_platform_owner"]
+    # A customer email cannot become staff.
+    await _customer(client, mail, "owner@custco.example.com")
+    r = await client.post("/api/v1/platform/admins", json={"email": "owner@custco.example.com", "name": "Cust"}, headers=owner)
+    assert r.status_code == 409
+    r = await client.post("/api/v1/platform/admins", json={"email": "second@keepit.example.com", "name": "Second Staff"}, headers=owner)
+    assert r.status_code == 201 and r.json()["invited"], r.text
+    token = re.search(r"token=([\w-]+)", mail[-1]["text"]).group(1)
+    joined = await client.post("/api/v1/auth/invitations/accept", json={"token": token, "password": "second-staff-password"})
+    second = _h(joined)
+    me = (await client.get("/api/v1/auth/me", headers=second)).json()
+    assert me["is_platform_admin"] and not me["is_platform_owner"]
+    # Only the owner adds or switches off staff, and the owner cannot be switched off.
+    assert (await client.post("/api/v1/platform/admins", json={"email": "third@keepit.example.com", "name": "Third"}, headers=second)).status_code == 403
+    admins = (await client.get("/api/v1/platform/admins", headers=owner)).json()
+    ids = {a["email"]: a["id"] for a in admins}
+    assert (await client.put(f"/api/v1/platform/admins/{ids['ops@keepit.example.com']}", json={"is_active": False}, headers=owner)).status_code == 409
+    assert (await client.put(f"/api/v1/platform/admins/{ids['second@keepit.example.com']}", json={"is_active": False}, headers=owner)).status_code == 200
+    assert (await client.get("/api/v1/auth/me", headers=second)).status_code == 401
+    # A pending invitation can be withdrawn.
+    r = await client.post("/api/v1/platform/admins", json={"email": "third@keepit.example.com", "name": "Third"}, headers=owner)
+    assert (await client.delete(f"/api/v1/platform/admins/{r.json()['id']}", headers=owner)).status_code == 204
+
+
+async def test_customers_never_see_the_servers_own_sender(client, mail, monkeypatch):
+    from app.core.config import get_settings
+    owner, _ = await _customer(client, mail, "owner@envsender.example.com")
+    monkeypatch.setattr(get_settings(), "RESEND_API_KEY", "re_server_environment_key")
+    monkeypatch.setattr(get_settings(), "RESEND_FROM_EMAIL", "Keepit <server@keepit.example.com>")
+    seen = (await client.get("/api/v1/settings/email", headers=owner)).json()
+    assert seen["source"] == "platform" and seen["from_email"] is None and seen["key_hint"] is None
+
+
+async def test_public_plans_for_the_landing_page(client):
+    r = await client.get("/api/v1/auth/signup/plans")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["free_limits"]["users"] >= 1 and body["pro"]["amount"] > 0 and body["pro"]["currency"] == "MMK"
+    assert "sso" in body["pro_features"]

@@ -119,7 +119,8 @@ async def accept_invitation(data: AcceptIn, request: Request, response: Response
     ip = request.client.host if request.client else "unknown"
     await limit(db, f"invite-accept-ip:{ip}", maximum=30)
     row, user = await _invite(db, data.token, lock=True)
-    if await identity.is_staff_email(db, user.email):
+    # A platform admin's own invitation (to the staff workspace) is the one exception.
+    if not user.is_platform_admin and await identity.is_staff_email(db, user.email):
         from app.core.exceptions import ConflictException
         raise ConflictException(identity.STAFF_EMAIL_MESSAGE)
     existing = await _existing_rows(db, user)

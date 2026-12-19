@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import { BrandLogo, useBrandName } from '@/lib/branding'
 
@@ -16,7 +17,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <section className="relative hidden overflow-hidden bg-brand-gradient p-12 text-[#ffffffd9] lg:flex lg:flex-col">
         <div className="pointer-events-none absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-[#ffffff26] blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 right-0 h-[30rem] w-[30rem] rounded-full bg-[#0000001f] blur-3xl" />
-        <div className="relative flex items-center gap-3"><span className="rounded-2xl bg-[#ffffff] p-1.5 shadow-lift"><BrandLogo className="h-8 w-8" /></span><span className="text-xl font-semibold tracking-tight text-[#ffffff]">{brand}</span></div>
+        <Link to="/" className="relative flex w-fit items-center gap-3" title="Back to the front page"><span className="rounded-2xl bg-[#ffffff] p-1.5 shadow-lift"><BrandLogo className="h-8 w-8" /></span><span className="text-xl font-semibold tracking-tight text-[#ffffff]">{brand}</span></Link>
         <div className="relative mt-auto max-w-md space-y-6">
           <h2 className="text-4xl font-semibold leading-tight tracking-tight text-[#ffffff]">Everything your company owns.<br /><span className="text-[#ffffffb3]">Who has it. When it renews.</span></h2>
           <ul className="space-y-3 text-sm text-[#ffffffcc]">

@@ -5,13 +5,14 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.api.deps import public_db
+from app.api.deps import platform_db
 from app.services import sso
 from app.services.throttle import limit
 
 router = APIRouter(prefix="/auth/sso", tags=["auth"])
-# Before sign-in: Microsoft sign-in is configured on the public (demo) workspace.
-DB = Depends(public_db)
+# Before sign-in: each workspace sets up its own Microsoft tenant; the person's email
+# (or a workspace link) says which one. The signed cookie keeps it for the callback.
+DB = Depends(platform_db)
 
 
 def _login_page(error: str | None = None, done: bool = False) -> RedirectResponse:
@@ -25,16 +26,18 @@ def _login_page(error: str | None = None, done: bool = False) -> RedirectRespons
 
 @router.get("/status")
 async def status(db: AsyncSession = DB):
-    """Public: which sign-in buttons the login page shows."""
-    return {"microsoft": (await sso.load(db)).ready}
+    """Public: which sign-in buttons the login page shows (Microsoft when any workspace uses it)."""
+    return {"microsoft": await sso.any_configured(db)}
 
 
 @router.get("/microsoft/start")
-async def microsoft_start(request: Request, db: AsyncSession = DB):
+async def microsoft_start(request: Request, email: str | None = None, workspace: str | None = None, db: AsyncSession = DB):
     ip = request.headers.get("x-real-ip") if get_settings().TRUST_PROXY_HEADERS else request.client.host
     await limit(db, f"sso-ip:{ip}", maximum=60)
     try:
-        url, cookie = await sso.start(db)
+        if not (email or workspace):
+            raise sso.SsoError("Enter your work email first, then choose Sign in with Microsoft.")
+        url, cookie = await sso.start(db, await sso.workspace_for(db, email=email, slug=workspace))
     except sso.SsoError as e:
         return _login_page(str(e))
     r = RedirectResponse(url, status_code=303)

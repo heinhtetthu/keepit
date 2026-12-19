@@ -132,11 +132,58 @@ def signing_key(jwks_uri: str, token: str):
 
 
 # ---------------------------------------------------------------- flow
-async def start(db: AsyncSession) -> tuple[str, str]:
-    """Returns (Microsoft authorize URL, signed cookie value)."""
+NOT_SET_UP = ("Sign in with Microsoft is not set up for this email. Sign in with your password, "
+              "or ask your administrator to turn it on in Settings > Single sign-on.")
+
+
+async def _usable(db: AsyncSession, workspace_id: int) -> bool:
+    """Microsoft sign-in is set up there, and the workspace's plan includes it."""
+    from app.db.session import use_workspace
+    from app.models.workspace import Workspace
+    from app.services import plans
+    ws = await db.get(Workspace, workspace_id)
+    if ws is None or ws.status != "active" or not plans.has_feature(plans.effective_plan(ws), "sso"):
+        return False
+    await use_workspace(db, workspace_id)
+    return (await load(db)).ready
+
+
+async def any_configured(db: AsyncSession) -> bool:
+    """Is Microsoft sign-in set up in any workspace? (The sign-in page shows the button then.)"""
+    from app.services.identity import system_scope
+    async with system_scope(db):
+        return bool(await db.scalar(select(func.count(SystemSetting.id)).where(
+            SystemSetting.key == "sso_ms_enabled", SystemSetting.value == "true", SystemSetting.workspace_id.is_not(None))))
+
+
+async def workspace_for(db: AsyncSession, *, email: str | None = None, slug: str | None = None) -> int:
+    """The workspace whose Microsoft tenant should sign this person in: the one named by
+    slug, or else the workspaces where the email has an active account and Microsoft
+    sign-in is on (the one they used most recently first)."""
+    from app.db.session import use_workspace
+    from app.models.workspace import Workspace
+    from app.services.identity import _same_email, system_scope
+    candidates: list[int] = []
+    async with system_scope(db):
+        if slug:
+            ws_id = await db.scalar(select(Workspace.id).where(func.lower(Workspace.slug) == slug.strip().lower()))
+            candidates = [ws_id] if ws_id else []
+        elif email and "@" in email:
+            candidates = list((await db.execute(select(User.workspace_id).where(
+                _same_email(email.strip()), User.is_active.is_(True), User.invitation_pending.is_(False),
+                User.support_for_id.is_(None)).order_by(User.last_login.desc().nulls_last()))).scalars())
+    for ws_id in candidates:
+        if await _usable(db, ws_id):
+            return ws_id
+    await use_workspace(db, None)
+    raise SsoError(NOT_SET_UP)
+
+
+async def start(db: AsyncSession, workspace_id: int) -> tuple[str, str]:
+    """Returns (Microsoft authorize URL, signed cookie value) for that workspace's tenant."""
+    if not await _usable(db, workspace_id):
+        raise SsoError(NOT_SET_UP)
     cfg = await load(db)
-    if not cfg.ready:
-        raise SsoError("Sign in with Microsoft is not set up.")
     meta = await discover(cfg.tenant_id)
     state, nonce, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
@@ -144,7 +191,7 @@ async def start(db: AsyncSession) -> tuple[str, str]:
         "client_id": cfg.client_id, "response_type": "code", "redirect_uri": redirect_uri(), "response_mode": "query",
         "scope": "openid email profile", "state": state, "nonce": nonce, "code_challenge": challenge,
         "code_challenge_method": "S256", "prompt": "select_account"})
-    return url, _sign({"s": state, "n": nonce, "v": verifier, "t": int(time.time())})
+    return url, _sign({"s": state, "n": nonce, "v": verifier, "t": int(time.time()), "w": workspace_id})
 
 
 async def finish(db: AsyncSession, code: str | None, state: str | None, cookie: str | None) -> User:
@@ -154,9 +201,10 @@ async def finish(db: AsyncSession, code: str | None, state: str | None, cookie: 
         raise SsoError("Your sign-in could not be verified. Please try again.")
     if not code:
         raise SsoError("Microsoft did not complete the sign-in.")
+    # The workspace the sign-in started for (signed into the cookie); from here on we work inside it.
+    if not isinstance(saved.get("w"), int) or not await _usable(db, saved["w"]):
+        raise SsoError(NOT_SET_UP)
     cfg = await load(db)
-    if not cfg.ready:
-        raise SsoError("Sign in with Microsoft is not set up.")
     meta = await discover(cfg.tenant_id)
     tokens = await exchange_code(meta["token_endpoint"], cfg, code, saved["v"])
     id_token = tokens.get("id_token")

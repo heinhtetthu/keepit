@@ -132,6 +132,8 @@ class CurrentUser(BaseModel):
     theme: str = "light"
     # Keepit staff: may open the platform console (only from the staff workspace).
     is_platform_admin: bool = False
+    # Keepit's owner: adds and removes platform admins.
+    is_platform_owner: bool = False
     # Set while Keepit staff work inside a customer's workspace: {staff_name, reason, expires_at, workspace_name}.
     support: dict | None = None
     # {record_type_id: 'view' | 'edit'}; None = every type with edit (system administrators).

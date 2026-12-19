@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from './store/auth'
 import api from './lib/api'
 import Layout from './components/Layout'
@@ -18,6 +18,7 @@ const EmployeeDetail = lazy(() => import('./pages/assets/EmployeeDetail'))
 const EmployeesPage = lazy(() => import('./pages/assets/EmployeesPage'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const Signup = lazy(() => import('./pages/Signup'))
+const Landing = lazy(() => import('./pages/Landing'))
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite'))
 const VerifyEmail = lazy(() => import('./pages/Signup').then((m) => ({ default: m.VerifyEmail })))
 const Records = lazy(() => import('./pages/Records'))
@@ -69,7 +70,9 @@ function AppShell() {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
-  if (!isAuthenticated) return <Navigate to="/login" replace />
+  const { pathname } = useLocation()
+  // Signed out: the front page is the public landing page; any app page asks you to sign in.
+  if (!isAuthenticated) return pathname === '/' ? <Landing /> : <Navigate to="/login" replace />
   return <>{children}</>
 }
 
@@ -147,6 +150,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/welcome" element={<Landing />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
           <Route index element={<HomeRedirect />} />

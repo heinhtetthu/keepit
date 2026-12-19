@@ -196,6 +196,42 @@
     "title": "AccessProfile",
     "type": "object"
    },
+   "AdminIn": {
+    "properties": {
+     "email": {
+      "maxLength": 255,
+      "minLength": 3,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "title": "Email",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "name"
+    ],
+    "title": "AdminIn",
+    "type": "object"
+   },
+   "AdminUpdate": {
+    "properties": {
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "is_active"
+    ],
+    "title": "AdminUpdate",
+    "type": "object"
+   },
    "AlertSettings": {
     "properties": {
      "bot_id": {
@@ -3257,6 +3293,11 @@
      "is_platform_admin": {
       "default": false,
       "title": "Is Platform Admin",
+      "type": "boolean"
+     },
+     "is_platform_owner": {
+      "default": false,
+      "title": "Is Platform Owner",
       "type": "boolean"
      },
      "is_superuser": {
@@ -9936,7 +9977,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.5.0"
+  "version": "3.6.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -13153,6 +13194,26 @@
     ]
    }
   },
+  "/api/v1/auth/signup/plans": {
+   "get": {
+    "description": "Public (landing and sign-up pages): what Free includes and what Pro costs, as set in the console.",
+    "operationId": "public_plans_api_v1_auth_signup_plans_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Public Plans",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
   "/api/v1/auth/sso/microsoft/callback": {
    "get": {
     "operationId": "microsoft_callback_api_v1_auth_sso_microsoft_callback_get",
@@ -13251,6 +13312,40 @@
   "/api/v1/auth/sso/microsoft/start": {
    "get": {
     "operationId": "microsoft_start_api_v1_auth_sso_microsoft_start_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "email",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Email"
+      }
+     },
+     {
+      "in": "query",
+      "name": "workspace",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Workspace"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -13259,6 +13354,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "summary": "Microsoft Start",
@@ -13269,7 +13374,7 @@
   },
   "/api/v1/auth/sso/status": {
    "get": {
-    "description": "Public: which sign-in buttons the login page shows.",
+    "description": "Public: which sign-in buttons the login page shows (Microsoft when any workspace uses it).",
     "operationId": "status_api_v1_auth_sso_status_get",
     "responses": {
      "200": {
@@ -16744,7 +16849,7 @@
   },
   "/api/v1/platform/admins": {
    "get": {
-    "description": "Keepit staff (added only from the server command line).",
+    "description": "Keepit staff. Keepit's owner adds and removes them here.",
     "operationId": "admins_api_v1_platform_admins_get",
     "responses": {
      "200": {
@@ -16762,6 +16867,189 @@
      }
     ],
     "summary": "Admins",
+    "tags": [
+     "platform"
+    ]
+   },
+   "post": {
+    "description": "Invite a new platform admin. The email must not be used anywhere in Keepit: staff\nnever belong to customer workspaces. They choose a password from the email link and\nset up an authenticator before the console opens.",
+    "operationId": "add_admin_api_v1_platform_admins_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Admin",
+    "tags": [
+     "platform"
+    ]
+   }
+  },
+  "/api/v1/platform/admins/{admin_id}": {
+   "delete": {
+    "description": "Withdraw an invitation nobody has accepted yet (accepted admins are switched off instead).",
+    "operationId": "cancel_admin_invite_api_v1_platform_admins__admin_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "admin_id",
+      "required": true,
+      "schema": {
+       "title": "Admin Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cancel Admin Invite",
+    "tags": [
+     "platform"
+    ]
+   },
+   "put": {
+    "description": "Switch a platform admin off (signed out at once, open support visits end) or back on.",
+    "operationId": "update_admin_api_v1_platform_admins__admin_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "admin_id",
+      "required": true,
+      "schema": {
+       "title": "Admin Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Admin",
+    "tags": [
+     "platform"
+    ]
+   }
+  },
+  "/api/v1/platform/admins/{admin_id}/resend": {
+   "post": {
+    "operationId": "resend_admin_invite_api_v1_platform_admins__admin_id__resend_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "admin_id",
+      "required": true,
+      "schema": {
+       "title": "Admin Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Resend Admin Invite",
     "tags": [
      "platform"
     ]

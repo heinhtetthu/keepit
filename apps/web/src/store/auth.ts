@@ -18,6 +18,8 @@ interface User {
   roles: string[]
   /** Keepit staff: may open the platform console. */
   is_platform_admin?: boolean
+  /** Keepit's owner: adds and removes platform admins. */
+  is_platform_owner?: boolean
   /** Set while Keepit staff work inside this workspace as support. */
   support?: { staff_name: string; reason: string; expires_at: string; workspace_name: string } | null
 }

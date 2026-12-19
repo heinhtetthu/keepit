@@ -242,14 +242,114 @@ async def leave_workspace(request: Request, response: Response, db: AsyncSession
     return _tokens(request, response, await auth_service.start_session(db, staff, "back from support"))
 
 
+def _admin_out(u: User, staff: User) -> dict:
+    return {"id": u.id, "name": u.name, "email": u.email, "username": u.username, "is_active": u.is_active,
+            "mfa": bool(u.mfa_secret), "last_login": u.last_login, "you": u.id == staff.id,
+            "is_owner": u.is_platform_owner, "invited": u.invitation_pending}
+
+
 @router.get("/admins")
 async def admins(db: AsyncSession = DB, staff=STAFF):
-    """Keepit staff (added only from the server command line)."""
+    """Keepit staff. Keepit's owner adds and removes them here."""
     rows = (await db.execute(select(User).where(
         User.workspace_id == staff.workspace_id, User.is_platform_admin.is_(True), User.support_for_id.is_(None))
-        .order_by(User.name))).scalars()
-    return [{"id": u.id, "name": u.name, "email": u.email, "username": u.username, "is_active": u.is_active,
-             "mfa": bool(u.mfa_secret), "last_login": u.last_login, "you": u.id == staff.id} for u in rows]
+        .order_by(User.is_platform_owner.desc(), User.name))).scalars()
+    return [_admin_out(u, staff) for u in rows]
+
+
+def _owner_only(staff: User) -> None:
+    if not staff.is_platform_owner:
+        raise ForbiddenException("Only Keepit's owner can add or remove platform admins")
+
+
+async def _staff_member(db: AsyncSession, staff: User, admin_id: int) -> User:
+    u = await db.get(User, admin_id)
+    if u is None or u.workspace_id != staff.workspace_id or not u.is_platform_admin or u.support_for_id is not None:
+        raise NotFoundException("Platform admin not found")
+    return u
+
+
+class AdminIn(BaseModel):
+    email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    name: str = Field(min_length=1, max_length=255)
+
+
+@router.post("/admins", status_code=201)
+async def add_admin(data: AdminIn, db: AsyncSession = DB, staff=STAFF):
+    """Invite a new platform admin. The email must not be used anywhere in Keepit: staff
+    never belong to customer workspaces. They choose a password from the email link and
+    set up an authenticator before the console opens."""
+    _owner_only(staff)
+    from app.services.audit import log_audit
+    from app.services.identity import _same_email
+    from app.services.signup import _username_from, send_invitation, unusable_password
+    email = data.email.strip().lower()
+    async with system_scope(db):
+        if (await db.scalar(select(func.count(User.id)).where(_same_email(email)))):
+            raise ConflictException("This email already uses Keepit. Platform admins need an email that is not in any workspace.")
+        base, n = _username_from(email), 1
+        username = base
+        while await db.scalar(select(func.count(User.id)).where(User.workspace_id == staff.workspace_id, func.lower(User.username) == username.lower())):
+            n += 1
+            username = f"{base}{n}"
+    u = User(email=email, username=username, name=data.name.strip(), hashed_password=unusable_password(),
+             is_superuser=True, is_platform_admin=True, invitation_pending=True)
+    db.add(u)
+    await db.flush()
+    await send_invitation(db, u, staff)
+    await log_audit(db, "platform.admin_add", "user", u.id, u.email, user_id=staff.id, details=f"Invited {u.name} as a platform admin")
+    return _admin_out(u, staff)
+
+
+@router.post("/admins/{admin_id}/resend")
+async def resend_admin_invite(admin_id: int, db: AsyncSession = DB, staff=STAFF):
+    _owner_only(staff)
+    from app.services.signup import send_invitation
+    u = await _staff_member(db, staff, admin_id)
+    if not u.invitation_pending:
+        raise ConflictException("They have already accepted")
+    await send_invitation(db, u, staff)
+    return _admin_out(u, staff)
+
+
+class AdminUpdate(BaseModel):
+    is_active: bool
+
+
+@router.put("/admins/{admin_id}")
+async def update_admin(admin_id: int, data: AdminUpdate, db: AsyncSession = DB, staff=STAFF):
+    """Switch a platform admin off (signed out at once, open support visits end) or back on."""
+    _owner_only(staff)
+    from app.services.audit import log_audit
+    u = await _staff_member(db, staff, admin_id)
+    if u.id == staff.id or u.is_platform_owner:
+        raise ConflictException("Keepit's owner cannot be switched off")
+    u.is_active = data.is_active
+    if not data.is_active:
+        u.session_version += 1
+        async with system_scope(db):
+            for row in (await db.execute(select(User).where(User.support_for_id == u.id))).scalars():
+                row.is_active, row.session_version = False, row.session_version + 1
+            await db.flush()
+    await log_audit(db, "platform.admin_update", "user", u.id, u.email, user_id=staff.id,
+                    details="Switched on" if data.is_active else "Switched off")
+    return _admin_out(u, staff)
+
+
+@router.delete("/admins/{admin_id}", status_code=204)
+async def cancel_admin_invite(admin_id: int, db: AsyncSession = DB, staff=STAFF):
+    """Withdraw an invitation nobody has accepted yet (accepted admins are switched off instead)."""
+    _owner_only(staff)
+    from sqlalchemy import delete
+    from app.models.credentials import PasswordResetToken
+    from app.services.audit import log_audit
+    u = await _staff_member(db, staff, admin_id)
+    if not u.invitation_pending:
+        raise ConflictException("They have accepted already; switch them off instead")
+    await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == u.id))
+    await log_audit(db, "platform.admin_remove", "user", u.id, u.email, user_id=staff.id, details="Invitation withdrawn")
+    await db.delete(u)
+    return Response(status_code=204)
 
 
 # ------------------------------------------------------------------ payments

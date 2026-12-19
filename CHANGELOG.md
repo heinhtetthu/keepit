@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.6.0 - 2026-12-19
+
+Keepit's owner runs the staff team, Microsoft sign-in works for every workspace, and Keepit's email sender stays private.
+
+### Added
+- Keepit owner: the first platform admin owns the whole system. Only they invite more platform admins from the console (Global settings > Platform admins), resend or withdraw an invitation, and switch staff off or on. A switched-off admin is signed out at once and their support visits end. New admins choose a password from the email link and set up an authenticator before the console opens.
+- Landing page (phase 6): signed-out visitors to `/` see what Keepit does, how it works, live pricing (the Pro price and Free limits set in the console), payment methods and an FAQ, with links to sign up and sign in. The sign-in pages' logo links back to it.
+- Sign in with Microsoft for every workspace: type your work email and choose Sign in with Microsoft. Keepit finds your workspace and uses its own Microsoft tenant. Settings > Single sign-on also gives each workspace a direct sign-in link.
+- `GET`/`POST /platform/admins`, `PUT`/`DELETE /platform/admins/{id}`, `POST /platform/admins/{id}/resend`; `/auth/sso/microsoft/start?email=…` or `?workspace=…`; public `GET /auth/signup/plans`.
+- Migration `0020_platform_owner`.
+
+### Fixed
+- Customers no longer see Keepit's own email sender (from the console or the server): Settings > Email and System health only say that Keepit's sender is used. Pro workspaces can still connect their own Resend account.
+- Microsoft sign-in no longer depends on the Demo workspace's settings, and it stops working when a workspace leaves Pro.
+
 ## 3.5.0 - 2026-12-19
 
 The console runs Keepit's own alerts, AI keys and Free plan; light/dark belongs to each person; Keepit's sender stays private.

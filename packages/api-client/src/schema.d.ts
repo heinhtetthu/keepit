@@ -876,6 +876,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/signup/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Plans
+         * @description Public (landing and sign-up pages): what Free includes and what Pro costs, as set in the console.
+         */
+        get: operations["public_plans_api_v1_auth_signup_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sso/microsoft/callback": {
         parameters: {
             query?: never;
@@ -919,7 +939,7 @@ export interface paths {
         };
         /**
          * Status
-         * @description Public: which sign-in buttons the login page shows.
+         * @description Public: which sign-in buttons the login page shows (Microsoft when any workspace uses it).
          */
         get: operations["status_api_v1_auth_sso_status_get"];
         put?: never;
@@ -1943,11 +1963,58 @@ export interface paths {
         };
         /**
          * Admins
-         * @description Keepit staff (added only from the server command line).
+         * @description Keepit staff. Keepit's owner adds and removes them here.
          */
         get: operations["admins_api_v1_platform_admins_get"];
         put?: never;
+        /**
+         * Add Admin
+         * @description Invite a new platform admin. The email must not be used anywhere in Keepit: staff
+         *     never belong to customer workspaces. They choose a password from the email link and
+         *     set up an authenticator before the console opens.
+         */
+        post: operations["add_admin_api_v1_platform_admins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/admins/{admin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Admin
+         * @description Switch a platform admin off (signed out at once, open support visits end) or back on.
+         */
+        put: operations["update_admin_api_v1_platform_admins__admin_id__put"];
         post?: never;
+        /**
+         * Cancel Admin Invite
+         * @description Withdraw an invitation nobody has accepted yet (accepted admins are switched off instead).
+         */
+        delete: operations["cancel_admin_invite_api_v1_platform_admins__admin_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/admins/{admin_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend Admin Invite */
+        post: operations["resend_admin_invite_api_v1_platform_admins__admin_id__resend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4209,6 +4276,18 @@ export interface components {
              */
             workspace_admin: boolean;
         };
+        /** AdminIn */
+        AdminIn: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+        };
+        /** AdminUpdate */
+        AdminUpdate: {
+            /** Is Active */
+            is_active: boolean;
+        };
         /** AlertSettings */
         AlertSettings: {
             /** Bot Id */
@@ -5079,6 +5158,11 @@ export interface components {
              * @default false
              */
             is_platform_admin: boolean;
+            /**
+             * Is Platform Owner
+             * @default false
+             */
+            is_platform_owner: boolean;
             /** Is Superuser */
             is_superuser: boolean;
             /**
@@ -8908,6 +8992,26 @@ export interface operations {
             };
         };
     };
+    public_plans_api_v1_auth_signup_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     microsoft_callback_api_v1_auth_sso_microsoft_callback_get: {
         parameters: {
             query?: {
@@ -8944,7 +9048,10 @@ export interface operations {
     };
     microsoft_start_api_v1_auth_sso_microsoft_start_get: {
         parameters: {
-            query?: never;
+            query?: {
+                email?: string | null;
+                workspace?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8958,6 +9065,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11018,6 +11134,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    add_admin_api_v1_platform_admins_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_admin_api_v1_platform_admins__admin_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admin_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_admin_invite_api_v1_platform_admins__admin_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admin_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_admin_invite_api_v1_platform_admins__admin_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admin_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

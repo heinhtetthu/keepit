@@ -326,8 +326,8 @@ class EmailTestIn(BaseModel):
 
 def _email_view(cfg, user) -> dict:
     """Keepit's own sender (console or server) is never shown to customers: not its key, not its address."""
-    hidden = cfg.source in ("platform", "env") and not user.is_platform_admin
-    return {"configured": cfg.ready, "source": cfg.source, "from_email": None if hidden else (cfg.from_email or None),
+    hidden = cfg.source in ("platform", "environment") and not user.is_platform_admin
+    return {"configured": cfg.ready, "source": "platform" if hidden else cfg.source, "from_email": None if hidden else (cfg.from_email or None),
             "has_key": bool(cfg.api_key) and not hidden,
             "key_hint": f"...{cfg.api_key[-4:]}" if cfg.api_key and len(cfg.api_key) > 8 and not hidden else None}
 
@@ -386,10 +386,16 @@ class SsoSettingsIn(BaseModel):
 
 
 async def _sso_view(db) -> dict:
+    from app.core.config import get_settings
+    from app.db.session import current_workspace_id
+    from app.models.workspace import Workspace
     from app.services import sso
     cfg = await sso.load(db)
+    ws = await db.get(Workspace, current_workspace_id(db))
+    # A link straight to this workspace's Microsoft sign-in (people can also just type their email).
+    link = f"{get_settings().FRONTEND_URL.rstrip('/')}/login?workspace={ws.slug}" if ws else None
     return {"enabled": cfg.enabled, "ready": cfg.ready, "tenant_id": cfg.tenant_id or None, "client_id": cfg.client_id or None,
-            "has_secret": bool(cfg.client_secret), "redirect_uri": sso.redirect_uri()}
+            "has_secret": bool(cfg.client_secret), "redirect_uri": sso.redirect_uri(), "sign_in_link": link}
 
 
 @router.get("/settings/sso")

@@ -144,15 +144,6 @@ def has_permission(user: User, permission: str) -> bool:
     return user.is_superuser or permission in user.permissions
 
 
-async def public_db(db: AsyncSession = Depends(get_db, scope="function")) -> AsyncSession:
-    """Session for pages shown before sign-in (login branding, SSO): scoped to
-    the platform's public workspace, never to every workspace."""
-    from app.db.session import use_workspace
-    from app.models.workspace import DEMO_WORKSPACE_ID
-    await use_workspace(db, DEMO_WORKSPACE_ID)
-    return db
-
-
 async def staff_workspace_id(db: AsyncSession) -> int | None:
     """Keepit's own (internal) workspace: it holds the platform-wide settings
     (sign-in page branding, Keepit's email sender and staff alerts)."""
