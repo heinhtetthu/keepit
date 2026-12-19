@@ -199,17 +199,17 @@ function EmployeeDirectory() {
               <option value="">Business unit…</option>
               {businessUnits.map((b) => <option key={b.id} value={b.name}>{b.name}</option>)}
             </Select>
-            <Button size="sm" variant="outline" disabled={!bulkBu || bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, business_units: [bulkBu] })}>Set</Button>
+            <Button size="sm" variant="outline" disabled={!bulkBu || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, business_units: [bulkBu] })}>Set</Button>
           </div>
           <div className="flex items-center gap-1">
             <Select className="h-8 max-w-[150px] text-xs" value={bulkDept} onChange={(e) => setBulkDept(e.target.value)} aria-label="Department to set">
               <option value="">Department…</option>
               {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
             </Select>
-            <Button size="sm" variant="outline" disabled={!bulkDept || bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, department: bulkDept })}>Set</Button>
+            <Button size="sm" variant="outline" disabled={!bulkDept || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, department: bulkDept })}>Set</Button>
           </div>
-          <Button size="sm" variant="outline" disabled={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: true })}>Activate</Button>
-          <Button size="sm" variant="outline" disabled={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: false })}>Deactivate</Button>
+          <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: true })}>Activate</Button>
+          <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: false })}>Deactivate</Button>
           <Button size="sm" variant="outline" className="text-red-600 hover:bg-red-50" disabled={bulkDelete.isPending}
             onClick={() => confirm('Delete employees', `Delete ${plural(selected.length, 'selected employee')}? Existing assignment history keeps the name snapshots.`,
               () => bulkDelete.mutateAsync(selected).then((d) => { invalidate(); setSelected([]); toast.success(`Deleted ${plural(d.deleted, 'employee')}`) }), 'Delete')}>

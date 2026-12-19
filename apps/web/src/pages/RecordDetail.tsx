@@ -467,7 +467,7 @@ function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, cur
       title="Record a renewal"
       subtitle={record.name}
       onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!form.new_date || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Renew'}</Button></>}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!form.new_date || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Renew'}</Button></>}
     >
       <div className="space-y-4">
         {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
@@ -526,7 +526,7 @@ function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: n
   }
   return (
     <Modal title="Correct renewal entry" onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="renewal-fix" disabled={save.isPending}>Save</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="renewal-fix" loading={save.isPending}>Save</Button></>}>
       <form id="renewal-fix" onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {error && <div className="sm:col-span-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
         <label className="space-y-1"><span className="text-sm font-medium">New expiry</span><Input type="date" name="new_date" defaultValue={renewal.new_date} required /></label>
@@ -560,7 +560,7 @@ function AssignmentCorrection({ recordId, entry, onClose, onDone }: { recordId: 
   }
   return (
     <Modal title="Correct history entry" onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="assignment-fix" disabled={save.isPending}>Save</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="assignment-fix" loading={save.isPending}>Save</Button></>}>
       <form id="assignment-fix" onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {error && <div className="sm:col-span-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
         <label className="space-y-1"><span className="text-sm font-medium">Holder</span><Input name="employee_name" defaultValue={entry.employee_name} /></label>

@@ -259,7 +259,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal size="lg" title="Import assets from CSV" onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!rows.length || m.isPending} onClick={() => m.mutate(rows, {
+      <Button disabled={!rows.length || m.isPending} loading={m.isPending} onClick={() => m.mutate(rows, {
         onSuccess: (r) => { toast.success(`Imported ${r.created} asset(s)${r.skipped ? `, skipped ${r.skipped} duplicate serial(s)` : ''}`); onClose() },
         onError: (e) => toast.error(errorMessage(e)),
       })}>{m.isPending ? 'Importing…' : `Import ${rows.length || ''}`}</Button>
@@ -288,7 +288,7 @@ function BulkEditDialog({ ids, onClose }: { ids: number[]; onClose: () => void }
   return (
     <Modal title={`Edit ${ids.length} asset(s)`} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!Object.values(f).some(Boolean) || m.isPending} onClick={() => m.mutate(undefined, { onSuccess: () => { toast.success('Assets updated'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Apply</Button>
+      <Button disabled={!Object.values(f).some(Boolean) || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, { onSuccess: () => { toast.success('Assets updated'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Apply</Button>
     </>}>
       <div className="space-y-3">
         <p className="text-sm text-gray-500">Only the fields you fill in are changed.</p>

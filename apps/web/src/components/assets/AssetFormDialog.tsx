@@ -70,7 +70,7 @@ export default function AssetFormDialog({ asset, onClose, onSaved }: { asset?: A
   return (
     <Modal size="lg" title={asset ? 'Edit asset' : `Add ${form.asset_type || 'asset'}`} subtitle={asset?.display_name} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!form.asset_type || save.isPending} onClick={() => save.mutate(undefined, {
+      <Button disabled={!form.asset_type || save.isPending} loading={save.isPending} onClick={() => save.mutate(undefined, {
         onSuccess: (a) => { toast.success(asset ? 'Asset updated' : 'Asset added'); onSaved?.(a); onClose() },
         onError: (e) => toast.error(errorMessage(e)),
       })}>{save.isPending ? 'Saving…' : asset ? 'Save changes' : 'Add asset'}</Button>

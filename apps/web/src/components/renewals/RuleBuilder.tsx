@@ -175,7 +175,7 @@ export default function RuleBuilder({ recordType, rules }: { recordType: RecordT
       {deleting && (
         <Modal size="sm" title="Delete reminder" onClose={() => setDeleting(null)} footer={<>
           <Button variant="outline" onClick={() => setDeleting(null)}>Cancel</Button>
-          <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(deleting.id)}>{remove.isPending ? 'Deleting…' : 'Delete'}</Button>
+          <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate(deleting.id)}>{remove.isPending ? 'Deleting…' : 'Delete'}</Button>
         </>}>
           <p className="text-sm text-gray-600">Delete the "{intervalLabel(deleting.days_before).toLowerCase()}" reminder for {recordType.name}? Its send history is removed too. To stop it for a while, pause it instead.</p>
         </Modal>

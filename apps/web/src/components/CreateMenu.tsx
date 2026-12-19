@@ -20,8 +20,8 @@ export const useCreateMenu = create<{ open: boolean; setOpen: (v: boolean) => vo
 type Action = { key: string; group: 'Records' | 'Assets' | 'People & documents'; title: string; hint: string; icon: ReactNode; run: () => void }
 type Pending = { kind: 'record'; type: RecordType } | { kind: 'asset' | 'borrow' | 'employee' | 'upload' } | { kind: 'repair' | 'maintenance' }
 
-/** Global Create: every "new thing" in one searchable sheet (press C anywhere). */
-export default function CreateMenu() {
+/** The create menu. Opens with C anywhere in the app (outside text fields), the dashboard's Create button, or the mobile + button. */
+export default function CreateMenu({ enabled = true }: { enabled?: boolean }) {
   const { open, setOpen } = useCreateMenu()
   const has = useAuthStore((s) => s.hasPermission)
   const navigate = useNavigate()
@@ -33,12 +33,12 @@ export default function CreateMenu() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (e.key.toLowerCase() !== 'c' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea,[contenteditable="true"],[role="dialog"]')) return
+      if (!enabled || e.repeat || e.key.toLowerCase() !== 'c' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea,[contenteditable="true"],[role="dialog"]')) return
       e.preventDefault(); setOpen(true)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [setOpen])
+  }, [setOpen, enabled])
 
   const actions = useMemo<Action[]>(() => {
     const go = (p: Pending) => () => { setOpen(false); setPending(p) }

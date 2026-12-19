@@ -52,7 +52,7 @@ export default function OffboardDialog({ employee, onClose }: { employee: Employ
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" disabled={isLoading || release.isPending || (!count && !deactivate)} onClick={() => release.mutate()}>
+          <Button variant="destructive" disabled={isLoading || release.isPending || (!count && !deactivate)} loading={release.isPending} onClick={() => release.mutate()}>
             {release.isPending ? 'Working…' : count ? `Unassign ${count} seat${count === 1 ? '' : 's'}` : 'Deactivate'}
           </Button>
         </>

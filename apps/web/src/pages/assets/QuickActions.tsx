@@ -87,7 +87,7 @@ function QuickAssign({ preselected }: { preselected: number[] }) {
     <>
       <Card className="shrink-0"><CardContent className="flex flex-wrap items-end gap-3 p-4">
         <Field label="Employee" className="min-w-[240px] flex-1"><EmployeePicker value={employeeId} onChange={setEmployeeId} /></Field>
-        <Button disabled={!employeeId || !picked.length || m.isPending} onClick={() => m.mutate(undefined, {
+        <Button disabled={!employeeId || !picked.length || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
           onSuccess: (r) => { toast.success(`Assigned ${r.updated} asset(s)`); setPicked([]) }, onError: (e) => toast.error(errorMessage(e)),
         })}>Assign {picked.length || ''} asset(s)</Button>
       </CardContent></Card>
@@ -122,7 +122,7 @@ function Reassign() {
           <Field label="From"><EmployeePicker includeInactive value={from} onChange={(v) => { setFrom(v); setPicked([]); t.setPage(1) }} /></Field>
           <ArrowRight className="mx-auto mb-3 hidden h-4 w-4 text-gray-400 sm:block" />
           <Field label="To (empty = unassign)"><EmployeePicker value={to} onChange={setTo} /></Field>
-          <Button disabled={!picked.length || from === to || m.isPending} onClick={() => m.mutate(undefined, {
+          <Button disabled={!picked.length || from === to || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
             onSuccess: (r) => { toast.success(`Moved ${r.updated} asset(s)`); setPicked([]) }, onError: (e) => toast.error(errorMessage(e)),
           })}>{to ? 'Transfer' : 'Unassign'} {picked.length || ''} asset(s)</Button>
         </div>
@@ -167,7 +167,7 @@ function Offboard() {
         {check('deactivate', 'Deactivate employee and set resignation date', null, can('employee.manage'))}
         {data.assets.length > 0 && <p className="text-xs text-gray-500">Assets: {data.assets.map((a) => a.display_name).join(', ')}</p>}
       </div>}
-      <div className="flex justify-end"><Button variant="destructive" disabled={!employeeId || m.isPending} onClick={() => m.mutate(undefined, {
+      <div className="flex justify-end"><Button variant="destructive" disabled={!employeeId || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
         onSuccess: (r) => { toast.success(`Offboarded: ${r.assets_returned} asset(s) returned, ${r.borrows_closed} borrow(s) closed, ${r.seats_released} seat(s) released`); setEmployeeId(null) },
         onError: (e) => toast.error(errorMessage(e)),
       })}><Check className="mr-1.5 h-4 w-4" />Complete offboarding</Button></div>

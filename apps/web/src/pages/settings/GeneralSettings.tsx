@@ -32,7 +32,7 @@ export default function GeneralSettings() {
     <div className="space-y-4">
       <form onSubmit={(e) => { e.preventDefault(); save.mutate({ app_name: values.app_name.trim(), timezone: values.timezone.trim() }) }}>
         <Panel icon={Building2} title="Workspace" description="Applies to everyone in this workspace."
-          footer={canEdit ? <Button type="submit" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button> : undefined}>
+          footer={canEdit ? <Button type="submit" disabled={!dirty || save.isPending} loading={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button> : undefined}>
           {msg && <div className="mb-4"><Notice ok={msg.ok}>{msg.text}</Notice></div>}
           <Rows>
             <Row label="Workspace name" hint="Shown in the sidebar and in the emails Keepit sends for this workspace.">

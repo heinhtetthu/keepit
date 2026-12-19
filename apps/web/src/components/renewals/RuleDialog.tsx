@@ -70,7 +70,7 @@ export default function RuleDialog({ recordType, rule, existingDays, onClose, on
   return (
     <Modal size="lg" title={rule ? 'Edit reminder' : 'New reminder'} subtitle={recordType.name} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!validDays || dupe || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : rule ? 'Save reminder' : 'Add reminder'}</Button>
+      <Button disabled={!validDays || dupe || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : rule ? 'Save reminder' : 'Add reminder'}</Button>
     </>}>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div className="min-w-0 space-y-4">

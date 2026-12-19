@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     # Owner connection for migrations. Unset = DATABASE_URL. In Docker the API and
     # worker use the limited keepit_app role (row-level security applies to it).
     MIGRATION_DATABASE_URL: str = ""
+    # Connections per API process: pool + overflow. Keep (pool + overflow) x WEB_CONCURRENCY
+    # (plus the worker's) under Postgres max_connections (100 by default).
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_RECYCLE_SECONDS: int = 1800
     # Password for the keepit_app role; migrations create/refresh the role when set.
     APP_DB_PASSWORD: str = ""
 

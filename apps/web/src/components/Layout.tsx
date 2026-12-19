@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Database, RefreshCw, FileBarChart, Bell, Settings, ScrollText, BookOpen,
@@ -15,6 +15,7 @@ import ThemeToggle from './ThemeToggle'
 import AssistantChat from './AssistantChat'
 import ForcePasswordChange from './ForcePasswordChange'
 import ErrorBoundary from './ErrorBoundary'
+import { PageLoader } from './Progress'
 import ConnectionBanner from './ConnectionBanner'
 import UpgradeDialog from './UpgradeDialog'
 import { CreateWorkspaceDialog } from './WorkspaceSwitcher'
@@ -103,16 +104,6 @@ export default function Layout() {
         {!rail && <span className="truncate text-[17px] font-semibold tracking-tight text-sidebar-foreground">{brand}</span>}
         <button className="ml-auto rounded-lg p-1.5 text-sidebar-muted hover:bg-sidebar-hover lg:hidden" onClick={() => setDrawer(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
       </div>
-      {canCreate && (
-        <div className={cn('px-3 pb-3', rail && 'px-2')}>
-          <button onClick={() => openCreate(true)} title="Create (C)"
-            className={cn('press group flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary font-medium text-primary-foreground shadow-[0_6px_20px_-6px_hsl(var(--primary)/0.7)] hover:bg-primary/90',
-              rail ? 'px-0' : 'px-3 text-sm')}>
-            <Plus className="h-[18px] w-[18px] transition-transform duration-300 group-hover:rotate-90" />
-            {!rail && <><span>Create</span><kbd className="ml-auto rounded border border-current/30 px-1.5 text-[10px] font-medium opacity-70">C</kbd></>}
-          </button>
-        </div>
-      )}
       <nav className={cn('flex-1 space-y-5 overflow-y-auto px-3 pb-4', rail && 'px-2')}>
         {groups.map((g) => (
           <div key={g.label ?? 'top'} className="space-y-0.5">
@@ -167,7 +158,7 @@ export default function Layout() {
 
         <main className="flex-1 overflow-auto">
           <div key={location.pathname} className="page-enter mx-auto w-full max-w-[1400px] p-4 pb-28 sm:p-6 lg:pb-8">
-            <ErrorBoundary resetKey={location.pathname}>{lock ? <LockedWorkspace lock={lock} /> : <Outlet />}</ErrorBoundary>
+            <ErrorBoundary resetKey={location.pathname}>{lock ? <LockedWorkspace lock={lock} /> : <Suspense fallback={<PageLoader />}><Outlet /></Suspense>}</ErrorBoundary>
           </div>
           <Toaster />
         </main>
@@ -189,7 +180,7 @@ export default function Layout() {
         </div>
       </nav>
 
-      <CreateMenu />
+      <CreateMenu enabled={canCreate} />
       <AssistantChat key={user?.id} />
       <ForcePasswordChange />
     </div>

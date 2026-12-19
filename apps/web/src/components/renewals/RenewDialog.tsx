@@ -46,7 +46,7 @@ export default function RenewDialog({ item, onClose, onDone }: { item: UpcomingI
   return (
     <Modal title="Renew" subtitle={item.name} size="sm" onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!newDate || newDate <= item.expiry_date || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Renew'}</Button>
+      <Button disabled={!newDate || newDate <= item.expiry_date || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Renew'}</Button>
     </>}>
       <div className="space-y-4">
         {error && <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}

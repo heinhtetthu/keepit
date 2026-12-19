@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
+import { lazyPage } from '../components/Progress'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeftRight, FileUp, Handshake, Plus } from 'lucide-react'
 import { useAuthStore } from '../store/auth'
 import { useCreateMenu } from '../components/CreateMenu'
-const Dashboard = lazy(() => import('./Dashboard'))
-const AssetDashboard = lazy(() => import('../components/assets/AssetDashboard'))
+const Dashboard = lazyPage(() => import('./Dashboard'))
+const AssetDashboard = lazyPage(() => import('../components/assets/AssetDashboard'))
 
 function greeting() {
   const h = new Date().getHours()

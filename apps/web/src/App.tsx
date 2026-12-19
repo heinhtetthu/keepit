@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from './store/auth'
 import api from './lib/api'
@@ -6,33 +6,34 @@ import Layout from './components/Layout'
 import ActivityLayout from './components/ActivityLayout'
 import Login from './pages/Login'
 import { BrandingEffect } from './lib/branding'
-const Home = lazy(() => import('./pages/Home'))
-const Platform = lazy(() => import('./pages/platform/Platform'))
-const PlatformLayout = lazy(() => import('./components/PlatformLayout'))
-const Assets = lazy(() => import('./pages/assets/Assets'))
-const AssetDetail = lazy(() => import('./pages/assets/AssetDetail'))
-const ITLogs = lazy(() => import('./pages/assets/ITLogs'))
-const QuickActions = lazy(() => import('./pages/assets/QuickActions'))
-const Documents = lazy(() => import('./pages/assets/Documents'))
-const EmployeeDetail = lazy(() => import('./pages/assets/EmployeeDetail'))
-const EmployeesPage = lazy(() => import('./pages/assets/EmployeesPage'))
-const ResetPassword = lazy(() => import('./pages/ResetPassword'))
-const Signup = lazy(() => import('./pages/Signup'))
-const Landing = lazy(() => import('./pages/Landing'))
-const AcceptInvite = lazy(() => import('./pages/AcceptInvite'))
-const VerifyEmail = lazy(() => import('./pages/Signup').then((m) => ({ default: m.VerifyEmail })))
-const Records = lazy(() => import('./pages/Records'))
-const RecordDetail = lazy(() => import('./pages/RecordDetail'))
-const Renewals = lazy(() => import('./pages/Renewals'))
-const AutoRenewalLog = lazy(() => import('./pages/AutoRenewalLog'))
-const Reports = lazy(() => import('./pages/reports/Reports'))
-const Notifications = lazy(() => import('./pages/Notifications'))
-const RecordTypes = lazy(() => import('./pages/RecordTypes'))
-const AuditLogs = lazy(() => import('./pages/AuditLogs'))
-const Settings = lazy(() => import('./pages/Settings'))
-const NotFound = lazy(() => import('./pages/NotFound'))
-const SystemGuide = lazy(() => import('./pages/SystemGuide'))
-const Trash = lazy(() => import('./pages/Trash'))
+import { AppLoader, TopProgress, lazyPage } from './components/Progress'
+const Home = lazyPage(() => import('./pages/Home'))
+const Platform = lazyPage(() => import('./pages/platform/Platform'))
+const PlatformLayout = lazyPage(() => import('./components/PlatformLayout'))
+const Assets = lazyPage(() => import('./pages/assets/Assets'))
+const AssetDetail = lazyPage(() => import('./pages/assets/AssetDetail'))
+const ITLogs = lazyPage(() => import('./pages/assets/ITLogs'))
+const QuickActions = lazyPage(() => import('./pages/assets/QuickActions'))
+const Documents = lazyPage(() => import('./pages/assets/Documents'))
+const EmployeeDetail = lazyPage(() => import('./pages/assets/EmployeeDetail'))
+const EmployeesPage = lazyPage(() => import('./pages/assets/EmployeesPage'))
+const ResetPassword = lazyPage(() => import('./pages/ResetPassword'))
+const Signup = lazyPage(() => import('./pages/Signup'))
+const Landing = lazyPage(() => import('./pages/Landing'))
+const AcceptInvite = lazyPage(() => import('./pages/AcceptInvite'))
+const VerifyEmail = lazyPage(() => import('./pages/Signup').then((m) => ({ default: m.VerifyEmail })))
+const Records = lazyPage(() => import('./pages/Records'))
+const RecordDetail = lazyPage(() => import('./pages/RecordDetail'))
+const Renewals = lazyPage(() => import('./pages/Renewals'))
+const AutoRenewalLog = lazyPage(() => import('./pages/AutoRenewalLog'))
+const Reports = lazyPage(() => import('./pages/reports/Reports'))
+const Notifications = lazyPage(() => import('./pages/Notifications'))
+const RecordTypes = lazyPage(() => import('./pages/RecordTypes'))
+const AuditLogs = lazyPage(() => import('./pages/AuditLogs'))
+const Settings = lazyPage(() => import('./pages/Settings'))
+const NotFound = lazyPage(() => import('./pages/NotFound'))
+const SystemGuide = lazyPage(() => import('./pages/SystemGuide'))
+const Trash = lazyPage(() => import('./pages/Trash'))
 
 function AuthBootstrap({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -144,7 +145,8 @@ export default function App() {
   return (
     <AuthBootstrap>
       <BrandingEffect />
-      <Suspense fallback={<div role="status" className="flex h-40 items-center justify-center"><div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-primary" /></div>}>
+      <TopProgress />
+      <Suspense fallback={<AppLoader />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />

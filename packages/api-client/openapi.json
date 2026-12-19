@@ -9977,7 +9977,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.9.1"
+  "version": "3.10.0"
  },
  "openapi": "3.1.0",
  "paths": {

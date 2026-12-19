@@ -114,4 +114,6 @@
 @keyframes tour-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* Landing call-to-action: screens drift gently. */
+@keyframes progress-shine { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+@keyframes progress-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
 @keyframes landing-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }

@@ -459,7 +459,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
           footer={
             <>
               <Button variant="outline" onClick={() => setSavingView(false)}>Cancel</Button>
-              <Button disabled={!viewName.trim() || saveView.isPending} onClick={() => saveView.mutate(viewName.trim())}>Save</Button>
+              <Button disabled={!viewName.trim() || saveView.isPending} loading={saveView.isPending} onClick={() => saveView.mutate(viewName.trim())}>Save</Button>
             </>
           }
         >

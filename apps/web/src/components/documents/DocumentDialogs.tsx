@@ -24,7 +24,7 @@ export function UploadDialog({ link, onClose, onUploaded }: { link?: EntityRef; 
   return (
     <Modal title="Upload document" onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!file || m.isPending} onClick={() => m.mutate(undefined, {
+      <Button disabled={!file || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
         onSuccess: (d) => { toast.success('Document uploaded'); onUploaded?.(d); onClose() }, onError: (e) => toast.error(errorMessage(e)),
       })}><Upload className="mr-1.5 h-4 w-4" />{m.isPending ? 'Uploading…' : 'Upload'}</Button>
     </>}>

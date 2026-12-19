@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useMemo, useState, type ReactNode } from 'react'
+import { lazyPage } from '../../components/Progress'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useRememberedParams, useSessionState } from '@/lib/session-state'
 import { useQuery } from '@tanstack/react-query'
@@ -18,7 +19,7 @@ import {
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 import type { RenewalSection } from './RenewalReports'
-const RenewalReports = lazy(() => import('./RenewalReports'))
+const RenewalReports = lazyPage(() => import('./RenewalReports'))
 
 type ReportDef = { key: string; group: 'Assets' | 'Renewals'; title: string; description: string; icon: typeof Laptop; permission: string; dated?: boolean }
 

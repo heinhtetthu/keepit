@@ -7,9 +7,13 @@ let refreshPromise: Promise<string> | null = null
 const api = axios.create({
   baseURL: '/api/v1',
   headers: { 'X-Renewly-Client': 'browser' },
+  // A request that hangs is reported (and retried by React Query) instead of spinning forever.
+  timeout: 60_000,
 })
 
 api.interceptors.request.use((config) => {
+  // Uploads and imports can be large on a slow connection.
+  if (config.data instanceof FormData) config.timeout = 10 * 60_000
   const token = localStorage.getItem('access_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

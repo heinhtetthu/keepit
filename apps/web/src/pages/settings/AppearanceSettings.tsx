@@ -74,7 +74,7 @@ function BrandingCard() {
             {url ? <img src={url} alt="" className="max-h-[80%] max-w-[80%] object-contain" /> : kind === 'logo' ? <BrandLogo className="h-10 w-10" /> : <img src="/favicon.svg" alt="" className="h-6 w-6" />}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={upload.isPending} onClick={() => ref.current?.click()}><Upload className="h-4 w-4" />Upload</Button>
+            <Button type="button" variant="outline" size="sm" loading={upload.isPending} onClick={() => ref.current?.click()}><Upload className="h-4 w-4" />Upload</Button>
             {url && <Button type="button" variant="ghost" size="sm" onClick={() => remove.mutate(kind)}>Use default</Button>}
           </div>
           <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,.ico" className="hidden"
@@ -103,7 +103,7 @@ function BrandingCard() {
                 <input type="color" value={valid ? current : DEFAULT_PRIMARY} onChange={(e) => pick(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Custom colour" />
               </label>
               <Input className="w-32 font-mono uppercase" value={current} maxLength={7} onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`; setColor(v); preview(v) }} />
-              <Button type="button" size="sm" disabled={!dirty || !valid || saveColor.isPending} onClick={() => saveColor.mutate(current)}>Save colour</Button>
+              <Button type="button" size="sm" disabled={!dirty || !valid || saveColor.isPending} loading={saveColor.isPending} onClick={() => saveColor.mutate(current)}>Save colour</Button>
               {dirty && <Button type="button" variant="ghost" size="sm" onClick={() => { setColor(null); preview(data?.primary_color ?? DEFAULT_PRIMARY) }}>Cancel</Button>}
               {!dirty && (data?.primary_color ?? DEFAULT_PRIMARY) !== DEFAULT_PRIMARY && <Button type="button" variant="ghost" size="sm" onClick={() => { pick(DEFAULT_PRIMARY); saveColor.mutate(DEFAULT_PRIMARY) }}>Reset to default</Button>}
             </div>

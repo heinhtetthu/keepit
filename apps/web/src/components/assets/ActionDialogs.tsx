@@ -24,9 +24,9 @@ export function AssignDialog({ asset, onClose }: { asset: Asset; onClose: () => 
   const m = useAssetMutation((a, unassign: boolean) => a.assets.assign(asset.id, { employee_id: unassign ? null : employeeId, effective_date: date, remark: remark || undefined }))
   return (
     <Modal title={asset.employee ? 'Reassign or unassign' : 'Assign asset'} subtitle={asset.display_name} onClose={onClose} footer={<>
-      {asset.employee && <Button variant="outline" className="mr-auto" disabled={m.isPending} onClick={() => m.mutate(true, done('Asset unassigned', onClose))}>Unassign</Button>}
+      {asset.employee && <Button variant="outline" className="mr-auto" loading={m.isPending} onClick={() => m.mutate(true, done('Asset unassigned', onClose))}>Unassign</Button>}
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!employeeId || m.isPending} onClick={() => m.mutate(false, done('Asset assigned', onClose))}>Assign</Button>
+      <Button disabled={!employeeId || m.isPending} loading={m.isPending} onClick={() => m.mutate(false, done('Asset assigned', onClose))}>Assign</Button>
     </>}>
       <div className="space-y-3">
         {asset.employee && <p className="text-sm text-gray-600">Currently held by <b>{asset.employee.name}</b>.</p>}
@@ -54,7 +54,7 @@ export function RepairDialog({ asset, repair, onClose }: { asset: Pick<Asset, 'i
   return (
     <Modal title={repair ? 'Edit repair' : 'Log repair'} subtitle={asset.display_name} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!f.issue.trim() || m.isPending} onClick={() => m.mutate(undefined, {
+      <Button disabled={!f.issue.trim() || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
         onSuccess: (saved) => {
           toast.success(repair ? 'Repair updated' : 'Repair logged')
           // A loaner was lent while this device was away: remind to collect it now the repair is done.
@@ -99,7 +99,7 @@ export function MaintenanceDialog({ asset, entry, onClose }: { asset: Pick<Asset
   return (
     <Modal size="lg" title={entry ? 'Edit maintenance' : 'Log maintenance'} subtitle={asset.display_name} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={m.isPending} onClick={() => m.mutate(undefined, done('Maintenance saved', onClose))}>Save</Button>
+      <Button loading={m.isPending} onClick={() => m.mutate(undefined, done('Maintenance saved', onClose))}>Save</Button>
     </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="Date" required><Input type="date" value={f.maintenance_date} onChange={(e) => setF({ ...f, maintenance_date: e.target.value })} /></Field>
@@ -217,7 +217,7 @@ export function ReturnDialog({ borrow, onClose }: { borrow: Pick<Borrow, 'id' | 
   return (
     <Modal title="Return item" subtitle={`${borrow.item_name} · ${borrow.borrower_name}`} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!!error || m.isPending} onClick={() => m.mutate(undefined, done('Marked returned', onClose))}>Mark returned</Button>
+      <Button disabled={!!error || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, done('Marked returned', onClose))}>Mark returned</Button>
     </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Returned on" required hint={`Borrowed ${formatDate(borrow.borrowed_date)}`}>

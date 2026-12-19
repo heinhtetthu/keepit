@@ -10,14 +10,32 @@ import '@fontsource-variable/inter'
 import './index.css'
 import './store/theme'
 
+// Retry only what a retry can fix: no connection, a timeout, or the server briefly unavailable.
+// A 4xx (not allowed, not found, invalid) is an answer, so it is shown at once.
+const retryable = (error: unknown) => {
+  const status = (error as { response?: { status?: number } })?.response?.status
+  return status === undefined || status === 408 || status === 429 || status >= 500
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30000,
-      retry: 1,
+      retry: (count, error) => count < 3 && retryable(error),
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     },
   },
 })
+
+// After a deploy, an open tab may ask for page code that no longer exists. Reload once to get the
+// new build instead of failing; the session flag stops a reload loop if the files are truly missing.
+window.addEventListener('vite:preloadError', (event) => {
+  if (sessionStorage.getItem('keepit:reloaded-for-update')) return
+  sessionStorage.setItem('keepit:reloaded-for-update', '1')
+  event.preventDefault()
+  window.location.reload()
+})
+window.addEventListener('load', () => window.setTimeout(() => sessionStorage.removeItem('keepit:reloaded-for-update'), 10000))
 
 // Makes it obvious in DevTools which build the browser is running.
 console.info('[app] bundle:', import.meta.url.split('/').pop())

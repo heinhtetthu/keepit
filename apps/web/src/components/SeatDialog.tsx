@@ -134,7 +134,7 @@ export default function SeatDialog({ mode, seat, recordType, onClose }: {
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant={mode === 'unassign' ? 'destructive' : 'default'} disabled={!ready || submit.isPending} onClick={() => { setError(''); submit.mutate() }}>
+          <Button variant={mode === 'unassign' ? 'destructive' : 'default'} disabled={!ready || submit.isPending} loading={submit.isPending} onClick={() => { setError(''); submit.mutate() }}>
             {submit.isPending ? 'Saving…' : mode === 'swap' ? 'Swap holders' : mode === 'unassign' ? 'Unassign' : 'Assign'}
           </Button>
         </>
@@ -257,7 +257,7 @@ export function BulkSeatDialog({ records, recordType, onClose }: { records: Reco
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={!items.length || save.isPending} onClick={() => { setError(''); save.mutate() }}>
+          <Button disabled={!items.length || save.isPending} loading={save.isPending} onClick={() => { setError(''); save.mutate() }}>
             {save.isPending ? 'Saving…' : `Apply ${items.length || ''} change${items.length === 1 ? '' : 's'}`}
           </Button>
         </>

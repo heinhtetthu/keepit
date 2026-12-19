@@ -28,6 +28,15 @@ apps/web/
 └── package.json
 ```
 
+## Loading, errors and shortcuts
+
+* `components/Progress.tsx`: `TopProgress` (thin bar while a page's code, a first load of data or a save is in flight; it waits 120 ms so fast answers never flash), `PageLoader` (skeleton inside the frame while a page downloads), `AppLoader` (first screen), `Spinner`, and `lazyPage()`. Use `lazyPage()` instead of `React.lazy` for pages: it feeds the progress bar and retries a failed download once.
+* `index.html` shows a small loading bar until the code arrives.
+* `<Button loading={mutation.isPending}>` shows a spinner and blocks double clicks.
+* `ErrorBoundary` catches a page crash (the sidebar stays usable); `ConnectionBanner` shows when the browser is offline or the API cannot be reached; a stale build after a deploy reloads once (`vite:preloadError` in `main.tsx`).
+* `pages/NotFound.tsx`: the 404 page, with the address, Go back, and links to the main pages.
+* Shortcuts: `C` opens the Create menu (not while typing in a field), ⌘K / Ctrl K opens search.
+
 ## Running Locally
 
 ```bash

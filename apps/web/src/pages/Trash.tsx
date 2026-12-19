@@ -113,7 +113,7 @@ export default function Trash() {
       {purging && (
         <Modal title="Delete permanently" subtitle={`${purging.name} (${purging.type})`} onClose={closePurge} footer={<>
           <Button variant="outline" onClick={closePurge}>Cancel</Button>
-          <Button variant="destructive" disabled={confirmation !== purging.name || !password || purge.isPending} onClick={() => purge.mutate()}>
+          <Button variant="destructive" disabled={confirmation !== purging.name || !password || purge.isPending} loading={purge.isPending} onClick={() => purge.mutate()}>
             {purge.isPending ? 'Deleting…' : 'Permanently delete'}</Button>
         </>}>
           <div className="space-y-3 text-sm">

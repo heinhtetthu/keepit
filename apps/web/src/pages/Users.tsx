@@ -495,7 +495,7 @@ export default function Users() {
                 </label>
                 <div className="flex justify-end gap-2 pt-1">
                   <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>
-                  <Button type="submit" disabled={saveMutation.isPending}>
+                  <Button type="submit" loading={saveMutation.isPending}>
                     {saveMutation.isPending ? 'Saving...' : editing ? 'Save changes' : draft.password ? 'Create user' : 'Send invitation'}
                   </Button>
                 </div>
@@ -563,7 +563,7 @@ export default function Users() {
                 </div>
                 <div className="flex justify-end gap-2 pt-1">
                   <Button type="button" variant="outline" onClick={closeRoleModal}>Cancel</Button>
-                  <Button type="submit" disabled={saveRole.isPending || !roleDraft.name.trim()}>
+                  <Button type="submit" disabled={saveRole.isPending || !roleDraft.name.trim()} loading={saveRole.isPending}>
                     {saveRole.isPending ? 'Saving...' : editingRole ? 'Save changes' : 'Create role'}
                   </Button>
                 </div>

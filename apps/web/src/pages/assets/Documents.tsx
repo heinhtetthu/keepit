@@ -170,7 +170,7 @@ function EditDialog({ doc, onClose }: { doc: Document; onClose: () => void }) {
   const unlink = useAssetMutation((a, id: number) => a.documents.removeLink(doc.id, id))
   return (
     <Modal title="Edit document" subtitle={doc.file_name} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => { toast.success('Saved'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Save</Button></>}>
+      <Button loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => { toast.success('Saved'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Save</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Title" className="sm:col-span-2"><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{DOCUMENT_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>

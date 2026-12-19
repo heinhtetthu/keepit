@@ -279,7 +279,7 @@ function Recipients({ recipients, bots, canManage, onEdit }: { recipients: Notif
         onRowClick={canManage ? onEdit : undefined} rowClassName={(r) => !r.active && 'opacity-60'}
         actions={canManage ? (r) => (
           <div className="flex items-center justify-end gap-1">
-            <Button variant="outline" size="sm" className="h-7" disabled={test.isPending && test.variables === r.id} onClick={() => test.mutate(r.id)}>
+            <Button variant="outline" size="sm" className="h-7" disabled={test.isPending && test.variables === r.id} loading={test.isPending} onClick={() => test.mutate(r.id)}>
               <Send className="h-3 w-3 sm:mr-1" /><span className="hidden sm:inline">{test.isPending && test.variables === r.id ? 'Sending…' : 'Send test'}</span>
             </Button>
             <RowMenu items={[
@@ -372,7 +372,7 @@ function RecipientDialog({ recipient, bots, onClose }: { recipient: Notification
   }
   return (
     <Modal title={recipient ? 'Edit recipient' : 'Add recipient'} onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={save.isPending} onClick={submit}>{save.isPending ? 'Saving…' : 'Save'}</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={save.isPending} onClick={submit}>{save.isPending ? 'Saving…' : 'Save'}</Button></>}>
       <div className="space-y-4">
         {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
         <div className="space-y-1.5">
@@ -423,7 +423,7 @@ function BotDialog({ bot, onClose }: { bot: TelegramBot | null; onClose: () => v
   })
   return (
     <Modal title={bot ? 'Edit bot' : 'Add Telegram bot'} subtitle="Create one with @BotFather and paste its token." onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!form.name.trim() || !form.bot_token.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save'}</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!form.name.trim() || !form.bot_token.trim() || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save'}</Button></>}>
       <div className="space-y-4">
         {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
         <label className="block space-y-1"><span className="text-sm font-medium">Name</span><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Renewals bot" /></label>

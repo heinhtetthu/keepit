@@ -957,7 +957,7 @@ const setReminderMutation = useMutation({
             </form>
             <div className="flex justify-end gap-2 px-6 py-4 border-t">
               <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button onClick={handleCreate} disabled={createMutation.isPending}>
+              <Button onClick={handleCreate} loading={createMutation.isPending}>
                 {createMutation.isPending ? 'Creating...' : 'Create record type'}
               </Button>
             </div>

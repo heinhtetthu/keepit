@@ -44,7 +44,7 @@ export function ProfileSettings() {
               : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-gradient text-xl font-semibold text-primary-foreground">{(me?.name || '?').charAt(0).toUpperCase()}</div>}
             <div className="flex gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Camera className="h-4 w-4" />Change</Button>
-              {me?.has_avatar && <Button type="button" variant="ghost" size="sm" disabled={remove.isPending} onClick={() => remove.mutate()}>Remove</Button>}
+              {me?.has_avatar && <Button type="button" variant="ghost" size="sm" loading={remove.isPending} onClick={() => remove.mutate()}>Remove</Button>}
             </div>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
           </div>
@@ -54,7 +54,7 @@ export function ProfileSettings() {
           <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} pattern="[a-zA-Z0-9._-]+" spellCheck={false} required />
         </Row>
         <Row label="Email" hint="Ask an administrator to change your sign-in email."><Input value={me?.email ?? ''} disabled /></Row>
-        <div className="flex justify-end pt-4"><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save profile'}</Button></div>
+        <div className="flex justify-end pt-4"><Button type="submit" loading={save.isPending}>{save.isPending ? 'Saving…' : 'Save profile'}</Button></div>
       </form>
     </CardContent></Card>
   )
@@ -82,7 +82,7 @@ export function SecuritySettings() {
             <Input type="password" autoComplete="current-password" placeholder="Current password" value={f.current_password} onChange={(e) => setF({ ...f, current_password: e.target.value })} required />
             <Input type="password" autoComplete="new-password" placeholder="New password" minLength={8} value={f.new_password} onChange={(e) => setF({ ...f, new_password: e.target.value })} required />
             <Input type="password" autoComplete="new-password" placeholder="Repeat new password" minLength={8} value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required />
-            <div className="flex justify-end xl:col-span-3"><Button type="submit" disabled={change.isPending}>{change.isPending ? 'Updating…' : 'Update password'}</Button></div>
+            <div className="flex justify-end xl:col-span-3"><Button type="submit" loading={change.isPending}>{change.isPending ? 'Updating…' : 'Update password'}</Button></div>
           </form>
         </CardContent>
       </Card>

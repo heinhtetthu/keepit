@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.10.0 - 2026-12-19
+
+A calmer sidebar, clear feedback while Keepit works, and a setup ready for real traffic.
+
+### Added
+- A thin progress bar across the top while a page loads, data arrives for the first time, or something saves. Fast answers never flash it.
+- Buttons that are working show a spinner and can't be clicked twice. A page that is still downloading shows a skeleton inside the frame, and a loading bar shows before the app's code arrives.
+- A new 404 page that shows the address you tried, with Go back and links to the main pages.
+- If a page's code fails to download, Keepit retries once. A tab left open across an update reloads itself once to get the new version.
+- `WEB_CONCURRENCY` (default 2) runs several API processes, and `DB_POOL_SIZE` and `DB_MAX_OVERFLOW` size database connections per process. See docs/deployment.md, "Performance and scaling".
+
+### Changed
+- The Create button is gone from the sidebar. Press C on any page (outside a text box), use Create on the dashboard, or tap + on a phone.
+- Landing page screens and clips were recaptured without the sidebar button.
+- nginx compresses text responses, gives the API clear connect and read timeouts, and drops stalled clients. The browser times out hung requests and retries reads that failed for network or server reasons, never for a 4xx answer.
+
+### Fixed
+- docs/deployment.md no longer points a reverse proxy at port 80 inside the web container (it listens on 8080).
+
 ## 3.9.1 - 2026-12-19
 
 ### Changed

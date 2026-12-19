@@ -138,7 +138,7 @@ export function ViewsMenu({ state }: { state: TableState }) {
       {saving && (
         <Modal title="Save view" size="sm" onClose={() => setSaving(false)} footer={<>
           <Button variant="outline" onClick={() => setSaving(false)}>Cancel</Button>
-          <Button disabled={!name.trim() || save.isPending} onClick={() => save.mutate(name.trim())}>Save</Button>
+          <Button disabled={!name.trim() || save.isPending} loading={save.isPending} onClick={() => save.mutate(name.trim())}>Save</Button>
         </>}>
           <Input autoFocus placeholder="e.g. My team" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) save.mutate(name.trim()) }} />
           <p className="mt-2 text-xs text-gray-400">Saves the tab, filters, sort and columns. Only you can see it.</p>

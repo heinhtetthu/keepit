@@ -26,7 +26,7 @@ Keepit tracks IT assets (laptops, monitors, phones…), the people who hold them
   [SECURITY.md](SECURITY.md) · [docs/row-level-security.md](docs/row-level-security.md)
 * **Design:**
   * light and dark themes, with your own brand colour, logo and favicon;
-  * one Create menu (press `C`), ⌘K search, searchable dropdowns everywhere;
+  * one Create menu: press `C` on any page, or use Create on the dashboard (+ in the phone tab bar); ⌘K search; searchable dropdowns everywhere;
   * a phone tab bar and subtle animations.
 
 ## Quick start (Docker)
