@@ -1,4 +1,4 @@
-"""The terms version the API records must match the "Last updated" date the web app shows."""
+"""The terms version the API records must match the version the web app sends at sign-up."""
 import re
 from pathlib import Path
 
@@ -10,5 +10,5 @@ LEGAL_TS = Path(__file__).resolve().parents[2] / "web" / "src" / "pages" / "lega
 def test_web_legal_pages_show_the_recorded_version():
     if not LEGAL_TS.exists():  # API-only checkout
         return
-    shown = re.search(r"LEGAL_UPDATED = '([\d-]+)'", LEGAL_TS.read_text()).group(1)
+    shown = re.search(r"LEGAL_VERSION = '([\d.-]+)'", LEGAL_TS.read_text()).group(1)
     assert shown == LEGAL_VERSION

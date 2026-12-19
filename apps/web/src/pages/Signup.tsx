@@ -10,7 +10,7 @@ import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
 import { WorkspacePreview } from '@/components/auth/AuthPanels'
 import { Field, PasswordField, PasswordStrength } from '@/components/auth/fields'
 import { usePlans } from '@/components/landing/hooks'
-import { LEGAL_UPDATED } from './legal/content'
+import { LEGAL_VERSION } from './legal/content'
 
 const errorOf = (err: any, fallback: string) => err?.response?.data?.error?.message
   || err?.response?.data?.detail?.[0]?.msg || fallback
@@ -56,7 +56,7 @@ export default function Signup() {
     setError('')
     if (step === 0) { setStep(1); return }
     setBusy(true)
-    try { setSent((await api.post('/auth/signup', { ...form, terms_version: LEGAL_UPDATED })).data.message) }
+    try { setSent((await api.post('/auth/signup', { ...form, terms_version: LEGAL_VERSION })).data.message) }
     catch (err) { setError(errorOf(err, 'Sign-up failed')) }
     finally { setBusy(false) }
   }

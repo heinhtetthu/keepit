@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react'
 import { Link, NavLink, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Activity, ArrowLeft, Banknote, Bell, Boxes, Building2, ChevronRight, Cpu, Hash, KeyRound, LayoutTemplate, ListChecks,
-  CreditCard, Lock, LogIn, Mail, Palette, Search, ShieldCheck, Sparkles, UserRound, Users as UsersIcon,
+  CreditCard, DatabaseBackup, Lock, LogIn, Mail, Palette, Search, ShieldCheck, Sparkles, UserRound, Users as UsersIcon,
 } from 'lucide-react'
 import PlanSettings from './settings/PlanSettings'
 import { openUpgrade, usePlan, type PlanFeature } from '@/lib/plan'
@@ -22,13 +22,14 @@ import AiSettings from './settings/AiSettings'
 import ListsSettings from './settings/ListsSettings'
 import { SpecTemplatesSettings, SpecValuesSettings } from './settings/SpecSettings'
 import AutoNumbers from './settings/AutoNumbers'
+import YourDataSettings from './settings/YourDataSettings'
 import { cn } from '@/lib/utils'
 
 /* Settings shell: overview grid and per-section pages. Each section lives in pages/settings/. */
 
 type Section = {
   id: string; group: string; title: string; description: string; icon: typeof UserRound
-  allowed: (has: (p: string) => boolean, admin: boolean) => boolean; render: () => ReactNode
+  allowed: (has: (p: string) => boolean, admin: boolean, owner: boolean) => boolean; render: () => ReactNode
   /** Pro-only: shown with a lock on Free (the server refuses saving it). */
   feature?: PlanFeature
 }
@@ -44,6 +45,7 @@ const SECTIONS: Section[] = [
   { id: 'email', group: 'Workspace', title: 'Email', description: 'Resend API key and sender for emails.', icon: Mail, allowed: (_h, admin) => admin, render: () => <EmailSettingsSection />, feature: 'custom_email' },
   { id: 'sso', group: 'Workspace', title: 'Single sign-on', description: 'Sign in with Microsoft 365.', icon: LogIn, allowed: (_h, admin) => admin, render: () => <SsoSettingsSection />, feature: 'sso' },
   { id: 'ai', group: 'Workspace', title: 'AI', description: 'Provider for the Ask Keepit assistant.', icon: Sparkles, allowed: (_h, admin) => admin, render: () => <AiSettings />, feature: 'ai' },
+  { id: 'data', group: 'Workspace', title: 'Your data', description: 'Export everything, or close the workspace. Owner only.', icon: DatabaseBackup, allowed: (_h, _a, owner) => owner, render: () => <YourDataSettings /> },
   { id: 'health', group: 'Workspace', title: 'System health', description: 'Backups, worker, email, Telegram and security at a glance.', icon: Activity, allowed: (_h, admin) => admin, render: () => <div className="space-y-5"><SystemChecks /><SecurityHealth /></div> },
   { id: 'users', group: 'People', title: 'Users & roles', description: 'Who can sign in and what each role may do.', icon: ShieldCheck, allowed: (h) => h('user.view'), render: () => <UsersPanel /> },
   { id: 'asset-lists', group: 'Assets', title: 'Lists', description: 'Asset types, brands, locations, regions and vendors.', icon: ListChecks, allowed: (h) => h('reference.manage'), render: () => <ListsSettings /> },
@@ -61,8 +63,9 @@ export default function Settings() {
   const navigate = useNavigate()
   const has = useAuthStore((s) => s.hasPermission)
   const admin = useAuthStore((s) => !!s.user?.is_superuser)
+  const owner = useAuthStore((s) => !!s.user?.is_owner && !s.user?.support)
   const [q, setQ] = useState('')
-  const visible = SECTIONS.filter((s) => s.allowed(has, admin))
+  const visible = SECTIONS.filter((s) => s.allowed(has, admin, owner))
   const { data: plan } = usePlan()
   const locked = (s: Section) => !!(s.feature && plan && !plan.features[s.feature])
 

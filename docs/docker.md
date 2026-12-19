@@ -33,4 +33,4 @@ docker compose run --rm -T -e API_TOKEN=rnw_... mcp   # MCP over stdio
 docker compose down                   # stop (data volumes are kept)
 ```
 
-Volumes: `postgres_data`, `documents_data` (uploaded files), `exports_data` (report files), plus `./backups` on the host.
+Volumes: `postgres_data`, `documents_data` (uploaded files), `exports_data` (report files and data exports), plus `./backups` on the host.

@@ -3182,6 +3182,79 @@
     "title": "ChatRequest",
     "type": "object"
    },
+   "CloseIn": {
+    "properties": {
+     "password": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "CloseIn",
+    "type": "object"
+   },
+   "ClosureOut": {
+    "properties": {
+     "closed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "closed_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed By Name"
+     },
+     "delete_after": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delete After"
+     },
+     "export_days": {
+      "default": 7,
+      "title": "Export Days",
+      "type": "integer"
+     },
+     "retention_days": {
+      "default": 30,
+      "title": "Retention Days",
+      "type": "integer"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "ClosureOut",
+    "type": "object"
+   },
    "ComponentStatus": {
     "properties": {
      "component": {
@@ -4509,6 +4582,75 @@
      }
     },
     "title": "EmployeeUpdate",
+    "type": "object"
+   },
+   "ExportOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "requested_by_name": {
+      "title": "Requested By Name",
+      "type": "string"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "requested_by_name",
+     "created_at",
+     "expires_at"
+    ],
+    "title": "ExportOut",
     "type": "object"
    },
    "FieldOptionCreate": {
@@ -9989,7 +10131,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.11.0"
+  "version": "3.12.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -25623,6 +25765,179 @@
     ]
    }
   },
+  "/api/v1/workspace/close": {
+   "post": {
+    "description": "Close the workspace at once; it is deleted for good after 30 days unless reopened.",
+    "operationId": "close_api_v1_workspace_close_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CloseIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClosureOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Close",
+    "tags": [
+     "workspace-data"
+    ]
+   }
+  },
+  "/api/v1/workspace/closure": {
+   "get": {
+    "operationId": "closure_status_api_v1_workspace_closure_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClosureOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Closure Status",
+    "tags": [
+     "workspace-data"
+    ]
+   }
+  },
+  "/api/v1/workspace/exports": {
+   "get": {
+    "operationId": "list_exports_api_v1_workspace_exports_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExportOut"
+         },
+         "title": "Response List Exports Api V1 Workspace Exports Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Exports",
+    "tags": [
+     "workspace-data"
+    ]
+   },
+   "post": {
+    "description": "Queue a ZIP of all workspace data; the owner is emailed when it is ready.",
+    "operationId": "request_export_api_v1_workspace_exports_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Request Export",
+    "tags": [
+     "workspace-data"
+    ]
+   }
+  },
+  "/api/v1/workspace/exports/{export_id}/download": {
+   "get": {
+    "operationId": "download_export_api_v1_workspace_exports__export_id__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download Export",
+    "tags": [
+     "workspace-data"
+    ]
+   }
+  },
   "/api/v1/workspace/plan": {
    "get": {
     "description": "This workspace's plan, its Free limits and current usage, and which Pro features it has.",
@@ -25645,6 +25960,32 @@
     "summary": "Workspace Plan",
     "tags": [
      "workspace"
+    ]
+   }
+  },
+  "/api/v1/workspace/reopen": {
+   "post": {
+    "operationId": "reopen_api_v1_workspace_reopen_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClosureOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Reopen",
+    "tags": [
+     "workspace-data"
     ]
    }
   }

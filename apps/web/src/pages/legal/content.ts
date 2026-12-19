@@ -1,11 +1,15 @@
 /**
  * Keepit's Terms of Service and Privacy Policy. Keep every sentence true to what Keepit does.
- * When the text changes in a way people should agree to again, update LEGAL_UPDATED and
- * LEGAL_VERSION in apps/api/app/core/legal.py together (tests/test_legal.py checks they match).
+ * When the text changes in a way people should agree to again, set LEGAL_UPDATED to the date
+ * and give LEGAL_VERSION a new value (the date, or date.N for a second change that day), the
+ * same as LEGAL_VERSION in apps/api/app/core/legal.py (tests/test_legal.py checks they match).
+ * Sign-up sends LEGAL_VERSION; the server refuses a version that is no longer current.
  * Who runs the service, the contact address and the governing law come from the server
  * (LEGAL_ENTITY_NAME, CONTACT_EMAIL, LEGAL_JURISDICTION), so one text fits every deployment.
  */
 export const LEGAL_UPDATED = '2026-12-19'
+/** Version people accept at sign-up. 2026-12-19.2: self-service data export and workspace closure. */
+export const LEGAL_VERSION = '2026-12-19.2'
 
 export interface LegalFacts {
   product: string
@@ -63,7 +67,7 @@ export function termsOfService(f: LegalFacts): LegalDoc {
         'Everything your workspace enters or uploads (assets, records, people, documents and the rest) belongs to you or your company.',
         `You let us store, copy, process and show that data only as needed to run ${p} for you, keep it secure, and support you when you ask. We don't sell it or use it for advertising.`,
         'You are responsible for having the right to put the data into the service, including any personal data about your employees, and for telling those people what you do with it.',
-        'You can export your data, and you can ask us to delete your workspace. See the Privacy Policy for how long data is kept afterwards.',
+        'The workspace owner can export all of it at any time, and can close the workspace, from Settings › Your data. See the Privacy Policy for how long data is kept afterwards.',
       ] },
       { id: 'acceptable-use', title: '5. Acceptable use', blocks: [
         `Don't use ${p} to break the law or anyone's rights. In particular, don't:`,
@@ -87,7 +91,7 @@ export function termsOfService(f: LegalFacts): LegalDoc {
         `We improve ${p} all the time, so features may change. If we remove something important that you pay for, we'll tell you first.`,
       ] },
       { id: 'ending', title: '9. Ending the service', blocks: [
-        'You can stop using the service, or ask us to delete your workspace, at any time.',
+        'You can stop using the service at any time. The workspace owner can close the workspace in Settings › Your data: it closes at once, can be reopened for 30 days, and is then deleted for good.',
         'We may suspend or close a workspace if you seriously or repeatedly break these terms, if it puts the service or other customers at risk, or if the law requires it. Where we can, we will warn you first and give you a chance to export your data.',
       ] },
       { id: 'liability', title: '10. Warranties and liability', blocks: [
@@ -112,7 +116,7 @@ export function privacyPolicy(f: LegalFacts): LegalDoc {
       'We collect what we need to run the service and keep it secure, and nothing for advertising.',
       'There is one cookie, and it keeps you signed in. No analytics or tracking cookies.',
       'Each company\'s data is kept apart from every other company\'s, and our staff only enter a workspace on a logged support visit.',
-      'You can ask to see, correct, export or delete your data.',
+      'Workspace owners can export everything or close the workspace themselves, and anyone can ask to see, correct or delete their data.',
     ],
     sections: [
       { id: 'who', title: '1. Who we are', blocks: [
@@ -177,13 +181,14 @@ export function privacyPolicy(f: LegalFacts): LegalDoc {
         { list: [
           'Your data stays while your workspace exists. Deleted records go to the trash first, so an administrator can restore or remove them.',
           'If Pro ends, nothing is deleted: a workspace that is archived keeps its data until it is renewed or closed.',
-          'When you ask us to close a workspace, we delete its data within 30 days. Encrypted backups age out on their normal rotation (about 30 days), and billing records are kept as long as tax law requires.',
+          'When the owner closes a workspace (Settings › Your data), nobody can use it from then on, but it can be reopened for 30 days. After that, its data and uploaded files are deleted for good. Encrypted backups age out on their normal rotation (about 30 days more), and billing records (receipt numbers, amounts and dates) are kept as long as tax law requires.',
+          'A data export can be downloaded for 7 days, then it is deleted.',
           'Unconfirmed sign-ups, and sign-in links, expire within hours or days.',
         ] },
       ] },
       { id: 'rights', title: '10. Your choices and rights', blocks: [
         'Depending on where you live, you may have the right to see the personal data we hold about you, correct it, get a copy, have it deleted, or object to or limit how we use it.',
-        `You can change most of your own details in Settings › Profile. For anything else, ${reach(f)}. If your data is in your employer's workspace, your employer handles the request; we help them do so.`,
+        `You can change most of your own details in Settings › Profile, and a workspace owner can download a copy of everything in Settings › Your data. For anything else, ${reach(f)}. If your data is in your employer's workspace, your employer handles the request; we help them do so.`,
         'You may also complain to your local data protection authority.',
       ] },
       { id: 'transfers', title: '11. Where data is stored', blocks: [

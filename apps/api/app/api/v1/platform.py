@@ -70,6 +70,7 @@ async def overview(db: AsyncSession = DB, staff=STAFF):
         "workspaces": len(wss), "pro": len(pro), "free": len([w for w in wss if not w.is_demo]) - len(pro),
         "in_grace": len([w for w in wss if plans.in_grace(w)]),
         "archived": len([w for w in wss if w.status == "archived"]), "suspended": len([w for w in wss if w.status == "suspended"]),
+        "closed": len([w for w in wss if w.status == "closed"]),
         "renewing_30d": len([w for w in pro if w.plan_expires_at and now <= w.plan_expires_at <= now + timedelta(days=30)]),
         "pending_payments": pending, "revenue_this_year": int(revenue), "currency": "MMK",
         "price": (await _price_out(db)),
@@ -80,6 +81,7 @@ def _ws_out(w: Workspace, counts: dict | None = None, owner: str | None = None) 
     return {"id": w.id, "name": w.name, "slug": w.slug, "plan": plans.effective_plan(w), "stored_plan": w.plan,
             "plan_expires_at": w.plan_expires_at, "in_grace": plans.in_grace(w), "status": w.status,
             "status_reason": w.status_reason, "archived_at": w.archived_at, "is_demo": w.is_demo,
+            "closed_at": w.closed_at, "delete_after": w.delete_after,
             "created_at": w.created_at, "owner_email": owner, **(counts or {})}
 
 
@@ -129,7 +131,7 @@ async def workspaces(search: str | None = Query(None, max_length=100), status: s
         out = [w for w in out if w["plan"] == "free"]
     elif status in ("grace",):
         out = [w for w in out if w["in_grace"]]
-    elif status in ("archived", "suspended"):
+    elif status in ("archived", "suspended", "closed"):
         out = [w for w in out if w["status"] == status]
     return out
 
@@ -213,7 +215,9 @@ async def change_status(workspace_id: int, data: StatusChange, db: AsyncSession 
         if data.status == "suspended":
             w.status, w.status_reason = "suspended", data.reason.strip()
         else:
+            # Reactivating also undoes an owner's closure (and its deletion date).
             w.status, w.status_reason, w.archived_at = "active", None, None
+            w.closed_at, w.closed_by_name, w.delete_after = None, None, None
         await db.flush()
     verb = "suspended the workspace" if data.status == "suspended" else "reactivated the workspace"
     await _audit(db, w.id, f"platform.{'suspend' if data.status == 'suspended' else 'reactivate'}", staff,

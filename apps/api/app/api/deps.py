@@ -87,11 +87,15 @@ async def get_current_user(
 
 
 # Archived workspaces (Pro ended, over the Free limits) may still sign in, see
-# their plan and pay; suspended ones only sign in and switch. Keepit staff
+# their plan and pay (or close the workspace); suspended ones only sign in and switch. Keepit staff
 # (platform admins and their support rows) are never locked out.
 _ARCHIVED_OPEN = ("/api/v1/auth/", "/api/v1/billing", "/api/v1/workspace/plan", "/api/v1/branding", "/api/v1/users/me",
-                  "/api/v1/settings/branding", "/api/v1/notifications/unread")
+                  "/api/v1/settings/branding", "/api/v1/notifications/unread", "/api/v1/workspace/close",
+                  "/api/v1/workspace/closure", "/api/v1/workspace/exports")
 _SUSPENDED_OPEN = ("/api/v1/auth/", "/api/v1/branding", "/api/v1/workspace/plan")
+# Closed by its owner: they may still reopen it or download an export until it is deleted.
+_CLOSED_OPEN = ("/api/v1/auth/", "/api/v1/branding", "/api/v1/workspace/plan", "/api/v1/workspace/closure",
+                "/api/v1/workspace/reopen", "/api/v1/workspace/exports", "/api/v1/users/me", "/api/v1/settings/branding")
 
 
 async def _ensure_workspace_open(request: Request, db: AsyncSession, user: User) -> None:
@@ -107,6 +111,11 @@ async def _ensure_workspace_open(request: Request, db: AsyncSession, user: User)
             return
         from app.core.exceptions import AppException
         raise AppException("WORKSPACE_ARCHIVED", "This workspace is archived because Keepit Pro ended. Renew to restore it.", 423)
+    if status == "closed":
+        if path.startswith(_CLOSED_OPEN):
+            return
+        from app.core.exceptions import AppException
+        raise AppException("WORKSPACE_CLOSED", "This workspace is closed. Its owner can reopen it until it is deleted.", 423)
     if path.startswith(_SUSPENDED_OPEN):
         return
     from app.core.exceptions import AppException

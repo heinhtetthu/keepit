@@ -13,6 +13,7 @@
 | Record types and custom fields | [record-types.md](record-types.md), [custom-fields.md](custom-fields.md) |
 | Reminders and Telegram | [reminders.md](reminders.md), [reminder-messages.md](reminder-messages.md), [telegram.md](telegram.md) |
 | Reports and forecasting | [reports.md](reports.md), [renewal-forecast.md](renewal-forecast.md) |
+| Export all data, close a workspace | [your-data.md](your-data.md) |
 | Backups and local operations | [backups.md](backups.md), [local-operations.md](local-operations.md) |
 | API, backend, frontend, database | [api.md](api.md), [backend.md](backend.md), [frontend.md](frontend.md), [database.md](database.md) |
 | Development and load testing | [development.md](development.md), [load-testing.md](load-testing.md) |

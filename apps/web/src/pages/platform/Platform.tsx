@@ -16,11 +16,13 @@ import PlatformSettings from './PlatformSettings'
 
 export interface PlatformWorkspace {
   id: number; name: string; slug: string; plan: 'free' | 'pro'; stored_plan: string; plan_expires_at: string | null
-  in_grace: boolean; status: 'active' | 'archived' | 'suspended'; status_reason: string | null; archived_at: string | null
+  in_grace: boolean; status: 'active' | 'archived' | 'suspended' | 'closed'; status_reason: string | null; archived_at: string | null
+  /** Closed by its owner: deleted for good at delete_after unless reopened or reactivated. */
+  closed_at?: string | null; delete_after?: string | null
   is_demo: boolean; created_at: string; owner_email: string | null; users?: number; assets?: number; records?: number
 }
 interface Overview {
-  workspaces: number; pro: number; free: number; in_grace: number; archived: number; suspended: number
+  workspaces: number; pro: number; free: number; in_grace: number; archived: number; suspended: number; closed: number
   renewing_30d: number; pending_payments: number; revenue_this_year: number; currency: string
   price: { amount: number; currency: string }
 }
@@ -28,6 +30,7 @@ interface Overview {
 export function WorkspaceBadge({ w }: { w: PlatformWorkspace }) {
   if (w.status === 'suspended') return <Badge variant="destructive">Suspended</Badge>
   if (w.status === 'archived') return <Badge variant="secondary">Archived</Badge>
+  if (w.status === 'closed') return <Badge variant="destructive">{w.delete_after ? `Closed · deleted ${new Date(w.delete_after).toLocaleDateString()}` : 'Closed'}</Badge>
   if (w.is_demo) return <Badge variant="outline">Demo</Badge>
   if (w.in_grace) return <Badge variant="warning">Grace</Badge>
   return <Badge variant={w.plan === 'pro' ? 'default' : 'secondary'}>{w.plan === 'pro' ? 'Pro' : 'Free'}</Badge>
@@ -44,13 +47,14 @@ function Workspaces() {
   return (
     <div className="space-y-5">
       {o && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-9">
           <Stat label="Workspaces" value={o.workspaces} />
           <Stat label="Pro" value={o.pro} />
           <Stat label="Free" value={o.free} />
           <Stat label="Renewing in 30 days" value={o.renewing_30d} />
           <Stat label="In grace" value={o.in_grace} tone={o.in_grace ? 'warn' : undefined} />
           <Stat label="Archived" value={o.archived} />
+          <Stat label="Closed" value={o.closed} />
           <Stat label="Slips to review" value={o.pending_payments} tone={o.pending_payments ? 'warn' : undefined} />
           <Stat label={`Paid in ${new Date().getFullYear()}`} value={money(o.revenue_this_year, o.currency)} />
         </div>
@@ -59,7 +63,7 @@ function Workspaces() {
         <Input className="max-w-xs" placeholder="Search name, slug or email" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder="All workspaces">
           <option value="">All workspaces</option><option value="pro">Pro</option><option value="free">Free</option>
-          <option value="grace">In grace</option><option value="archived">Archived</option><option value="suspended">Suspended</option>
+          <option value="grace">In grace</option><option value="archived">Archived</option><option value="suspended">Suspended</option><option value="closed">Closed</option>
         </Select>
       </div>
       <div className="overflow-x-auto rounded-xl border">

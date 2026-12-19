@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { useAuthStore } from '@/store/auth'
 
-export interface Membership { workspace_id: number; name: string; slug: string; plan: 'free' | 'pro'; is_admin: boolean; current: boolean; status?: 'active' | 'archived' | 'suspended' }
+export interface Membership { workspace_id: number; name: string; slug: string; plan: 'free' | 'pro'; is_admin: boolean; current: boolean; status?: 'active' | 'archived' | 'suspended' | 'closed' }
 
 /** The workspaces the signed-in person belongs to (one email, several companies). */
 export function useWorkspaces() {

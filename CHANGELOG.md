@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.12.0 - 2026-12-19
+
+Your data, your call: the workspace owner can take everything out, or close the workspace, without writing to us.
+
+### Added
+* **Export all data** in Settings › Your data (owner only, on every plan). The worker builds one ZIP with every asset, employee, record and document as CSV and JSON, plus every uploaded file, keeps it encrypted, and emails the owner when it is ready. It can be downloaded for 7 days. Passwords, security keys, API tokens and Secret field values are left out.
+* **Close workspace** in Settings › Your data. The owner types the workspace name and their password; the workspace closes at once for everyone and reminders stop. For 30 days the owner can still sign in to reopen it or download an export; admins get a reminder three days before the end, then the billing worker deletes the workspace and its files for good. Receipt lines of approved payments are kept in the staff activity log (migration `0023`).
+* The platform console shows closed workspaces (a count, a filter and the deletion date), and **Reactivate** also cancels a closure.
+* A "Can we take our data with us?" answer in the landing page FAQ, a guide topic, and [docs/your-data.md](docs/your-data.md).
+
+### Changed
+* The Terms of Service and Privacy Policy now describe self-service export and closure instead of asking us by email. Their version is now `2026-12-19.2`; new sign-ups accept this one, and workspaces that signed up earlier keep the version they accepted.
+
 ## 3.11.0 - 2026-12-19
 
 Sign-in and sign-up people want to use, published terms, and limits that hold up on a public server.

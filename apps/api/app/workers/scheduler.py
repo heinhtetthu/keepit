@@ -11,6 +11,7 @@ from app.services.reminder import process_due_reminders
 from app.services.delivery import dispatch_deliveries
 from app.services.operations import heartbeat
 from app.services.report_jobs import report_loop
+from app.services.data_export import export_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("worker")
@@ -46,13 +47,13 @@ async def run_workspace_cycle(workspace_id: int) -> dict:
 
 
 async def run_billing_step() -> bool:
-    """Renewal notices, the end of Pro and archiving (all workspaces, system context)."""
+    """Closed workspaces, renewal notices, the end of Pro and archiving (all workspaces, system context)."""
     from app.services.billing import run_billing_cycle
     async with AsyncSessionLocal() as db:
         try:
             result = await run_billing_cycle(db)
             await db.commit()
-            if result["notices"] or result["archived"]:
+            if result["notices"] or result["archived"] or result["deleted"]:
                 logger.info("Billing cycle: %s", result)
             return True
         except Exception:
@@ -101,7 +102,7 @@ async def main():
     settings.validate_production()
     from app.db.session import ensure_rls_enforced
     await ensure_rls_enforced()
-    await asyncio.gather(schedule_loop(), delivery_loop(), report_loop())
+    await asyncio.gather(schedule_loop(), delivery_loop(), report_loop(), export_loop())
 
 
 if __name__ == "__main__":

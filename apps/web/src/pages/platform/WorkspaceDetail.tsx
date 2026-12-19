@@ -48,7 +48,7 @@ export default function WorkspaceDetail({ id }: { id: number }) {
           <Button size="sm" variant="outline" onClick={() => setDialog('extend')}><CalendarPlus className="mr-1.5 h-4 w-4" />Extend Pro</Button>
           <Button size="sm" variant="outline" onClick={() => setDialog('until')}>Pro until…</Button>
           {w.stored_plan === 'pro' && <Button size="sm" variant="outline" onClick={() => setDialog('free')}><Undo2 className="mr-1.5 h-4 w-4" />End Pro</Button>}
-          {!w.is_demo && (w.status === 'suspended'
+          {!w.is_demo && (w.status === 'suspended' || w.status === 'closed'
             ? <Button size="sm" variant="outline" onClick={() => setDialog('reactivate')}><PlayCircle className="mr-1.5 h-4 w-4" />Reactivate</Button>
             : <Button size="sm" variant="destructive" onClick={() => setDialog('suspend')}><Ban className="mr-1.5 h-4 w-4" />Suspend</Button>)}
         </div>
@@ -129,7 +129,7 @@ export default function WorkspaceDetail({ id }: { id: number }) {
       )}
       {dialog === 'free' && <ReasonDialog title="End Pro now" subtitle="The workspace moves to the Free plan at once." action="End Pro" danger onClose={() => setDialog(null)} onSubmit={(reason) => plan({ action: 'end', reason })} />}
       {dialog === 'suspend' && <ReasonDialog title={`Suspend ${w.name}`} subtitle="Nobody in the workspace can use it until you reactivate it. Data is kept." action="Suspend" danger onClose={() => setDialog(null)} onSubmit={(reason) => status('suspended', reason)} />}
-      {dialog === 'reactivate' && <ReasonDialog title={`Reactivate ${w.name}`} action="Reactivate" onClose={() => setDialog(null)} onSubmit={(reason) => status('active', reason)} />}
+      {dialog === 'reactivate' && <ReasonDialog title={`Reactivate ${w.name}`} subtitle={w.status === 'closed' ? 'Its owner closed it. Reactivating cancels the deletion and opens it for everyone again.' : undefined} action="Reactivate" onClose={() => setDialog(null)} onSubmit={(reason) => status('active', reason)} />}
     </div>
   )
 }

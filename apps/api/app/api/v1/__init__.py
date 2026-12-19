@@ -11,6 +11,7 @@ from app.api.v1 import departments
 from app.api.v1 import security
 from app.api.v1 import operations
 from app.api.v1 import report_jobs
+from app.api.v1 import workspace_data
 
 from app.api.v1 import user_access, branding, asset_reports
 from app.api.v1 import account, assets, borrows, documents, reference, workspace
@@ -20,6 +21,7 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(security.router)
 api_router.include_router(operations.router)
 api_router.include_router(report_jobs.router)
+api_router.include_router(workspace_data.router)
 api_router.include_router(help.router)
 api_router.include_router(legal.router)
 api_router.include_router(auth.router)

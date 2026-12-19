@@ -23,7 +23,8 @@ class Workspace(Base, TimestampMixin):
     plan: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default="free")
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # active | archived (Pro ended, grace over, over the Free limits: kept, unusable until renewed)
-    # | suspended (by Keepit staff). Only active workspaces can be used.
+    # | suspended (by Keepit staff) | closed (by its owner: kept until delete_after, then the
+    # billing worker deletes it for good; the owner can reopen it until then). Only active workspaces can be used.
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
     status_reason: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -35,3 +36,7 @@ class Workspace(Base, TimestampMixin):
     # Terms of Service / Privacy Policy version the owner accepted at sign-up, and when (app/core/legal.py).
     terms_version: Mapped[str | None] = mapped_column(String(20))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Closed by its owner (Settings > Your data): when, by whom, and when it is deleted for good.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_by_name: Mapped[str | None] = mapped_column(String(255))
+    delete_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

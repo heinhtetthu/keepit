@@ -5,6 +5,7 @@ from app.models.user import User, Role, Permission, UserRecordTypeAccess, user_r
 from app.models.session import AuthSession
 from app.models.security import RateBucket
 from app.models.report_job import ReportJob
+from app.models.data_export import DataExport
 from app.models.delivery import ReminderDelivery
 from app.models.record_type import RecordType, RecordField, RecordFieldOption
 from app.models.record import Record, RecordValue
@@ -26,7 +27,7 @@ from app.models.credentials import WebAuthnCredential, WebAuthnChallenge, Passwo
 __all__ = [
     "Workspace", "SignupRequest", "Payment", "PaymentMethod", "PlanPrice", "SupportAccess",
     "RateBucket",
-    "ReportJob",
+    "ReportJob", "DataExport",
     "AuthSession",
     "ReminderDelivery",
     "User", "Role", "Permission", "UserRecordTypeAccess", "user_roles", "role_permissions",

@@ -11,9 +11,12 @@ export interface PlanSummary {
   stored_plan: string
   expires_at: string | null
   is_demo: boolean
-  /** active | archived (Pro ended, over Free limits: renew to restore) | suspended (by Keepit) */
-  status: 'active' | 'archived' | 'suspended'
+  /** active | archived (Pro ended, over Free limits: renew to restore) | suspended (by Keepit)
+      | closed (by its owner: deleted for good at delete_after unless reopened) */
+  status: 'active' | 'archived' | 'suspended' | 'closed'
   status_reason: string | null
+  closed_at: string | null
+  delete_after: string | null
   /** Pro has ended but keeps working until grace_ends_at. */
   in_grace: boolean
   grace_ends_at: string | null

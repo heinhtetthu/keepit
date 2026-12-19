@@ -16,12 +16,12 @@ apps/api/
 ├── app/
 │   ├── api/v1/        # Route handlers
 │   ├── core/          # Config, security, exceptions
-│   ├── db/            # Database session, base
+│   ├── db/            # Sessions, workspace mixin, row-level security
 │   ├── models/        # SQLAlchemy models
 │   ├── schemas/       # Pydantic schemas
-│   ├── services/      # Business logic
+│   ├── services/      # Business logic (Excel/PDF/CSV in export.py, report_jobs.py)
+│   ├── tools/         # Admin commands (platform admin, password reset, showcase)
 │   ├── workers/       # Background scheduler
-│   ├── reports/       # Excel/PDF generation
 │   └── main.py        # FastAPI app
 ├── alembic/           # Migrations
 ├── tests/             # Test suite

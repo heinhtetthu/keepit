@@ -94,6 +94,12 @@ async def _staff(db: AsyncSession) -> tuple[Workspace | None, list[User]]:
     return ws, admins
 
 
+async def keepit_workspace_id(db: AsyncSession) -> int | None:
+    """The staff workspace, whose email settings are Keepit's own sender."""
+    ws, _ = await _staff(db)
+    return ws.id if ws else None
+
+
 async def notify_staff(db: AsyncSession, subject: str, body: str) -> None:
     """Email every platform admin and send a Telegram message through the staff
     workspace's own bots and recipients (Settings > Notifications there)."""
@@ -287,13 +293,17 @@ def receipt_pdf(p: Payment, ws: Workspace) -> bytes:
 
 # ------------------------------------------------------------------ worker: renewals, grace, archive
 async def run_billing_cycle(db: AsyncSession) -> dict:
-    """Once per worker cycle (system context): renewal notices, the end of Pro,
-    and archiving workspaces that are over the Free limits after the grace period."""
+    """Once per worker cycle (system context): workspaces closed by their owner (a
+    reminder before deletion, then deletion for good once delete_after has passed),
+    renewal notices, the end of Pro, and archiving workspaces that are over the Free
+    limits after the grace period."""
     now = datetime.now(timezone.utc)
-    done = {"notices": 0, "archived": 0}
+    done = {"notices": 0, "archived": 0, "deleted": 0}
+    from app.services import closure
+    done["deleted"] = await closure.run_closures(db, now)
     wss = list((await db.execute(select(Workspace).where(
         Workspace.plan == plans.PRO, Workspace.plan_expires_at.is_not(None), Workspace.is_demo.is_(False),
-        Workspace.is_internal.is_(False), Workspace.status != "suspended"))).scalars())
+        Workspace.is_internal.is_(False), Workspace.status.notin_(("suspended", "closed"))))).scalars())
     for ws in wss:
         exp = ws.plan_expires_at
         day = exp.date().isoformat()

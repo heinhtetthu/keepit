@@ -139,6 +139,8 @@ async def summary(db: AsyncSession, workspace_id: int) -> dict:
         "is_demo": ws.is_demo,
         "status": ws.status,
         "status_reason": ws.status_reason,
+        "closed_at": ws.closed_at,
+        "delete_after": ws.delete_after,
         "in_grace": in_grace(ws),
         "grace_ends_at": ws.plan_expires_at + GRACE if ws.plan_expires_at else None,
         "limits": None if plan == PRO else await free_limits(db),

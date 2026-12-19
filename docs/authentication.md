@@ -51,12 +51,12 @@ menu switches between them and can create a new workspace on the Free plan.
   link (24 hours) creates the workspace with that person as its owner.
 * **Terms:** sign-up requires ticking that the person accepts the Terms of Service
   (`/terms`) and Privacy Policy (`/privacy`); both links open in a new tab. The form
-  sends the version it showed (`terms_version`, the date in
-  `apps/web/src/pages/legal/content.ts`); a stale version is refused, and the
+  sends the version it showed (`terms_version`, `LEGAL_VERSION` in
+  `apps/web/src/pages/legal/content.ts`: the date, or `date.N` for a second change that day); a stale version is refused, and the
   accepted version and time are kept on the sign-up, on the workspace
   (`workspaces.terms_version`, `terms_accepted_at`) and in its activity log.
   `app/core/legal.py` holds the current version; `tests/test_legal.py` keeps the
-  two equal. Change the date in both when the text changes.
+  two equal. Change the version in both when the text changes.
 * **After signing in:** a signed-out visitor who opens an app page goes to
   `/login?next=<page>` and returns there once signed in (same-site paths only).
   Unknown addresses show the 404 page instead of the sign-in page.
