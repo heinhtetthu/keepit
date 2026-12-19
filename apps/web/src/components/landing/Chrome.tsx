@@ -1,4 +1,4 @@
-import { MouseEvent, useState } from 'react'
+import { MouseEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUp, Menu, X } from 'lucide-react'
 import { BrandLogo, PRODUCT_NAME } from '@/lib/branding'
@@ -44,22 +44,34 @@ export function Nav() {
 
 const SECTION_IDS = SECTIONS.map((s) => s.id)
 
-/** Dots on the right edge: the current section is highlighted, hovering shows titles, a click scrolls there. */
+/** Dots on the right edge. The current section's dot is highlighted; one label at a time fades in
+ *  beside the dot under the pointer (or keyboard focus), and briefly beside the new section as the visitor scrolls. */
 export function DotNav() {
   const active = useActiveSection(SECTION_IDS)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [flash, setFlash] = useState<string | null>(null)
+  useEffect(() => {
+    setFlash(active)
+    const t = window.setTimeout(() => setFlash(null), 1400)
+    return () => window.clearTimeout(t)
+  }, [active])
+  const shown = hovered ?? flash
+
   return (
-    <nav aria-label="Page sections" className="group fixed right-3 top-1/2 z-30 hidden -translate-y-1/2 lg:block">
-      <ul className="flex flex-col items-end gap-1 rounded-full py-2 pl-2 pr-1.5 transition-colors group-hover:bg-white/80 group-hover:shadow-soft group-hover:backdrop-blur">
+    <nav aria-label="Page sections" className="fixed right-4 top-1/2 z-30 hidden -translate-y-1/2 lg:block" onMouseLeave={() => setHovered(null)}>
+      <ul className="flex flex-col items-center gap-0.5">
         {SECTIONS.map((s) => {
           const on = s.id === active
           return (
-            <li key={s.id}>
+            <li key={s.id} className="relative">
               <button type="button" onClick={() => scrollToSection(s.id)} aria-label={s.label} aria-current={on ? 'true' : undefined}
-                className="flex items-center gap-3 rounded-full py-1 pl-3 pr-1">
-                <span className={cn('max-w-0 overflow-hidden whitespace-nowrap text-xs font-medium opacity-0 transition-all duration-200 group-hover:max-w-[8rem] group-hover:opacity-100',
-                  on ? 'text-primary' : 'text-gray-600')}>{s.label}</span>
-                <span className={cn('block rounded-full transition-all duration-300', on ? 'h-3 w-3 bg-primary ring-4 ring-primary/20' : 'h-2 w-2 bg-gray-300 hover:bg-gray-500')} />
+                onMouseEnter={() => setHovered(s.id)} onFocus={() => setHovered(s.id)} onBlur={() => setHovered(null)}
+                className="flex h-6 w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                <span className={cn('block rounded-full transition-all duration-300',
+                  on ? 'h-2.5 w-2.5 bg-primary ring-4 ring-primary/15' : s.id === hovered ? 'h-2 w-2 bg-gray-500' : 'h-1.5 w-1.5 bg-gray-300')} />
               </button>
+              <span aria-hidden className={cn('pointer-events-none absolute right-8 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-[11px] font-medium text-white shadow-soft transition-all duration-300',
+                s.id === shown ? 'translate-x-0 opacity-100' : 'translate-x-1 opacity-0')}>{s.label}</span>
             </li>
           )
         })}

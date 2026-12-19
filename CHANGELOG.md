@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9.1 - 2026-12-19
+
+### Changed
+- The landing page's dot navigation is lighter: no white panel, and only one section name shows at a time. It fades in beside the dot you point at, and briefly beside the new section as you scroll, then fades out.
+
 ## 3.9.0 - 2026-12-19
 
 A cleaner, easier-to-move-around landing page that reads the same wherever Keepit is used.
