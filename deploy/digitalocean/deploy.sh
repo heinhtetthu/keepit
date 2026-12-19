@@ -7,7 +7,8 @@ cd "$(dirname "$0")/../.."
 [ -f .env ] || { echo "No .env: see docs/digitalocean.md"; exit 1; }
 grep -q '^COMPOSE_FILE=.*compose.prod.yml' .env || { echo ".env must set COMPOSE_FILE (see env.production.example)"; exit 1; }
 # Placeholders from env.production.example still in place?
-if grep -qE '<[^>@]+>|example\.com' .env; then echo "Fill in these settings in .env first:"; grep -E '<[^>@]+>|example\.com' .env | cut -d= -f1; exit 1; fi
+left=$(grep -vE '^[[:space:]]*#' .env | grep -E '<[^>@]+>|example\.com' | cut -d= -f1 || true)
+if [ -n "$left" ]; then echo "Fill in these settings in .env first:"; echo "$left"; exit 1; fi
 
 # Back up before changing anything.
 docker compose exec -T backups python3 /ops/secure_backup.py --verify >/dev/null 2>&1 && echo "Backup taken" || echo "No running backup service yet (first deploy?)"

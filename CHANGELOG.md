@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.12.2 - 2026-12-19
+
+### Fixed
+* The DigitalOcean deploy script no longer mistakes the `<...>` in the settings file's comments for a setting left to fill in, which stopped every deploy.
+
 ## 3.12.1 - 2026-12-19
 
 A ready-made setup for going live on one DigitalOcean droplet.
