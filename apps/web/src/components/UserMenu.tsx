@@ -24,6 +24,8 @@ export default function UserMenu() {
 
   const initial = user?.name?.charAt(0).toUpperCase() || '?'
   const staff = !!user?.is_platform_admin
+  // Keepit support visiting a workspace: a stand-in account that cannot own or join workspaces.
+  const visit = user?.support
 
   return (
     <Popover
@@ -49,13 +51,13 @@ export default function UserMenu() {
       {(close) => (
         <>
           <div className="mb-1 border-b px-2.5 pb-2.5 pt-2">
-            <p className="truncate text-sm font-medium text-gray-900">{user?.name}</p>
-            <p className="truncate text-xs text-gray-500">{user?.email}</p>
+            <p className="truncate text-sm font-medium text-gray-900">{visit ? visit.staff_name : user?.name}</p>
+            <p className="truncate text-xs text-gray-500">{visit ? `Keepit support in ${visit.workspace_name}` : user?.email}</p>
             <ThemeSegmented className="mt-2.5" />
           </div>
-          {!staff && <WorkspaceSwitcher close={close} />}
-          {/* Account-level settings - available to every signed-in user */}
-          <button
+          {!staff && !visit && <WorkspaceSwitcher close={close} />}
+          {/* Account-level settings - available to every signed-in user (a support visit has no account of its own) */}
+          {!visit && <><button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
             onClick={() => { close(); navigate(staff ? '/platform/settings/profile' : '/settings/profile') }}
           >
@@ -66,12 +68,12 @@ export default function UserMenu() {
             onClick={() => { close(); navigate(staff ? '/platform/settings/security' : '/settings/security') }}
           >
             <KeyRound className="h-4 w-4 text-gray-400" /> Password &amp; security
-          </button>
+          </button></>}
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
             onClick={() => { close(); navigate(staff ? '/platform/settings/general' : '/settings') }}
           >
-            <Settings className="h-4 w-4 text-gray-400" /> {staff ? 'Global settings' : 'All settings'}
+            <Settings className="h-4 w-4 text-gray-400" /> {staff ? 'Global settings' : visit ? 'Workspace settings' : 'All settings'}
           </button>
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-left text-red-600 hover:bg-red-50"

@@ -124,6 +124,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "platform.suspend": ("Keepit suspended the workspace", CHANGE),
     "platform.reactivate": ("Keepit reactivated the workspace", CHANGE),
     "platform.price_change": ("Changed the Keepit Pro price", CHANGE),
+    "platform.free_limits": ("Changed the Free plan limits", CHANGE),
     "platform.payment_method": ("Changed a payment method", CHANGE),
     "user.update": ("Updated user", CHANGE),
     "user.delete": ("Deleted user", DELETION),

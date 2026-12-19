@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { Check, Download, Eye, X } from 'lucide-react'
 import { errorMessage } from '@workspace/core'
 import api from '@/lib/api'
-import { day, money, openFile, saveFile, STATUS_BADGE, type Payment } from '@/lib/billing'
+import { day, money, saveFile, STATUS_BADGE, type Payment } from '@/lib/billing'
 import Modal from '@/components/ui/modal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toaster'
 import { Field } from '@/components/assets/shared'
 import { cn } from '@/lib/utils'
+import FilePreview, { type PreviewTarget } from '@/components/billing/FilePreview'
 import { ReasonDialog, textareaClass, usePlatform, useRefreshPlatform } from './shared'
 
 const FILTERS = [{ id: 'pending', label: 'To review' }, { id: 'approved', label: 'Approved' }, { id: 'rejected', label: 'Not accepted' }, { id: 'all', label: 'All' }]
@@ -41,6 +42,7 @@ export default function PaymentsQueue() {
   const refresh = useRefreshPlatform()
   const [approving, setApproving] = useState<Payment | null>(null)
   const [rejecting, setRejecting] = useState<Payment | null>(null)
+  const [preview, setPreview] = useState<PreviewTarget | null>(null)
   return (
     <div className="space-y-4">
       <div className="flex gap-1">
@@ -65,7 +67,7 @@ export default function PaymentsQueue() {
               <Badge variant={STATUS_BADGE[p.status].variant}>{STATUS_BADGE[p.status].label}</Badge>
               {p.review_note && <span className="text-xs text-gray-500">{p.review_note}</span>}
               <div className="ml-auto flex gap-1.5">
-                <Button size="sm" variant="outline" onClick={() => openFile(`/platform/payments/${p.id}/slip`).catch((e) => toast.error(errorMessage(e)))}><Eye className="mr-1.5 h-4 w-4" />Slip</Button>
+                <Button size="sm" variant="outline" onClick={() => setPreview({ path: `/platform/payments/${p.id}/slip`, title: `Payment slip · ${p.workspace_name}`, subtitle: `${money(p.amount, p.currency)} · ${p.method_label}${p.reference ? ` · ${p.reference}` : ''}`, filename: `slip-${p.id}` })}><Eye className="mr-1.5 h-4 w-4" />Slip</Button>
                 {p.status === 'pending' && <>
                   <Button size="sm" variant="outline" onClick={() => setRejecting(p)}><X className="mr-1.5 h-4 w-4" />Reject</Button>
                   <Button size="sm" onClick={() => setApproving(p)}><Check className="mr-1.5 h-4 w-4" />Approve</Button>
@@ -82,6 +84,7 @@ export default function PaymentsQueue() {
           hint="Emailed to the customer's admins, who can then send a new slip." onClose={() => setRejecting(null)}
           onSubmit={(reason) => api.post(`/platform/payments/${rejecting.id}/reject`, { reason }).then(refresh)} />
       )}
+      {preview && <FilePreview target={preview} onClose={() => setPreview(null)} />}
     </div>
   )
 }

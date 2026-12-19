@@ -300,7 +300,7 @@ async def run_billing_cycle(db: AsyncSession) -> dict:
         if now >= exp + plans.GRACE:
             if ws.status == "archived":
                 continue
-            over = plans.over_free_limits(await plans.usage(db, ws.id))
+            over = plans.over_free_limits(await plans.usage(db, ws.id), await plans.free_limits(db))
             if over:
                 ws.status, ws.archived_at = "archived", now
                 ws.status_reason = "Keepit Pro ended and the workspace holds more than the Free plan allows."

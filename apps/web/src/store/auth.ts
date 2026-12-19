@@ -9,6 +9,8 @@ interface User {
   is_superuser: boolean
   /** Created the workspace; a system administrator other admins cannot remove. */
   is_owner?: boolean
+  /** The person's light/dark choice (same in every workspace). */
+  theme?: 'light' | 'dark' | 'system'
   permissions: string[]
   must_change_password?: boolean
   /** {record_type_id: 'view' | 'edit'}; null = edit everywhere (system administrator). */

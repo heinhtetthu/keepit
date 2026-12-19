@@ -1954,6 +1954,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/free-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Free Limits */
+        get: operations["get_free_limits_api_v1_platform_free_limits_get"];
+        /**
+         * Set Free Limits
+         * @description What every Free workspace may hold. Lowering a limit deletes nothing: a workspace
+         *     over it simply cannot add more (and the billing cycle treats it as over the Free plan).
+         */
+        put: operations["set_free_limits_api_v1_platform_free_limits_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/overview": {
         parameters: {
             query?: never;
@@ -3843,6 +3865,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update My Preferences
+         * @description Your own light/dark choice; it follows you into every workspace you belong to.
+         */
+        put: operations["update_my_preferences_api_v1_users_me_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/profile": {
         parameters: {
             query?: never;
@@ -5056,6 +5098,11 @@ export interface components {
             roles: string[];
             /** Support */
             support?: Record<string, never> | null;
+            /**
+             * Theme
+             * @default light
+             */
+            theme: string;
             /** Username */
             username?: string | null;
         };
@@ -5418,6 +5465,19 @@ export interface components {
         FieldReorderRequest: {
             /** Field Ids */
             field_ids: number[];
+        };
+        /** FreeLimitsIn */
+        FreeLimitsIn: {
+            /** Assets */
+            assets: number;
+            /** Documents */
+            documents: number;
+            /** Record Types */
+            record_types: number;
+            /** Records */
+            records: number;
+            /** Users */
+            users: number;
         };
         /** Grant */
         Grant: {
@@ -5934,6 +5994,14 @@ export interface components {
             reason: string;
             /** Until */
             until?: string | null;
+        };
+        /** PreferencesIn */
+        PreferencesIn: {
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "light" | "dark" | "system";
         };
         /** PriceIn */
         PriceIn: {
@@ -10954,6 +11022,59 @@ export interface operations {
             };
         };
     };
+    get_free_limits_api_v1_platform_free_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_free_limits_api_v1_platform_free_limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeLimitsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     overview_api_v1_platform_overview_get: {
         parameters: {
             query?: never;
@@ -15280,6 +15401,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_my_preferences_api_v1_users_me_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
                 };
             };
             /** @description Validation Error */

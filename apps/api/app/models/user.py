@@ -70,6 +70,8 @@ class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     # The person who created the workspace (one per workspace): a system administrator
     # that other admins cannot remove, demote, deactivate or edit. Ownership can be handed over.
     is_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Light/dark: the person's own choice, the same in every workspace they belong to.
+    theme: Mapped[str] = mapped_column(String(10), default="light", server_default="light", nullable=False)
     # Invited by email and has not chosen a password yet (cannot sign in until then).
     invitation_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # A "Keepit support" row: the staff member (platform admin) it stands in for.

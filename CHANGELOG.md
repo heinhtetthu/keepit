@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.5.0 - 2026-12-19
+
+The console runs Keepit's own alerts, AI keys and Free plan; light/dark belongs to each person; Keepit's sender stays private.
+
+### Added
+- Staff alerts: Keepit's own Telegram bots and recipients are set up right inside the platform console (Global settings > Staff alerts). Customer workspaces never see them.
+- AI for staff: Keepit's own AI provider keys, set in the console. While a platform admin visits a workspace as support, the AI assistant uses these keys, so testing never spends a customer's AI credits.
+- Free plan limits: platform admins change how many users, assets, records, record types and documents Free includes (console > Plans & payment). Lowering a limit deletes nothing; a workspace over it just cannot add more.
+- QR codes and payment slips open in a pop-up preview with Download, instead of a new browser tab.
+- `PUT /users/me/preferences`, `GET`/`PUT /platform/free-limits`.
+- Migration `0019_user_theme`.
+
+### Changed
+- Light/dark mode belongs to each person and follows them into every workspace they belong to. Everyone starts in light mode.
+- The workspace owner is marked "Owner" beside their name, and the Role column shows by default. The owner (or Keepit support) hands over ownership with "Make owner" in a person's row menu.
+- Customers never see Keepit's own email sender: when a workspace uses it, Settings > Email says so without showing its address or key.
+- During a support visit the account menu shows the staff member's name and has no workspace switcher, "Create a workspace" or account settings; support visit addresses can never sign up or create workspaces.
+- Release history is a timeline: each release shows its summary and what's new, improved and fixed, with API and migration notes folded under "Technical notes".
+- The console's "Price & payment methods" is now "Plans & payment".
+
 ## 3.4.0 - 2026-12-19
 
 Workspace owners, a console of its own for Keepit staff, and every setting kept inside its workspace.

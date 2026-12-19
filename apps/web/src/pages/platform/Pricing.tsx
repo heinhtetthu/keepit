@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { toast } from '@/components/ui/toaster'
 import { Field } from '@/components/assets/shared'
+import FilePreview from '@/components/billing/FilePreview'
 import { textareaClass, usePlatform, useRefreshPlatform } from './shared'
 
 interface Prices {
@@ -18,6 +19,46 @@ interface Prices {
 }
 type MethodForm = Omit<PaymentMethod, 'id' | 'kind_label' | 'has_qr'>
 const EMPTY: MethodForm = { kind: 'kbzpay', label: '', account_name: '', account_number: '', bank_name: '', instructions: '', active: true, sort_order: 0 }
+
+interface FreeLimits { limits: Record<string, number>; defaults: Record<string, number>; labels: Record<string, string> }
+
+/** What every Free workspace may hold; Pro has no limits. */
+function FreeLimitsCard() {
+  const { data } = usePlatform<FreeLimits>('/free-limits')
+  const refresh = useRefreshPlatform()
+  const [form, setForm] = useState<Record<string, string> | null>(null)
+  const [busy, setBusy] = useState(false)
+  if (!data) return null
+  const values = form ?? Object.fromEntries(Object.entries(data.limits).map(([k, v]) => [k, String(v)]))
+  const dirty = Object.entries(values).some(([k, v]) => Number(v) !== data.limits[k])
+  const valid = Object.entries(values).every(([k, v]) => /^\d+$/.test(v) && (k !== 'users' || Number(v) >= 1))
+  const save = async () => {
+    setBusy(true)
+    try {
+      await api.put('/platform/free-limits', Object.fromEntries(Object.entries(values).map(([k, v]) => [k, Number(v)])))
+      toast.success('Free plan limits saved. They apply to every Free workspace now.')
+      setForm(null); await refresh()
+    } catch (e) { toast.error(errorMessage(e)) } finally { setBusy(false) }
+  }
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <h3 className="text-sm font-semibold">Free plan limits</h3>
+      <p className="text-xs text-gray-500">What every Free workspace may hold. Lowering a limit deletes nothing: a workspace already over it just cannot add more until it upgrades.</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {Object.keys(data.limits).map((k) => (
+          <Field key={k} label={data.labels[k][0].toUpperCase() + data.labels[k].slice(1)}>
+            <Input inputMode="numeric" value={values[k]} onChange={(e) => setForm({ ...values, [k]: e.target.value.replace(/[^\d]/g, '') })} />
+            {Number(values[k]) !== data.defaults[k] && <span className="mt-1 block text-[11px] text-gray-400">Default {data.defaults[k]}</span>}
+          </Field>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        {dirty && <Button variant="outline" onClick={() => setForm(null)} disabled={busy}>Undo</Button>}
+        <Button onClick={save} disabled={busy || !dirty || !valid}>Save limits</Button>
+      </div>
+    </section>
+  )
+}
 
 function PriceCard() {
   const { data } = usePlatform<Prices>('/prices')
@@ -104,6 +145,7 @@ function MethodDialog({ method, onClose }: { method: PaymentMethod | null; onClo
 function MethodRow({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
   const refresh = useRefreshPlatform()
   const qr = useFileUrl(m.has_qr ? `/platform/payment-methods/${m.id}/qr` : null)
+  const [zoom, setZoom] = useState(false)
   const upload = async (file: File | undefined) => {
     if (!file) return
     const form = new FormData(); form.append('file', file)
@@ -116,7 +158,8 @@ function MethodRow({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
   }
   return (
     <li className="flex flex-wrap items-center gap-3 px-3 py-3 text-sm">
-      {qr.data ? <img src={qr.data} alt="" className="h-14 w-14 rounded border bg-white object-contain p-0.5" /> : <div className="flex h-14 w-14 items-center justify-center rounded border text-gray-300"><QrCode className="h-6 w-6" /></div>}
+      {zoom && <FilePreview target={{ path: `/platform/payment-methods/${m.id}/qr`, title: `${m.label} QR code`, subtitle: m.kind_label, filename: `${m.label} QR.png` }} onClose={() => setZoom(false)} />}
+      {qr.data ? <button type="button" onClick={() => setZoom(true)} className="press rounded transition-shadow hover:shadow-md" title="Show the QR code larger"><img src={qr.data} alt="" className="h-14 w-14 rounded border bg-white object-contain p-0.5" /></button> : <div className="flex h-14 w-14 items-center justify-center rounded border text-gray-300"><QrCode className="h-6 w-6" /></div>}
       <div className="min-w-0 flex-1">
         <p className="font-medium">{m.label} <span className="font-normal text-gray-500">· {m.kind_label}</span> {!m.active && <Badge variant="secondary">Hidden</Badge>}</p>
         <p className="text-xs text-gray-500">{[m.bank_name, m.account_name, m.account_number].filter(Boolean).join(' · ') || 'No account details'}</p>
@@ -136,8 +179,8 @@ export default function Pricing() {
   const [editing, setEditing] = useState<PaymentMethod | null | 'new'>(null)
   return (
     <div className="grid gap-5 xl:grid-cols-2">
-      <PriceCard />
-      <section className="space-y-3 rounded-xl border p-4">
+      <div className="space-y-5"><PriceCard /><FreeLimitsCard /></div>
+      <section className="space-y-3 self-start rounded-xl border p-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold">Payment methods</h3>
           <Button size="sm" onClick={() => setEditing('new')}><Plus className="mr-1 h-4 w-4" />Add</Button>

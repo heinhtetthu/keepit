@@ -151,7 +151,7 @@ async def workspace_detail(workspace_id: int, db: AsyncSession = DB, staff=STAFF
         from app.models.audit import AuditLog
         log = list((await db.execute(select(AuditLog).where(AuditLog.workspace_id == w.id).order_by(AuditLog.id.desc()).limit(50))).scalars())
     return {
-        **_ws_out(w, None, owners.get(w.id)), "usage": usage, "limits": plans.FREE_LIMITS,
+        **_ws_out(w, None, owners.get(w.id)), "usage": usage, "limits": await plans.free_limits(db),
         "people": [{"id": u.id, "name": u.name, "email": u.email, "is_admin": u.is_superuser, "is_active": u.is_active,
                     "invited": u.invitation_pending, "last_login": u.last_login} for u in admins],
         "payments": [billing.payment_out(p) for p in payments],
@@ -326,6 +326,45 @@ async def set_price(data: PriceIn, db: AsyncSession = DB, staff=STAFF):
     await log_audit(db, "platform.price_change", "plan_price", None, billing.money(data.amount), user_id=staff.id,
                     details=data.note)
     return await _price_out(db)
+
+
+# ------------------------------------------------------------------ Free plan limits
+class FreeLimitsIn(BaseModel):
+    users: int = Field(ge=1, le=10_000)
+    assets: int = Field(ge=0, le=1_000_000)
+    records: int = Field(ge=0, le=1_000_000)
+    record_types: int = Field(ge=0, le=1_000)
+    documents: int = Field(ge=0, le=1_000_000)
+
+
+def _limits_out(limits: dict[str, int]) -> dict:
+    return {"limits": limits, "defaults": plans.FREE_LIMITS, "labels": plans.LIMIT_LABELS}
+
+
+@router.get("/free-limits")
+async def get_free_limits(db: AsyncSession = DB, staff=STAFF):
+    return _limits_out(await plans.free_limits(db))
+
+
+@router.put("/free-limits")
+async def set_free_limits(data: FreeLimitsIn, db: AsyncSession = DB, staff=STAFF):
+    """What every Free workspace may hold. Lowering a limit deletes nothing: a workspace
+    over it simply cannot add more (and the billing cycle treats it as over the Free plan)."""
+    import json
+    from app.models.settings import SystemSetting
+    from app.services.audit import log_audit
+    before = await plans.free_limits(db)
+    new = data.model_dump()
+    row = (await db.execute(select(SystemSetting).where(SystemSetting.workspace_id == staff.workspace_id,
+                                                        SystemSetting.key == plans.FREE_LIMITS_KEY))).scalar_one_or_none()
+    if row is None:
+        db.add(SystemSetting(key=plans.FREE_LIMITS_KEY, value=json.dumps(new), description="Free plan limits (console)"))
+    else:
+        row.value = json.dumps(new)
+    await db.flush()
+    changed = ", ".join(f"{plans.LIMIT_LABELS[k]} {before[k]} → {v}" for k, v in new.items() if before.get(k) != v)
+    await log_audit(db, "platform.free_limits", "plan", None, "Free plan limits", user_id=staff.id, details=changed or "No change")
+    return _limits_out(await plans.free_limits(db))
 
 
 # ------------------------------------------------------------------ payment methods

@@ -146,6 +146,7 @@ async def create_workspace(db: AsyncSession, company_name: str, *, email: str, n
         "email": email, "username": username, "name": name, "hashed_password": hashed_password})
     if copy_from is not None:
         user.mfa_secret, user.mfa_recovery_hashes, user.mfa_last_step = copy_from.mfa_secret, copy_from.mfa_recovery_hashes, copy_from.mfa_last_step
+        user.theme = copy_from.theme
     # The company name is also the workspace's display name in the app.
     from app.models.settings import SystemSetting
     db.add(SystemSetting(key="app_name", value=company_name, description="Workspace name"))

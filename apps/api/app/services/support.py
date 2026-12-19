@@ -31,6 +31,7 @@ async def _support_row(db: AsyncSession, staff: User, ws: Workspace) -> User:
         db.add(row)
         await db.flush()
     row.name, row.is_active, row.is_superuser = f"Keepit support ({staff.name})", True, True
+    row.theme = staff.theme  # the visit looks the way the staff member chose
     return row
 
 

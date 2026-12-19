@@ -94,7 +94,7 @@ function Workspaces() {
 const TITLES: Record<string, [string, string]> = {
   workspaces: ['Workspaces', 'Every customer workspace, its plan and its usage.'],
   payments: ['Payments', 'Slips waiting for review, and every payment so far.'],
-  pricing: ['Price & payment methods', 'What Keepit Pro costs and how customers pay.'],
+  pricing: ['Plans & payment', 'What Keepit Pro costs, what Free includes, and how customers pay.'],
 }
 
 export default function Platform() {

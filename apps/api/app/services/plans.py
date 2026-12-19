@@ -15,8 +15,27 @@ from app.models.workspace import Workspace
 
 FREE, PRO = "free", "pro"
 
-# What Free may hold. Pro has no limits.
+# What Free may hold by default. Pro has no limits. Platform admins change them in the
+# console (Price & plans); the saved values live in the staff workspace's settings.
 FREE_LIMITS = {"users": 1, "assets": 25, "records": 50, "record_types": 5, "documents": 10}
+FREE_LIMITS_KEY = "free_limits"
+
+
+async def free_limits(db: AsyncSession) -> dict[str, int]:
+    """Free's limits now: the console's values over the defaults."""
+    import json
+    from app.api.deps import staff_workspace_id
+    from app.models.settings import SystemSetting
+    from app.services.identity import system_scope
+    async with system_scope(db):
+        staff = await staff_workspace_id(db)
+        raw = await db.scalar(select(SystemSetting.value).where(SystemSetting.workspace_id == staff,
+                                                                SystemSetting.key == FREE_LIMITS_KEY)) if staff else None
+    try:
+        saved = {k: int(v) for k, v in json.loads(raw or "{}").items() if k in FREE_LIMITS}
+    except (ValueError, TypeError, AttributeError):
+        saved = {}
+    return {**FREE_LIMITS, **saved}
 
 # Pro-only features, with the wording the app shows.
 FEATURES = {
@@ -58,8 +77,8 @@ def in_grace(ws: Workspace) -> bool:
                 and not (ws.is_demo or ws.is_internal))
 
 
-def over_free_limits(used: dict[str, int]) -> list[str]:
-    return [k for k, cap in FREE_LIMITS.items() if used.get(k, 0) > cap]
+def over_free_limits(used: dict[str, int], limits: dict[str, int] | None = None) -> list[str]:
+    return [k for k, cap in (limits or FREE_LIMITS).items() if used.get(k, 0) > cap]
 
 
 async def workspace_of(db: AsyncSession, workspace_id: int) -> Workspace | None:
@@ -101,7 +120,7 @@ async def ensure_room(db: AsyncSession, workspace_id: int, limit: str, adding: i
     """Refuse to add ``adding`` more of something when Free's limit would be passed."""
     if effective_plan(await workspace_of(db, workspace_id)) == PRO:
         return
-    cap = FREE_LIMITS[limit]
+    cap = (await free_limits(db))[limit]
     used = (await usage(db, workspace_id))[limit]
     if used + adding > cap:
         raise UpgradeRequiredException(
@@ -122,7 +141,8 @@ async def summary(db: AsyncSession, workspace_id: int) -> dict:
         "status_reason": ws.status_reason,
         "in_grace": in_grace(ws),
         "grace_ends_at": ws.plan_expires_at + GRACE if ws.plan_expires_at else None,
-        "limits": None if plan == PRO else FREE_LIMITS,
+        "limits": None if plan == PRO else await free_limits(db),
+        "free_limits": await free_limits(db),
         "usage": await usage(db, workspace_id),
         "features": {name: has_feature(plan, name) for name in FEATURES},
         "feature_labels": FEATURES,
@@ -135,7 +155,7 @@ async def ensure_within(db: AsyncSession, workspace_id: int, limit: str) -> None
     if effective_plan(await workspace_of(db, workspace_id)) == PRO:
         return
     await db.flush()
-    cap = FREE_LIMITS[limit]
+    cap = (await free_limits(db))[limit]
     used = (await usage(db, workspace_id))[limit]
     if used > cap:
         raise UpgradeRequiredException(

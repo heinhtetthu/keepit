@@ -25,7 +25,7 @@ from app.models.user import Role, User
 from app.models.workspace import Workspace
 
 # What is copied between the rows of one person.
-_SHARED = ("hashed_password", "mfa_secret", "mfa_recovery_hashes", "mfa_last_step")
+_SHARED = ("hashed_password", "mfa_secret", "mfa_recovery_hashes", "mfa_last_step", "theme")
 
 
 @asynccontextmanager
@@ -59,7 +59,11 @@ STAFF_EMAIL_MESSAGE = "This email belongs to a Keepit platform admin, who cannot
 
 async def is_staff_email(db: AsyncSession, email: str) -> bool:
     """Is this the email of a Keepit platform admin? Staff never own or join customer
-    workspaces; to use Keepit as a customer they sign up with another email."""
+    workspaces; to use Keepit as a customer they sign up with another email.
+    The stand-in addresses of support visits (keepit-support-…@example.com) count too."""
+    e = (email or "").strip().lower()
+    if e.startswith("keepit-support-") and e.endswith("@example.com"):
+        return True
     async with system_scope(db):
         return bool((await db.execute(select(func.count(User.id)).where(
             _same_email(email), User.is_platform_admin.is_(True), User.support_for_id.is_(None)))).scalar())

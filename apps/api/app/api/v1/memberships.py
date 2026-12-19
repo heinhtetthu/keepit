@@ -65,7 +65,7 @@ async def create_my_workspace(data: NewWorkspaceIn, request: Request, response: 
                               user=Depends(get_current_user)):
     """Create another Free workspace with the signed-in person as its admin, and switch to it."""
     _check_origin(request)
-    if user.is_platform_admin:
+    if user.is_platform_admin or user.support_for_id:
         from app.core.exceptions import ForbiddenException
         raise ForbiddenException("Keepit platform admins cannot have their own workspaces. Sign up with a different email to use Keepit as a customer.")
     from app.services.signup import create_workspace

@@ -8,7 +8,8 @@ import { ProfileSettings, SecuritySettings } from '../settings/AccountSettings'
 import GeneralSettings from '../settings/GeneralSettings'
 import AppearanceSettings from '../settings/AppearanceSettings'
 import EmailSettingsSection from '../settings/EmailSettings'
-import NotificationsSettings from '../settings/NotificationsSettings'
+import Notifications from '../Notifications'
+import AiSettings from '../settings/AiSettings'
 import { usePlatform } from './shared'
 
 interface Admin { id: number; name: string; email: string; username: string | null; is_active: boolean; mfa: boolean; last_login: string | null; you: boolean }
@@ -37,7 +38,8 @@ const SECTIONS: Record<string, { title: string; description: string; render: () 
   general: { title: 'Platform', description: "Keepit's own name and timezone, the version running, and the release history.", render: () => <GeneralSettings /> },
   branding: { title: 'Sign-in page branding', description: 'The colour and logo on the shared sign-in and sign-up pages. Each workspace sets its own inside the app.', render: () => <AppearanceSettings /> },
   email: { title: 'Keepit email sender', description: 'Sends sign-up, invitation, payment and renewal emails for every workspace that has no sender of its own.', render: () => <EmailSettingsSection /> },
-  alerts: { title: 'Staff alerts', description: 'Telegram bots and recipients that hear about new payment slips.', render: () => <NotificationsSettings /> },
+  alerts: { title: 'Staff alerts', description: "Keepit's own Telegram bots, and the staff who hear about new payment slips and sign-ups. Customer workspaces never see these.", render: () => <Notifications staff /> },
+  ai: { title: 'AI for staff', description: "Keepit's own AI provider keys, used while you test or support a workspace. Each customer workspace keeps its own keys.", render: () => <AiSettings /> },
   admins: { title: 'Platform admins', description: 'Who runs Keepit.', render: () => <Admins /> },
   profile: { title: 'Profile', description: 'Your name, username and photo.', render: () => <ProfileSettings /> },
   security: { title: 'Password & security', description: 'Your password and authenticator app. The console needs an authenticator.', render: () => <SecuritySettings /> },

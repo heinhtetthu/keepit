@@ -104,7 +104,7 @@ const SORTS: SortDef[] = [
 export default function Users() {
   const queryClient = useQueryClient()
   const { hasPermission, user: me } = useAuthStore()
-  const t = useTableState({ key: 'users', defaultSort: 'name', defaultOrder: 'asc', defaultColumns: ['email', 'assets', 'records', 'extras', 'mfa', 'status', 'last_login'] })
+  const t = useTableState({ key: 'users', defaultSort: 'name', defaultOrder: 'asc', defaultColumns: ['email', 'superuser', 'assets', 'records', 'extras', 'mfa', 'status', 'last_login'] })
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<UserRow | null>(null)
   const [draft, setDraft] = useState(emptyDraft)
@@ -317,7 +317,9 @@ export default function Users() {
   const view = clientRows(all.filter(tab.test), t, fields, get, (u) => `${u.name} ${u.email} ${u.username ?? ''}`)
 
   const columns: Column<UserRow>[] = [
-    { id: 'name', label: 'Name', sort: 'name', locked: true, render: (u) => <TitleCell title={u.name} sub={u.username ? `@${u.username}` : u.email} /> },
+    { id: 'name', label: 'Name', sort: 'name', locked: true, render: (u) => <TitleCell sub={u.username ? `@${u.username}` : u.email} title={u.is_owner
+      ? <span className="inline-flex items-center gap-1.5">{u.name}<Badge variant="default" className={cn(pill, 'gap-1 px-1.5 py-0 text-[10px]')} title="Created the workspace. Other admins cannot remove, demote or edit them."><Crown className="h-3 w-3" />Owner</Badge></span>
+      : u.name} /> },
     { id: 'username', label: 'Username', sort: 'username', render: (u) => u.username ? <span className="font-mono text-xs">{u.username}</span> : dash },
     { id: 'email', label: 'Email', sort: 'email', render: (u) => u.email },
     { id: 'assets', label: 'Assets', sort: 'assets', render: (u) => <LevelPill area="assets" level={levelOf(u, 'assets', cat)} /> },
@@ -326,7 +328,7 @@ export default function Users() {
       ? <div className="flex gap-1">{extrasOf(u).map((n) => <Badge key={n} variant="secondary" className={pill}>{n}</Badge>)}</div> : dash },
     { id: 'custom', label: 'Custom roles', render: (u) => customOf(u).length
       ? <div className="flex gap-1">{customOf(u).map((n) => <Badge key={n} variant="outline" className={pill}>{n}</Badge>)}</div> : dash },
-    { id: 'superuser', label: 'Superuser', render: (u) => u.is_owner
+    { id: 'superuser', label: 'Role', render: (u) => u.is_owner
       ? <Badge variant="default" className={cn(pill, 'gap-1')} title="Created the workspace; a system administrator other admins cannot remove"><Crown className="h-3 w-3" />Owner</Badge>
       : u.is_superuser ? <Badge variant="default" className={pill}>Superuser</Badge> : dash },
     { id: 'mfa', label: 'Two-factor', render: (u) => u.mfa_enabled
@@ -351,7 +353,7 @@ export default function Users() {
       { label: 'Access', icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !me?.is_superuser },  // only system administrators change access
       { label: 'Edit user', icon: <Pencil />, onSelect: () => openEdit(u), hidden: !canEdit },
       { label: 'Resend invitation', icon: <Mail />, onSelect: () => resendInvite.mutate(u.id), hidden: !canCreate || !u.invitation_pending },
-      { label: 'Make owner', icon: <Crown />, hidden: !me?.is_owner || !!u.is_owner || !u.is_active || !!u.invitation_pending,
+      { label: 'Make owner', icon: <Crown />, hidden: !(me?.is_owner || me?.support) || !!u.is_owner || !u.is_active || !!u.invitation_pending,
         onSelect: () => { if (confirm(`Make ${u.name} the owner of this workspace? You stay a system administrator, but they can then remove you.`)) makeOwner.mutate(u.id) } },
       { label: 'Delete user', icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id || !!u.is_owner,
         onSelect: () => { if (confirm(`Delete user "${u.name}"? This cannot be undone.`)) deleteMutation.mutate(u.id) } },

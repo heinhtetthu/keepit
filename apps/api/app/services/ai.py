@@ -83,10 +83,34 @@ def env_ai_config() -> AIConfig:
                     model=s.AI_MODEL or s.OPENAI_MODEL, provider=provider_for_url(base_url))
 
 
-async def get_ai_config(db: AsyncSession) -> AIConfig:
+_AI_KEYS = ("ai_provider", "ai_base_url", "ai_model", "ai_api_key")
+
+
+async def _support_visit(db: AsyncSession) -> bool:
+    """Is a Keepit platform admin visiting this workspace as support?"""
+    from app.models.user import User
+    uid = (db.sync_session.info.get("rls") or {}).get("user_id")
+    if not uid:
+        return False
+    return bool(await db.scalar(select(User.support_for_id).where(User.id == uid)))
+
+
+async def get_ai_config(db: AsyncSession, *, own: bool = False) -> AIConfig:
+    """The AI provider to use. A support visit uses Keepit's own keys (set in the console),
+    so staff testing never spends a customer's AI credits. `own=True` reads the
+    workspace's saved settings as they are (for its settings page)."""
+    from app.db.session import current_workspace_id
+    from app.services.identity import system_scope
     s = get_settings()
-    rows = dict((await db.execute(select(SystemSetting.key, SystemSetting.value).where(
-        SystemSetting.key.in_(["ai_provider", "ai_base_url", "ai_model", "ai_api_key"])))).all())
+    async def read(ws_id):
+        return dict((await db.execute(select(SystemSetting.key, SystemSetting.value).where(
+            SystemSetting.workspace_id == ws_id, SystemSetting.key.in_(_AI_KEYS)))).all())
+    if not own and await _support_visit(db):
+        from app.api.deps import staff_workspace_id
+        async with system_scope(db):
+            rows = await read(await staff_workspace_id(db))
+    else:
+        rows = await read(current_workspace_id(db))
     api_key = ""
     if rows.get("ai_api_key"):
         from app.services.encryption import decrypt as decrypt_text

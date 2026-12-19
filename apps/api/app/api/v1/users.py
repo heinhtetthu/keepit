@@ -1,4 +1,7 @@
 import base64
+from typing import Literal
+
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, Query, UploadFile, File, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,10 +25,29 @@ AVATAR_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp"}
 def _me_response(user: User) -> CurrentUser:
     return CurrentUser(
         id=user.id, email=user.email, username=user.username, name=user.name,
-        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner,
+        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner, theme=user.theme,
         is_platform_admin=bool(user.is_platform_admin and user.support_for_id is None),
         permissions=list(user.permissions), roles=[r.name for r in user.roles],
     )
+
+
+class PreferencesIn(BaseModel):
+    theme: Literal["light", "dark", "system"]
+
+
+@router.put("/me/preferences", response_model=CurrentUser)
+async def update_my_preferences(data: PreferencesIn, db: AsyncSession = Depends(get_db, scope="function"),
+                                user: User = Depends(get_current_user)):
+    """Your own light/dark choice; it follows you into every workspace you belong to."""
+    from app.services.identity import linked_rows
+    user.theme = data.theme
+    for row in await linked_rows(db, user):
+        row.theme = data.theme
+    from app.services.identity import system_scope
+    async with system_scope(db):
+        await db.flush()
+    await db.commit()
+    return _me_response(user)
 
 
 @router.put("/me/profile", response_model=CurrentUser)

@@ -67,10 +67,12 @@ const ActivePill = ({ active, off = 'Paused' }: { active: boolean; off?: string 
   <span className={cn('inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500')}>{active ? 'Active' : off}</span>
 )
 
-export default function Notifications() {
+/** `staff`: the console's own bots and recipients (Keepit staff alerts), without workspace deliveries. */
+export default function Notifications({ staff = false }: { staff?: boolean } = {}) {
   const qc = useQueryClient()
   const { hasPermission, user } = useAuthStore()
-  const [section, setSection] = useSessionState<Section>('notifications-section', 'activity')
+  const [stored, setSection] = useSessionState<Section>(staff ? 'staff-alerts-section' : 'notifications-section', staff ? 'bots' : 'activity')
+  const section: Section = staff && stored === 'activity' ? 'bots' : stored
   const [recipientForm, setRecipientForm] = useState<NotificationRecipient | 'new' | null>(null)
   const [botForm, setBotForm] = useState<TelegramBot | 'new' | null>(null)
   const canManageBots = hasPermission('reminder.create')
@@ -83,6 +85,7 @@ export default function Notifications() {
     queryKey: ['notification-health', user?.id],
     queryFn: async () => (await api.get('/operations/notifications')).data,
     refetchInterval: 30_000,
+    enabled: !staff,
   })
   const { data: bots = [] } = useQuery<TelegramBot[]>({ queryKey: ['telegram-bots'], queryFn: async () => (await api.get('/reminders/bots')).data })
   const { data: recipients = [] } = useQuery<NotificationRecipient[]>({
@@ -100,6 +103,29 @@ export default function Notifications() {
 
   const refresh = () => ['reminder-logs', 'notification-health', 'recipients', 'telegram-bots'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
+  const addButtons = (<>
+    {section === 'recipients' && canManageRecipients && <Button size="sm" onClick={() => setRecipientForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add recipient</span></Button>}
+    {section === 'bots' && canManageBots && <Button size="sm" onClick={() => setBotForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add bot</span></Button>}
+  </>)
+  const dialogs = (<>
+    {recipientForm && <RecipientDialog recipient={recipientForm === 'new' ? null : recipientForm} bots={bots} onClose={() => setRecipientForm(null)} />}
+    {botForm && <BotDialog bot={botForm === 'new' ? null : botForm} onClose={() => setBotForm(null)} />}
+  </>)
+
+  if (staff) return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <TableTabs value={section} onChange={(id) => setSection(id as Section)} tabs={[
+          { id: 'bots', label: 'Bots', count: bots.length }, { id: 'recipients', label: 'Recipients', count: recipients.length },
+        ]} />
+        <div className="ml-auto flex items-center gap-2">{addButtons}</div>
+      </div>
+      {section === 'recipients' && <Recipients recipients={recipients} bots={bots} canManage={canManageRecipients} onEdit={(r) => setRecipientForm(r)} />}
+      {section === 'bots' && <Bots bots={bots} recipients={recipients} canEdit={canEditBots} canDelete={canDeleteBots} onEdit={(b) => setBotForm(b)} />}
+      {dialogs}
+    </div>
+  )
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -112,8 +138,7 @@ export default function Notifications() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={refresh}><RefreshCw className={cn('h-3.5 w-3.5 sm:mr-1.5', isFetching && 'animate-spin')} /><span className="hidden sm:inline">Refresh</span></Button>
-          {section === 'recipients' && canManageRecipients && <Button size="sm" onClick={() => setRecipientForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add recipient</span></Button>}
-          {section === 'bots' && canManageBots && <Button size="sm" onClick={() => setBotForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add bot</span></Button>}
+          {addButtons}
         </div>
       </div>
 
@@ -149,8 +174,7 @@ export default function Notifications() {
       {section === 'recipients' && <Recipients recipients={recipients} bots={bots} canManage={canManageRecipients} onEdit={(r) => setRecipientForm(r)} />}
       {section === 'bots' && <Bots bots={bots} recipients={recipients} canEdit={canEditBots} canDelete={canDeleteBots} onEdit={(b) => setBotForm(b)} />}
 
-      {recipientForm && <RecipientDialog recipient={recipientForm === 'new' ? null : recipientForm} bots={bots} onClose={() => setRecipientForm(null)} />}
-      {botForm && <BotDialog bot={botForm === 'new' ? null : botForm} onClose={() => setBotForm(null)} />}
+      {dialogs}
     </div>
   )
 }

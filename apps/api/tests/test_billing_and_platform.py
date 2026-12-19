@@ -246,3 +246,67 @@ async def test_sign_in_pages_never_show_a_customer_workspace_branding(client):
     assert signed_out["primary_color"] != "#123456"
     demo = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     assert (await client.get("/api/v1/branding", headers=_h(demo))).json()["primary_color"] == "#123456"
+
+
+async def test_light_dark_belongs_to_the_person_and_starts_light(client, mail):
+    owner, _ = await _customer(client, mail, "owner@themeco.example.com")
+    assert (await client.get("/api/v1/auth/me", headers=owner)).json()["theme"] == "light"
+    r = await client.put("/api/v1/users/me/preferences", json={"theme": "dark"}, headers=owner)
+    assert r.status_code == 200 and r.json()["theme"] == "dark"
+    assert (await client.put("/api/v1/users/me/preferences", json={"theme": "purple"}, headers=owner)).status_code == 422
+    # The same person in another workspace keeps the same choice.
+    r = await client.post("/api/v1/auth/workspaces", json={"company_name": "Theme Side Co"}, headers=owner)
+    assert r.status_code == 201, r.text
+    assert (await client.get("/api/v1/auth/me", headers=_h(r))).json()["theme"] == "dark"
+
+
+async def test_free_limits_are_set_in_the_console(client, mail, capsys):
+    staff = await _staff(client, capsys)
+    owner, _ = await _customer(client, mail, "owner@limits.example.com")
+    assert (await client.put("/api/v1/platform/free-limits", json={"users": 1, "assets": 1, "records": 50, "record_types": 5, "documents": 10},
+                             headers=owner)).status_code == 403
+    r = await client.put("/api/v1/platform/free-limits", json={"users": 1, "assets": 1, "records": 50, "record_types": 5, "documents": 10}, headers=staff)
+    assert r.status_code == 200 and r.json()["limits"]["assets"] == 1 and r.json()["defaults"]["assets"] == 25
+    try:
+        assert (await client.get("/api/v1/billing", headers=owner)).status_code == 200
+        assert (await client.post("/api/v1/assets", json={"asset_type": "Laptop", "name": "One"}, headers=owner)).status_code == 201
+        r = await client.post("/api/v1/assets", json={"asset_type": "Laptop", "name": "Two"}, headers=owner)
+        assert r.status_code == 402 and "up to 1 asset" in r.text
+    finally:
+        await client.put("/api/v1/platform/free-limits", json={"users": 1, "assets": 25, "records": 50, "record_types": 5, "documents": 10}, headers=staff)
+
+
+async def test_customers_never_see_keepit_sender_and_support_uses_staff_ai(client, mail, capsys):
+    from app.api.deps import staff_workspace_id
+    from app.db.session import AsyncSessionLocal, use_workspace
+    from app.models.settings import SystemSetting
+    from app.services.ai import get_ai_config
+    from app.services.encryption import encrypt
+    staff = await _staff(client, capsys)
+    owner, ws = await _customer(client, mail, "owner@nosender.example.com")
+    # Keepit's own sender, set in the console.
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, await staff_workspace_id(db))
+        db.add_all([SystemSetting(key="email_api_key", value=encrypt("re_keepit_secret_key_1234"), description="t"),
+                    SystemSetting(key="email_from", value="Keepit <hello@keepit.example.com>", description="t"),
+                    SystemSetting(key="ai_provider", value="openai", description="t"),
+                    SystemSetting(key="ai_api_key", value=encrypt("sk-staff-testing-key"), description="t")])
+        await db.commit()
+    seen = (await client.get("/api/v1/settings/email", headers=owner)).json()
+    assert seen["source"] == "platform" and seen["configured"]
+    assert seen["from_email"] is None and seen["key_hint"] is None and not seen["has_key"]
+    # A support visit uses Keepit's AI key; the customer's settings page still shows their own (none).
+    inside = _h(await client.post(f"/api/v1/platform/workspaces/{ws}/access", json={"reason": "Testing the AI assistant"}, headers=staff))
+    assert (await client.get("/api/v1/settings/ai", headers=inside)).json()["has_key"] is False
+    from app.core.security import decode_token
+    uid = int(decode_token(inside["Authorization"].split()[1])["sub"])
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, ws)
+        db.sync_session.info["rls"]["user_id"] = uid
+        assert (await get_ai_config(db)).api_key == "sk-staff-testing-key"
+        assert (await get_ai_config(db, own=True)).api_key != "sk-staff-testing-key"
+    # Support visits cannot create workspaces, and their stand-in address is reserved.
+    assert (await client.post("/api/v1/auth/workspaces", json={"company_name": "Support Side Co"}, headers=inside)).status_code == 403
+    r = await client.post("/api/v1/auth/signup", json={"company_name": "Sneaky Co", "name": "X", "email": f"keepit-support-1-w{ws}@example.com",
+                                                       "password": "sneaky-password-1", "accept_terms": True})
+    assert r.status_code in (409, 422)

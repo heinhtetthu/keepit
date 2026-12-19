@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import {
-  Bell, Building, CreditCard, Globe, KeyRound, Mail, Menu, Palette, ReceiptText, ShieldCheck, UserRound, X,
+  Bell, Building, CreditCard, Globe, KeyRound, Mail, Menu, Palette, ReceiptText, ShieldCheck, Sparkles, UserRound, X,
 } from 'lucide-react'
 import { BrandLogo } from '@/lib/branding'
 import UserMenu from './UserMenu'
@@ -17,13 +17,14 @@ const GROUPS: { label: string | null; items: Item[] }[] = [
   { label: null, items: [
     { to: '/platform', icon: Building, label: 'Workspaces', end: true },
     { to: '/platform/payments', icon: ReceiptText, label: 'Payments' },
-    { to: '/platform/pricing', icon: CreditCard, label: 'Price & payment methods' },
+    { to: '/platform/pricing', icon: CreditCard, label: 'Plans & payment' },
   ] },
   { label: 'Global settings', items: [
     { to: '/platform/settings/general', icon: Globe, label: 'Platform' },
     { to: '/platform/settings/branding', icon: Palette, label: 'Sign-in page branding' },
     { to: '/platform/settings/email', icon: Mail, label: 'Keepit email sender' },
     { to: '/platform/settings/alerts', icon: Bell, label: 'Staff alerts' },
+    { to: '/platform/settings/ai', icon: Sparkles, label: 'AI for staff' },
     { to: '/platform/settings/admins', icon: ShieldCheck, label: 'Platform admins' },
   ] },
   { label: 'Your account', items: [

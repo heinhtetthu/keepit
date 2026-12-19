@@ -58,8 +58,3 @@ export async function saveFile(path: string, filename: string) {
   a.href = url; a.download = filename; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-
-export async function openFile(path: string) {
-  const r = await api.get(path, { responseType: 'blob' })
-  window.open(URL.createObjectURL(r.data), '_blank', 'noopener')
-}

@@ -128,6 +128,8 @@ class CurrentUser(BaseModel):
     must_change_password: bool = False
     # Created the workspace (a system administrator others cannot remove).
     is_owner: bool = False
+    # light | dark | system: the person's own, in every workspace.
+    theme: str = "light"
     # Keepit staff: may open the platform console (only from the staff workspace).
     is_platform_admin: bool = False
     # Set while Keepit staff work inside a customer's workspace: {staff_name, reason, expires_at, workspace_name}.

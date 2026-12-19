@@ -77,7 +77,7 @@ def _provider_id(provider: str | None, base_url: str) -> str:
 @router.get("/settings/ai")
 async def get_ai(db: AsyncSession = DB, user=Depends(require_superuser)):
     from app.services.ai import PROVIDERS, get_ai_config
-    cfg = await get_ai_config(db)
+    cfg = await get_ai_config(db, own=True)
     label = PROVIDERS.get(cfg.provider, {}).get("label", "Custom (OpenAI-compatible)")
     return {"provider": cfg.provider, "provider_label": label, "base_url": cfg.base_url, "model": cfg.model,
             "has_key": bool(cfg.api_key), "ready": cfg.ready}
@@ -111,7 +111,7 @@ async def _probe_config(db, data: AIProbe):
     """The saved config, overridden by the request. Named providers use their
     fixed URL; the custom provider only ever uses its saved, validated URL."""
     from app.services.ai import AIConfig, CUSTOM, PROVIDERS, get_ai_config
-    saved = await get_ai_config(db)
+    saved = await get_ai_config(db, own=True)
     provider = _provider_id(data.provider, saved.base_url) if data.provider is not None else saved.provider
     if provider == CUSTOM:
         base_url = saved.base_url if saved.provider == CUSTOM else ""
@@ -324,16 +324,19 @@ class EmailTestIn(BaseModel):
     to: str | None = Field(default=None, max_length=300)
 
 
-def _email_view(cfg) -> dict:
-    return {"configured": cfg.ready, "source": cfg.source, "from_email": cfg.from_email or None, "has_key": bool(cfg.api_key),
-            "key_hint": f"...{cfg.api_key[-4:]}" if cfg.api_key and len(cfg.api_key) > 8 else None}
+def _email_view(cfg, user) -> dict:
+    """Keepit's own sender (console or server) is never shown to customers: not its key, not its address."""
+    hidden = cfg.source in ("platform", "env") and not user.is_platform_admin
+    return {"configured": cfg.ready, "source": cfg.source, "from_email": None if hidden else (cfg.from_email or None),
+            "has_key": bool(cfg.api_key) and not hidden,
+            "key_hint": f"...{cfg.api_key[-4:]}" if cfg.api_key and len(cfg.api_key) > 8 and not hidden else None}
 
 
 @router.get("/settings/email")
 async def get_email(db: AsyncSession = DB, user=Depends(require_superuser)):
     from app.services.email import load_config
     from app.services.operations import last_check
-    return {**_email_view(await load_config(db)), "last_test": await last_check(db, "email")}
+    return {**_email_view(await load_config(db), user), "last_test": await last_check(db, "email")}
 
 
 @router.put("/settings/email", dependencies=[Depends(require_feature("custom_email"))])
@@ -356,7 +359,7 @@ async def put_email(data: EmailSettingsIn, db: AsyncSession = DB, user=Depends(r
     await db.flush()
     await log_audit(db, "settings.update", "settings", None, "Email", user_id=user.id,
                     new_values={"from_email": sender, "api_key": "replaced" if key else ("removed" if data.remove_key else "unchanged")})
-    return _email_view(await load_config(db))
+    return _email_view(await load_config(db), user)
 
 
 @router.post("/settings/email/test")
