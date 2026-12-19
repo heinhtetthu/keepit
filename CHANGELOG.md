@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.9.0 - 2026-12-19
+
+A cleaner, easier-to-move-around landing page that reads the same wherever Keepit is used.
+
+### Added
+- Dot navigation on the right edge of the landing page. It highlights the section you are reading, shows section names on hover, and scrolls smoothly to the one you click.
+- A small floating back-to-top button that appears once you scroll down.
+
+### Changed
+- The landing page no longer leans on paying in kyat. Prices show in the currency the plan is set in, and payment is described generically (Settings › Plan & usage lists the methods open to you), ready for more currencies, languages and regional payments.
+- Less space between the sections from Features onward, and the large faded wordmark under the footer is gone.
+- Telegram messages on the landing page use Telegram's own paper-plane mark.
+- The landing page code is split into small components under `apps/web/src/components/landing/`, with one list of sections driving the top menu, the dot navigation and the footer.
+
 ## 3.8.0 - 2026-12-19
 
 A landing page worth scrolling: every section now explains more and responds to visitors.
