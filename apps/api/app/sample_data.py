@@ -440,8 +440,8 @@ async def _helper(db, workspace_id: int) -> User:
 
 def _host() -> str:
     """A host name the API accepts: production allows only its own domains (ALLOWED_HOSTS)."""
-    from app.core.config import settings
-    hosts = [h.strip() for h in settings.ALLOWED_HOSTS.split(",") if h.strip() and "*" not in h]
+    from app.core.config import get_settings
+    hosts = [h.strip() for h in get_settings().ALLOWED_HOSTS.split(",") if h.strip() and "*" not in h]
     return hosts[0] if hosts else "keepit"
 
 
