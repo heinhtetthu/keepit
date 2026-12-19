@@ -37,7 +37,9 @@ async def notification_health(db: AsyncSession = Depends(get_db, scope="function
 async def security_health(db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_superuser)):
     from app.models.user import User
     from app.core.security import verify_password
-    admins = (await db.execute(select(User).where(User.is_superuser == True, User.is_active == True))).scalars().all()
+    # Support-visit accounts (support_for_id) are Keepit staff, not this workspace's admins.
+    admins = (await db.execute(select(User).where(User.is_superuser == True, User.is_active == True,
+                                                  User.support_for_id.is_(None)))).scalars().all()
     settings = get_settings()
     warnings = []
     if any(verify_password('admin12345', a.hashed_password) for a in admins): warnings.append('An administrator still uses the bootstrap password. Change it in My Account.')
@@ -155,9 +157,10 @@ async def system_checks(db: AsyncSession = Depends(get_db, scope="function"), us
 
     # Two-factor for administrators
     from app.models.user import User
-    admins = (await db.execute(select(func.count()).select_from(User).where(User.is_superuser.is_(True), User.is_active.is_(True)))).scalar_one()
-    admins_mfa = (await db.execute(select(func.count()).select_from(User).where(User.is_superuser.is_(True), User.is_active.is_(True),
-                                                                               User.mfa_secret.isnot(None)))).scalar_one()
+    # Support-visit accounts (support_for_id) are Keepit staff, not this workspace's admins.
+    real_admins = (User.is_superuser.is_(True), User.is_active.is_(True), User.support_for_id.is_(None))
+    admins = (await db.execute(select(func.count()).select_from(User).where(*real_admins))).scalar_one()
+    admins_mfa = (await db.execute(select(func.count()).select_from(User).where(*real_admins, User.mfa_secret.isnot(None)))).scalar_one()
     add('mfa', 'Two-factor for admins', 'ok' if admins and admins_mfa == admins else 'warn',
         f'{admins_mfa} of {admins} system administrators use an authenticator',
         None if admins_mfa == admins else 'Turn on the authenticator in Settings > Password & security.', '/settings/security')

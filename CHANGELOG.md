@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.12.5 - 2026-12-19
+
+### Fixed
+* System health said "No backup recorded yet" on a Linux server although backups were running: the backups folder was readable only by the backup service, so the API could not read its status. The folder can now be passed through by the API (not listed), `status.json` is readable, and the encrypted backups stay readable only by the backup service.
+* System health and the security warnings counted the accounts Keepit staff use for support visits as the workspace's administrators (for example "1 of 2 system administrators use an authenticator"). Only the workspace's own administrators count now.
+
 ## 3.12.4 - 2026-12-19
 
 ### Fixed

@@ -28,16 +28,27 @@ def cipher():
     return Fernet(key.encode())
 
 
-def state(**values):
+def _open_folder():
+    # The API runs as another user and reads status.json for System health. It may pass
+    # through the folder (but not list it) and read that one file; the backups stay 0600.
     ROOT.mkdir(parents=True, exist_ok=True)
+    try:
+        ROOT.chmod(0o711)
+    except OSError:
+        pass
+
+
+def state(**values):
+    _open_folder()
     path = ROOT / 'status.json'
     before = json.loads(path.read_text()) if path.exists() else {}
     path.with_suffix('.tmp').write_text(json.dumps({**before, **values}))
+    os.chmod(path.with_suffix('.tmp'), 0o644)
     os.replace(path.with_suffix('.tmp'), path)
 
 
 def backup():
-    ROOT.mkdir(parents=True, exist_ok=True)
+    _open_folder()
     os.umask(0o077)
     crypt = cipher()
     name = 'backup_' + datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S') + '_' + secrets.token_hex(3) + '.enc'

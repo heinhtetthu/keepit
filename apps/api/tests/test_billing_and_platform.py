@@ -182,6 +182,27 @@ async def test_support_visit_suspension_and_console_guards(client, mail, capsys,
     assert r.status_code == 403 and r.json()["detail"]["error"]["code"] == "MFA_SETUP_REQUIRED"
 
 
+async def test_support_visit_account_is_not_counted_as_an_admin(client, mail, capsys):
+    staff = await _staff(client, capsys)
+    customer, ws = await _customer(client, mail, "owner@countme.example.com")
+    inside = _h(await client.post(f"/api/v1/platform/workspaces/{ws}/access", json={"reason": "Checking the import settings"}, headers=staff))
+    await client.post("/api/v1/platform/support/exit", headers=inside)
+    from app.db.session import AsyncSessionLocal
+    from app.models.user import User
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(User).where(User.is_superuser.is_(True), User.is_active.is_(True)))).scalars().all()
+    # Plain test runs see every workspace's admins, RLS runs only this one's; either way the
+    # support-visit account the visit left behind is not counted.
+    assert any(u.support_for_id and u.workspace_id == ws for u in rows)
+    admins = [u for u in rows if not u.support_for_id]
+    checks = (await client.get("/api/v1/operations/checks", headers=customer)).json()
+    mfa = next(c for c in (checks["checks"] if isinstance(checks, dict) else checks) if c["key"] == "mfa")
+    total = int(mfa["detail"].split(" of ")[1].split()[0])
+    assert total in (len(admins), len([u for u in admins if u.workspace_id == ws]))
+    security = (await client.get("/api/v1/operations/security", headers=customer)).json()
+    assert "One or more administrators have not enrolled an authenticator." in security["warnings"]
+
+
 async def _second_admin(client, owner_headers, ws: int, email: str) -> tuple[int, dict]:
     """Another system administrator in the customer's workspace (made Pro so it may have two users)."""
     await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=30))
