@@ -46,7 +46,7 @@ npm run lint
 * **Records** for the record types already in the workspace: subscriptions with real list prices per seat, company domains with registrar prices, a Microsoft 365 licence per employee (with seat moves after resignations), vehicles with Myanmar plates, and a BitLocker record for each Windows laptop still in service, naming who holds it. About a third were renewed in the last term, with payment details.
 * **Also:** exchange-rate history, report jobs, custom roles, reminder messages, saved views for the owner, a few items in the trash, and AssetWise/Renewly import ids on older rows.
 
-`--reset` clears the demo workspace's sample data first (employees, assets, records, lists, saved views, exchange rates and custom roles); users, record types, reminder rules, bots, settings and the audit trail stay. Documents are not generated. The showcase workspace (`python -m app.tools.showcase`) uses the same generator.
+`--reset` clears the demo workspace's sample data first (employees, assets, records, lists, saved views, exchange rates and custom roles); users, record types, reminder rules, bots, settings and the audit trail stay. Documents are not generated. It runs the same way on a production server (it addresses the API by the first name in `ALLOWED_HOSTS`), and a workspace with no default currency is set to MMK, the demo company's currency. The showcase workspace (`python -m app.tools.showcase`) uses the same generator.
 
 ## Database Migrations
 

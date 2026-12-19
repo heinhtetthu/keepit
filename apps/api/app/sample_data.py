@@ -438,6 +438,13 @@ async def _helper(db, workspace_id: int) -> User:
     return seeder
 
 
+def _host() -> str:
+    """A host name the API accepts: production allows only its own domains (ALLOWED_HOSTS)."""
+    from app.core.config import settings
+    hosts = [h.strip() for h in settings.ALLOWED_HOSTS.split(",") if h.strip() and "*" not in h]
+    return hosts[0] if hosts else "keepit"
+
+
 async def main(workspace_id: int | None = None, email_domain: str = "example.com") -> None:
     from app.models.workspace import DEMO_WORKSPACE_ID
     ws_id = workspace_id or DEMO_WORKSPACE_ID
@@ -450,11 +457,15 @@ async def main(workspace_id: int | None = None, email_domain: str = "example.com
         seeder = await _helper(db, ws_id)
         tokens = await start_session(db, seeder, method="sample-data")
         currency = (await db.execute(select(SystemSetting.value).where(SystemSetting.key == "default_currency"))).scalar_one_or_none()
+        if not currency:
+            # The API falls back to USD; the demo company keeps its books in kyat, so say so.
+            currency = "MMK"
+            db.add(SystemSetting(key="default_currency", value=currency, description="Default currency for costs"))
         await db.commit()
         seeder_id = seeder.id
     local = (currency or "MMK").upper()
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://keepit/api/v1", headers=headers, timeout=120) as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f"http://{_host()}/api/v1", headers=headers, timeout=120) as c:
         async def call(method: str, url: str, **kw):
             r = await c.request(method, url, **kw)
             if r.status_code >= 400:

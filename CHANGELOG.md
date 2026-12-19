@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.13.1 - 2026-12-19
+
+### Fixed
+* The demo-data generator runs on a production server: it calls the API by a host name production accepts (the first of `ALLOWED_HOSTS`) instead of being refused with "Invalid host header".
+* On a workspace with no default currency, the generator sets MMK before adding costs and exchange rates, so the rates no longer fail with "USD is the default currency".
+
 ## 3.13.0 - 2026-12-19
 
 Richer demo data, friendlier Settings › Your data and System health, invitations only when adding users, and a cleaner staff console.
