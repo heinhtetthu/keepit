@@ -19,7 +19,7 @@ async function main() {
     const page = await context.newPage()
     const errors = []; page.on('pageerror', e => errors.push(e.message))
     await page.goto(base + '/login')
-    await page.getByPlaceholder('you@company.com or your username').fill(process.env.SMOKE_USERNAME)
+    await page.getByPlaceholder('you@company.com', { exact: true }).fill(process.env.SMOKE_EMAIL)
     await page.locator('input[type=password]').fill(process.env.SMOKE_PASSWORD)
     await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Sign in', exact: true }).click()])
     const token = await page.evaluate(() => localStorage.getItem('access_token'))

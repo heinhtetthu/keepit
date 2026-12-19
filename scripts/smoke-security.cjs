@@ -12,7 +12,7 @@ async function main() {
     const response = await page.goto(`${base}/login`)
     assert(response.headers()['content-security-policy'].includes("frame-ancestors 'none'"))
     assert.equal(response.headers()['x-content-type-options'], 'nosniff')
-    await page.getByPlaceholder('you@company.com or your username').fill(process.env.SMOKE_USERNAME)
+    await page.getByPlaceholder('you@company.com', { exact: true }).fill(process.env.SMOKE_EMAIL)
     await page.locator('input[type=password]').fill(process.env.SMOKE_PASSWORD)
     await Promise.all([page.waitForURL('**/dashboard'), page.getByRole('button', { name: 'Sign in', exact: true }).click()])
     for (const route of ['/trash', '/notifications', '/settings', '/reports', '/system-guide']) {

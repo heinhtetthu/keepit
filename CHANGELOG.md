@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.8.0 - 2026-12-19
+
+A landing page worth scrolling: every section now explains more and responds to visitors.
+
+### Changed
+- Tour: each of the seven real screens has numbered hotspots that explain what you are looking at. It plays by itself while on screen, and visitors can pause it, step with the arrows or the ← and → keys, or jump to any spot. Each screen says who uses it. The asset history screen now shows its History tab.
+- Features: a bento grid with live demos. Ask Keepit answers sample questions, offboarding ticks itself off, report bars grow, plus Telegram reminders, documents, security and one login for several companies.
+- How it works: three clickable steps, each with its own picture of sign-up, importing and daily reminders.
+- Pricing: sliders for team size and asset count show which plan fits and what Pro costs per person a month. A full Free and Pro comparison table sits under the plans.
+- FAQ: twelve questions in four topics, with smooth open and close.
+- New call to action with floating screens, and a full footer with product links, getting started and who Keepit is built for.
+
+### Fixed
+- The landing page no longer says renewal reminders go by email (they go by Telegram, on Pro). It also no longer suggests that CSV exports are free.
+
 ## 3.7.0 - 2026-12-19
 
 The landing page shows the real app, new workspaces get working renewals from day one, and the words across Keepit match what it does.

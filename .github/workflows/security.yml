@@ -63,10 +63,14 @@ jobs:
       - run: docker compose exec -T backend python -m app.seed
       - name: Confirm the API runs as the limited role with row-level security
         run: |
-          docker compose exec -T postgres psql -U postgres -d records -tAc "select count(*) from pg_tables where rowsecurity" | grep -qx 4
+          # Every workspace-owned table (app/db/rls.py TENANT_TABLES) must have row-level security on.
+          tables=$(docker compose exec -T backend python -c "from app.db.rls import TENANT_TABLES; print(','.join(TENANT_TABLES))")
+          missing=$(docker compose exec -T postgres psql -U postgres -d records -tAc "select count(*) from unnest(string_to_array('$tables', ',')) t left join pg_tables p on p.schemaname = 'public' and p.tablename = t where p.rowsecurity is not true")
+          echo "Workspace tables without row-level security: $missing"
+          test "$missing" = "0"
           docker compose exec -T postgres psql -U postgres -d records -tAc "select rolsuper::text || rolbypassrls::text from pg_roles where rolname='keepit_app'" | grep -qx falsefalse
       - name: Browser login, refresh, navigation and security checks
         run: |
-          docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD/scripts:/checks:ro" -e SMOKE_BASE_URL=http://host.docker.internal:8091 -e SMOKE_USERNAME=admin -e SMOKE_PASSWORD=admin12345 mcr.microsoft.com/playwright:v1.49.1-noble sh -c 'cd /tmp && npm install --silent playwright@1.49.1 && NODE_PATH=/tmp/node_modules node /checks/smoke-session.cjs && NODE_PATH=/tmp/node_modules node /checks/smoke-security.cjs && NODE_PATH=/tmp/node_modules node /checks/smoke-recovery-flows.cjs'
+          docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD/scripts:/checks:ro" -e SMOKE_BASE_URL=http://host.docker.internal:8091 -e SMOKE_EMAIL=admin@example.com -e SMOKE_PASSWORD=admin12345 mcr.microsoft.com/playwright:v1.49.1-noble sh -c 'cd /tmp && npm install --silent playwright@1.49.1 && NODE_PATH=/tmp/node_modules node /checks/smoke-session.cjs && NODE_PATH=/tmp/node_modules node /checks/smoke-security.cjs && NODE_PATH=/tmp/node_modules node /checks/smoke-recovery-flows.cjs'
       - if: always()
         run: docker compose down -v

@@ -16,7 +16,7 @@ Keepit tracks IT assets (laptops, monitors, phones…), the people who hold them
 * **Ask Keepit:** a simple chat for quick answers about assets and renewals. It works without AI; AI is optional.
 * **Run it as a service (SaaS):** every company gets its own **workspace**, isolated by PostgreSQL row-level security. One email can belong to several workspaces. Companies sign up themselves, invite their people by email and choose a **Free** or yearly **Pro** plan, paid by mobile wallet or bank transfer and checked by Keepit staff. Pro adds AI, API tokens, Sign in with Microsoft 365, branding, exports, Telegram reminders and email from your own domain.
 * **Platform console** (`/platform`) for Keepit staff: workspaces, payments and receipts, Free-plan limits, payment methods, support visits (audited, at most two hours), staff alerts, AI keys and platform admins.
-* **Landing page** at `/` for signed-out visitors, with real screens and short clips of the app.
+* **Landing page** at `/` for signed-out visitors: a guided tour of real screens with hotspots, live feature demos, short clips, a plan calculator and FAQs.
 * **Access you can explain:** separate Assets and Records levels, View/Edit per record type, and plain-language explanations in the UI. [docs/permissions.md](docs/permissions.md)
 * **Security:**
   * PostgreSQL **row-level security**, with the app running as a limited database role;

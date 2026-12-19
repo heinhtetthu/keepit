@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 
 async function main() {
   const base = process.env.SMOKE_BASE_URL || 'http://host.docker.internal'
-  assert(process.env.SMOKE_USERNAME && process.env.SMOKE_PASSWORD, 'Smoke credentials are required')
+  assert(process.env.SMOKE_EMAIL && process.env.SMOKE_PASSWORD, 'Smoke credentials are required')
   // Treat Docker's localhost alias as trustworthy for the Web Locks check.
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', `--unsafely-treat-insecure-origin-as-secure=${base}`] })
   try {
@@ -13,7 +13,7 @@ async function main() {
     const crashes = []
     page.on('pageerror', error => crashes.push(error.message))
     await page.goto(`${base}/login`)
-    await page.getByPlaceholder('you@company.com or your username').fill(process.env.SMOKE_USERNAME)
+    await page.getByPlaceholder('you@company.com', { exact: true }).fill(process.env.SMOKE_EMAIL)
     await page.locator('input[type="password"]').fill(process.env.SMOKE_PASSWORD)
     await Promise.all([
       page.waitForURL('**/dashboard', { timeout: 30000 }),
