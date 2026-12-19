@@ -1,0 +1,35 @@
+# Optional: an off-site copy of the encrypted backups in a DigitalOcean Spaces bucket
+# ($5/month for Spaces). Turn it on by adding this file to COMPOSE_FILE in .env:
+#   COMPOSE_FILE=docker-compose.yml:deploy/digitalocean/compose.prod.yml:deploy/digitalocean/compose.offsite.yml
+# and filling in the SPACES_* settings (see env.production.example).
+services:
+  # Copies the encrypted backups (already unreadable without BACKUP_ENCRYPTION_KEY) to a
+  # Spaces bucket every 6 hours, and removes copies older than OFFSITE_KEEP_DAYS there.
+  # It only copies: losing the droplet's disk never deletes the off-site copies.
+  offsite-backups:
+    image: rclone/rclone:1.68
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -u
+        while true; do
+          rclone copy /backups ":s3:$${SPACES_BUCKET}/backups" --include "backup_*.enc" --no-traverse && \
+          rclone delete ":s3:$${SPACES_BUCKET}/backups" --min-age "$${OFFSITE_KEEP_DAYS}d" --include "backup_*.enc" && \
+          echo "Off-site copy done: $$(date -u)" || echo "Off-site copy FAILED: $$(date -u)"
+          sleep 21600
+        done
+    environment:
+      SPACES_BUCKET: "${SPACES_BACKUP_BUCKET:?Set SPACES_BACKUP_BUCKET in .env}"
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-35}
+      RCLONE_S3_PROVIDER: DigitalOcean
+      RCLONE_S3_ENDPOINT: "${SPACES_ENDPOINT:?Set SPACES_ENDPOINT in .env, e.g. sgp1.digitaloceanspaces.com}"
+      RCLONE_S3_ACCESS_KEY_ID: "${SPACES_ACCESS_KEY_ID:?Set SPACES_ACCESS_KEY_ID in .env}"
+      RCLONE_S3_SECRET_ACCESS_KEY: "${SPACES_SECRET_ACCESS_KEY:?Set SPACES_SECRET_ACCESS_KEY in .env}"
+      RCLONE_S3_ACL: private
+    volumes:
+      - ./backups:/backups:ro
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    networks: [internal]

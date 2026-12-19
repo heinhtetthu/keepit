@@ -1,7 +1,7 @@
 # Production on one DigitalOcean droplet. Used together with the main file:
 #   COMPOSE_FILE=docker-compose.yml:deploy/digitalocean/compose.prod.yml   (set in .env)
-# Adds Caddy for HTTPS (automatic Let's Encrypt certificates) and an off-site copy of the
-# encrypted backups to DigitalOcean Spaces. Only Caddy is reachable from the internet.
+# Adds Caddy for HTTPS (automatic Let's Encrypt certificates). Only Caddy is reachable
+# from the internet. For an off-site copy of the backups in Spaces, add compose.offsite.yml.
 services:
   caddy:
     image: caddy:2-alpine
@@ -40,35 +40,6 @@ services:
 
   postgres:
     logging: *logs
-
-  # Copies the encrypted backups (already unreadable without BACKUP_ENCRYPTION_KEY) to a
-  # Spaces bucket every 6 hours, and removes copies older than OFFSITE_KEEP_DAYS there.
-  # It only copies: losing the droplet's disk never deletes the off-site copies.
-  offsite-backups:
-    image: rclone/rclone:1.68
-    restart: unless-stopped
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -u
-        while true; do
-          rclone copy /backups ":s3:$${SPACES_BUCKET}/backups" --include "backup_*.enc" --no-traverse && \
-          rclone delete ":s3:$${SPACES_BUCKET}/backups" --min-age "$${OFFSITE_KEEP_DAYS}d" --include "backup_*.enc" && \
-          echo "Off-site copy done: $$(date -u)" || echo "Off-site copy FAILED: $$(date -u)"
-          sleep 21600
-        done
-    environment:
-      SPACES_BUCKET: "${SPACES_BACKUP_BUCKET:?Set SPACES_BACKUP_BUCKET in .env}"
-      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-35}
-      RCLONE_S3_PROVIDER: DigitalOcean
-      RCLONE_S3_ENDPOINT: "${SPACES_ENDPOINT:?Set SPACES_ENDPOINT in .env, e.g. sgp1.digitaloceanspaces.com}"
-      RCLONE_S3_ACCESS_KEY_ID: "${SPACES_ACCESS_KEY_ID:?Set SPACES_ACCESS_KEY_ID in .env}"
-      RCLONE_S3_SECRET_ACCESS_KEY: "${SPACES_SECRET_ACCESS_KEY:?Set SPACES_SECRET_ACCESS_KEY in .env}"
-      RCLONE_S3_ACL: private
-    volumes:
-      - ./backups:/backups:ro
-    logging: *logs
-    networks: [internal]
 
 volumes:
   caddy_data:

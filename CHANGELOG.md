@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.12.3 - 2026-12-19
+
+The DigitalOcean setup now starts at $14.40 a month: one 1 vCPU / 2 GB droplet with weekly backups.
+
+### Changed
+* `deploy/digitalocean/env.production.example` is sized for a 1 vCPU / 2 GB droplet (`WEB_CONCURRENCY=1`, `DB_MAX_OVERFLOW=5`) and keeps documents on the droplet (`STORAGE_BACKEND=local`). Spaces settings are commented out, so nothing needs filling in for them.
+* Off-site backups to Spaces moved to an optional `deploy/digitalocean/compose.offsite.yml`, added to `COMPOSE_FILE` only when you use Spaces. Before, the production Compose file refused to start without Spaces keys.
+* [docs/digitalocean.md](docs/digitalocean.md) rewritten for the $14.40 plan, with the monthly cost, what the droplet backups cover, and Spaces and a bigger droplet as later steps.
+
 ## 3.12.2 - 2026-12-19
 
 ### Fixed
