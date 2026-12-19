@@ -1,5 +1,6 @@
 """Per-entity history timeline and "restore this version" for assets, records and employees."""
 import pytest
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -15,7 +16,7 @@ async def _limited_user(client, admin, email, permissions):
     role = await client.post("/api/v1/users/roles", headers=admin, json={
         "name": f"Role {email}", "permission_ids": [p["id"] for p in perms if p["name"] in permissions]})
     assert role.status_code == 201, role.text
-    user = await client.post("/api/v1/users", headers=admin, json={
+    user = await add_user(client, headers=admin, json={
         "email": email, "username": email.split("@")[0], "name": "History Tester", "password": "password123",
         "role_id": role.json()["id"]})
     assert user.status_code == 201, user.text

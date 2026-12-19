@@ -2,7 +2,11 @@
 
 **Settings › Your data** lets the workspace **owner** (the person who signed the company up) take everything out of Keepit, or close the workspace, without writing to support. Other admins and Keepit support visits don't see this section, and the API refuses them (`403`).
 
+The section opens with what the workspace holds (assets, records, record types, documents and users, each linking to its list), then the export panel and a danger zone that shows the three steps of closing (closed today, reopen or export for 30 days, deleted on day 30).
+
 ## Export all data
+
+The latest export shows its progress (Requested, Building the ZIP, Ready to download), its size and how many days are left to download it; earlier exports fold away under **Earlier exports**. **What's inside / Left out on purpose** lists what the ZIP holds and what it never holds.
 
 1. **Export all data** queues a job (`POST /api/v1/workspace/exports`). One export at a time per workspace, and at most five a day.
 2. The worker (`export_loop` in `app/services/data_export.py`, started by `app/workers/scheduler.py`) builds one ZIP inside the workspace:

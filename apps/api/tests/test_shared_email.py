@@ -6,6 +6,7 @@ import re
 import pytest
 
 from app.core.config import get_settings
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 EMAIL, PW = "nina@newco.example.com", "newco-password-1"
@@ -48,9 +49,7 @@ async def _own_workspace(client, outbox):
 
 async def _invite_to_demo(client, outbox):
     demo = _h(await _login(client, "admin@example.com", "admin12345"))
-    r = await client.post("/api/v1/users", json={"email": EMAIL.upper(), "username": "nina", "name": "Nina", "password": "admin-set-pass"}, headers=demo)
-    assert r.status_code == 409 and "invite" in r.json()["detail"]["error"]["message"]
-    r = await client.post("/api/v1/users", json={"email": EMAIL, "username": "nina", "name": "Nina"}, headers=demo)
+    r = await add_user(client, json={"email": EMAIL.upper(), "username": "nina", "name": "Nina"}, headers=demo)
     assert r.status_code == 201, r.text
     assert "usual" in outbox[-1]["text"]
     return demo, r.json()["id"], _token(outbox[-1])

@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
@@ -206,7 +207,7 @@ async def test_support_visit_account_is_not_counted_as_an_admin(client, mail, ca
 async def _second_admin(client, owner_headers, ws: int, email: str) -> tuple[int, dict]:
     """Another system administrator in the customer's workspace (made Pro so it may have two users)."""
     await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=30))
-    r = await client.post("/api/v1/users", json={"email": email, "username": email.split("@")[0], "name": "Second Admin",
+    r = await add_user(client, json={"email": email, "username": email.split("@")[0], "name": "Second Admin",
                                                  "password": "second-admin-pass"}, headers=owner_headers)
     assert r.status_code in (200, 201), r.text
     uid = r.json()["id"]
@@ -248,7 +249,7 @@ async def test_platform_admins_cannot_have_or_join_workspaces(client, mail, caps
     # Customers cannot add or invite them.
     owner, ws = await _customer(client, mail, "owner@invitestaff.example.com")
     await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=30))
-    r = await client.post("/api/v1/users", json={"email": "ops@keepit.example.com", "username": "ops2", "name": "Ops"}, headers=owner)
+    r = await add_user(client, json={"email": "ops@keepit.example.com", "username": "ops2", "name": "Ops"}, headers=owner)
     assert r.status_code == 409
     # The console lists them.
     admins = (await client.get("/api/v1/platform/admins", headers=staff)).json()

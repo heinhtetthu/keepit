@@ -268,8 +268,8 @@ export default function Users() {
       username: draft.username.trim().toLowerCase(),
       is_active: draft.is_active,
     }
-    // New users without a password get an invitation email and choose their own.
-    if (draft.password) payload.password = draft.password
+    // New users are always invited by email and choose their own password; only an edit can reset one.
+    if (editing && draft.password) payload.password = draft.password
     saveMutation.mutate(payload)
   }
 
@@ -470,20 +470,26 @@ export default function Users() {
                   <label className="text-sm font-medium">Email</label>
                   <Input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} required />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
-                    <KeyRound className="h-3.5 w-3.5 text-gray-400" />
-                    {editing ? 'New password (leave blank to keep current)' : 'Password (optional)'}
-                  </label>
-                  <Input
-                    type="password"
-                    value={draft.password}
-                    onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-                    placeholder={editing ? '........' : 'Leave blank to send an invitation'}
-                    minLength={8}
-                  />
-                  {!editing && <p className="text-xs text-gray-400">{draft.password ? 'They sign in with this password and their email.' : 'We email them a link to choose their own password. The link lasts 7 days.'}</p>}
-                </div>
+                {editing ? (
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium flex items-center gap-1.5">
+                      <KeyRound className="h-3.5 w-3.5 text-gray-400" />
+                      New password (leave blank to keep current)
+                    </label>
+                    <Input
+                      type="password"
+                      value={draft.password}
+                      onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+                      placeholder="........"
+                      minLength={8}
+                    />
+                  </div>
+                ) : (
+                  <p className="flex gap-2 rounded-lg border border-primary/20 bg-primary-soft p-2.5 text-xs leading-relaxed text-gray-700">
+                    <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span>We email them an invitation link, valid for 7 days, to choose their own password. If they already use Keepit in another workspace, they accept with the password they have.</span>
+                  </p>
+                )}
                 <p className="rounded-lg bg-gray-50 p-2.5 text-xs text-gray-600">{editing ? 'Change what this person can do with the Access button in the user list.' : 'After saving you can choose their access to assets and records.'}</p>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
@@ -496,7 +502,7 @@ export default function Users() {
                 <div className="flex justify-end gap-2 pt-1">
                   <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>
                   <Button type="submit" loading={saveMutation.isPending}>
-                    {saveMutation.isPending ? 'Saving...' : editing ? 'Save changes' : draft.password ? 'Create user' : 'Send invitation'}
+                    {saveMutation.isPending ? 'Saving...' : editing ? 'Save changes' : 'Send invitation'}
                   </Button>
                 </div>
               </form>

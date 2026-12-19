@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 PDF = b"%PDF-1.4\n" + b"0" * 100
@@ -61,7 +62,7 @@ async def _admin(client, owner, ws: int) -> dict:
         w = await db.get(Workspace, ws)
         w.plan, w.plan_expires_at = "pro", datetime.now(timezone.utc) + timedelta(days=365)
         await db.commit()
-    r = await client.post("/api/v1/users", headers=owner, json={"email": "it@closeco.example.com", "username": "it", "name": "IT Admin",
+    r = await add_user(client, headers=owner, json={"email": "it@closeco.example.com", "username": "it", "name": "IT Admin",
                                                                 "password": "close-co-admin-1", "is_superuser": True})
     assert r.status_code == 201, r.text
     return _h(await client.post("/api/v1/auth/login", json={"identifier": "it@closeco.example.com", "password": "close-co-admin-1"}))

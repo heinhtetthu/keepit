@@ -70,25 +70,19 @@ async def _email_in_workspace(db: AsyncSession, email: str, except_id: int | Non
 
 
 async def create_user(db: AsyncSession, data: UserCreate) -> User:
-    from app.services.identity import used_elsewhere
     data.email = data.email.strip().lower()
     if await _email_in_workspace(db, data.email):
         raise ConflictException("Someone in this workspace already uses that email")
     from app.services.identity import STAFF_EMAIL_MESSAGE, is_staff_email
     if await is_staff_email(db, data.email):
         raise ConflictException(STAFF_EMAIL_MESSAGE)
-    if data.password and await used_elsewhere(db, data.email, current_workspace_id(db)):
-        # They have their own Keepit password; they join by accepting an invitation.
-        raise ConflictException("This person already uses Keepit in another workspace. Leave the password blank to invite them.")
     existing_name = await db.execute(select(User).where(User.workspace_id == current_workspace_id(db), User.username == data.username))
     if existing_name.scalar_one_or_none():
         raise ConflictException(f"Username '{data.username}' is already taken")
-    if data.password:
-        user = User(email=data.email, username=data.username, name=data.name, hashed_password=hash_password(data.password), is_active=data.is_active)
-    else:
-        from app.services.signup import unusable_password
-        user = User(email=data.email, username=data.username, name=data.name, hashed_password=unusable_password(),
-                    is_active=data.is_active, invitation_pending=True)
+    # Always an invitation: the email link lets them choose a password (or use the one they have elsewhere).
+    from app.services.signup import unusable_password
+    user = User(email=data.email, username=data.username, name=data.name, hashed_password=unusable_password(),
+                is_active=data.is_active, invitation_pending=True)
     if data.role_id:
         role = await db.execute(select(Role).where(Role.id == data.role_id))
         r = role.scalar_one_or_none()

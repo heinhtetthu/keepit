@@ -36,6 +36,18 @@ cd apps/web
 npm run lint
 ```
 
+## Demo data
+
+`python -m app.sample_data` (in the backend container: `docker compose exec -w /app backend python -m app.sample_data --reset`) fills the demo workspace through the real API, so validation, history and the audit trail are the same as in the app:
+
+* **People:** 260 employees, all with Myanmar names, departments, titles that fit the department, business units, regions (Myanmar and a Bangkok office), phones, avatars, join dates, and about 15% who have resigned.
+* **Assets:** about 430 across 15 asset types. Brand, model and specs come from the maker's real configurations (a Latitude 5440 has an i5-1345U or i7-1365U, Iris Xe and Windows 11 Pro; an iPhone 15 has an A16 Bionic and iOS); serials follow each maker's format (Dell service tags, HP and Lenovo prefixes, Luhn-valid IMEIs for phones); prices are realistic, in USD for hardware and MMK for accessories. Earlier holders end on their resignation date, repairs go to the maker's service centre or a shop that fixes that kind of device, and laptops on loan cover open repairs.
+* **Lists:** every asset type has a spec template and a useful life; every spec field has values; vendors have roles and contacts.
+* **Records** for the record types already in the workspace: subscriptions with real list prices per seat, company domains with registrar prices, a Microsoft 365 licence per employee (with seat moves after resignations), vehicles with Myanmar plates, and a BitLocker record for each Windows laptop still in service, naming who holds it. About a third were renewed in the last term, with payment details.
+* **Also:** exchange-rate history, report jobs, custom roles, reminder messages, saved views for the owner, a few items in the trash, and AssetWise/Renewly import ids on older rows.
+
+`--reset` clears the demo workspace's sample data first (employees, assets, records, lists, saved views, exchange rates and custom roles); users, record types, reminder rules, bots, settings and the audit trail stay. Documents are not generated. The showcase workspace (`python -m app.tools.showcase`) uses the same generator.
+
 ## Database Migrations
 
 ```bash

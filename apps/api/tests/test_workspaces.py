@@ -10,6 +10,7 @@ import os
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import create_async_engine
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 RLS = os.getenv("RECORDS_TEST_RLS") == "1"
@@ -215,19 +216,18 @@ async def test_platform_admin_is_created_only_from_the_command_line(client, caps
 
 async def test_sign_in_is_by_email_and_usernames_are_per_workspace(client):
     await _acme()
-    demo = await _login(client)
+    await _login(client)
     acme = await _login(client, "owner@acme.example.com", ACME_PW)
     # A username no longer signs in (it is not unique across workspaces).
     r = await client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "admin12345"})
     assert r.status_code == 401
     # Acme may have its own "admin" user, as Demo does.
-    r = await client.post("/api/v1/users", json={"email": "admin@acme.example.com", "username": "admin", "name": "Acme admin",
+    r = await add_user(client, json={"email": "admin@acme.example.com", "username": "admin", "name": "Acme admin",
                                                  "password": "acme-admin-pass-1"}, headers=acme)
     assert r.status_code == 201, r.text
-    # But an email is one account everywhere: a clear refusal, even for a user Acme cannot see.
-    r = await client.post("/api/v1/users", json={"email": "admin@example.com", "username": "someone", "name": "Dup",
-                                                 "password": "acme-admin-pass-2"}, headers=acme)
-    assert r.status_code == 409
-    r = await client.post("/api/v1/users", json={"email": "admin@acme.example.com", "username": "dup", "name": "Dup",
-                                                 "password": "demo-admin-pass-3"}, headers=demo)
-    assert r.status_code == 409
+    # An email is one person everywhere: adding someone who already uses Keepit
+    # elsewhere invites them, and they accept with the password they have.
+    r = await client.post("/api/v1/users", json={"email": "admin@example.com", "username": "someone", "name": "Dup"},
+                          headers=acme)
+    assert r.status_code == 201, r.text
+    assert r.json()["invitation_pending"] is True

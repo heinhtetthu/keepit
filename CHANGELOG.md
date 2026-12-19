@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.13.0 - 2026-12-19
+
+Richer demo data, friendlier Settings › Your data and System health, invitations only when adding users, and a cleaner staff console.
+
+### Added
+* `python -m app.sample_data --reset` refills the demo workspace with hundreds of consistent rows: 260 employees with Myanmar names, about 430 assets whose brands, models, specs and serials match real products, their assignment, repair, maintenance and loan history, spec templates and values for every asset type, and records for the existing record types (subscriptions at real list prices, company domains, Microsoft 365 licences tied to real employees with seat moves after resignations, vehicles, and BitLocker keys for the Windows laptops in service). Renewal history, exchange rates, report jobs, custom roles, reminder messages and saved views are filled too; every column has data except documents. See [docs/development.md](docs/development.md#demo-data).
+
+### Changed
+* **Settings › Your data** opens with what the workspace holds (click a number to open the list), follows the export through Requested, Building and Ready with a countdown to when the download expires, shows what's inside the ZIP and what is left out on purpose, folds earlier exports away, and explains closing as a three-step timeline.
+* **Settings › System health** shows a score of the checks that work, filter chips (Needs attention, Working, Off), and checks you can open for what to do and a link to fix it, worst first. Security and recovery is now a row of status tiles (environment, encryption, last backup, last restore test), a fold-out list of warnings and an audit-trail integrity bar.
+* **Adding a user** always sends an invitation: the Password (optional) field is gone, because the person may already use Keepit elsewhere and the email link lets them choose their own password. The API no longer accepts a password when creating a user; an administrator can still reset one from Edit.
+* **Console › Workspaces**: four summary cards (customers with the Pro/Free split, paid this year, Pro renewing in 30 days, needs action), filter tabs with counts, search, sorting, and rows with Pro time left and usage at a glance.
+* **Console › workspace details**: a header card with the plan's time left, the main actions up front and the rest in a menu, usage meters against the Free limits, and tabs for admins, payments, support visits and a searchable activity timeline.
+* **Console › Plans & payment**: the Pro price as a headline with a change form that previews the percentage change and a price timeline; Free limits with plus/minus steppers, reset to default and a save bar; payment methods as cards with their QR code and a switch to show or hide each one.
+
 ## 3.12.5 - 2026-12-19
 
 ### Fixed

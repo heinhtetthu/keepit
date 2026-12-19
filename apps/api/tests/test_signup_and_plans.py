@@ -4,6 +4,7 @@ import re
 import pytest
 
 from app.core.config import get_settings
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -75,7 +76,7 @@ async def test_new_workspace_starter_types_have_working_renewals(client, outbox)
 async def test_free_plan_limits_and_locked_features(client, outbox):
     h = await _signup(client, outbox)
     # One user only: inviting a second needs Pro.
-    r = await client.post("/api/v1/users", json={"email": "two@newco.example.com", "username": "two", "name": "Two"}, headers=h)
+    r = await add_user(client, json={"email": "two@newco.example.com", "username": "two", "name": "Two"}, headers=h)
     assert r.status_code == 402 and r.json()["detail"]["error"]["details"]["limit"] == "users"
     # 25 assets, then 402.
     from app.services import plans
@@ -107,7 +108,7 @@ async def test_invited_user_chooses_a_password(client, monkeypatch):
     monkeypatch.setattr("app.services.signup.send_email", fake_send)
     r = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
-    r = await client.post("/api/v1/users", json={"email": "invitee@example.com", "username": "invitee", "name": "In Vitee"}, headers=h)
+    r = await add_user(client, json={"email": "invitee@example.com", "username": "invitee", "name": "In Vitee"}, headers=h)
     assert r.status_code == 201, r.text
     uid = r.json()["id"]
     assert r.json()["invitation_pending"] and sent[-1]["to"] == "invitee@example.com"

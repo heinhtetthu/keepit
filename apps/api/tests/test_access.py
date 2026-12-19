@@ -1,4 +1,5 @@
 import pytest
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -32,7 +33,7 @@ async def _create_limited_user(client, admin_headers, email, extra_permissions=(
         "name": f"Role for {email}", "permission_ids": permission_ids,
     }, headers=admin_headers)
     assert role.status_code == 201, role.text
-    user = await client.post("/api/v1/users", json={
+    user = await add_user(client, json={
         "email": email, "username": email.split("@")[0], "name": "Limited User", "password": "password123",
         "role_id": role.json()["id"],
     }, headers=admin_headers)

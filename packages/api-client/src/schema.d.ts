@@ -7309,8 +7309,6 @@ export interface components {
             is_active: boolean;
             /** Name */
             name: string;
-            /** Password */
-            password?: string | null;
             /** Role Id */
             role_id?: number | null;
             /** Username */

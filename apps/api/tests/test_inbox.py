@@ -2,6 +2,7 @@ import secrets
 from datetime import date, timedelta
 
 import pytest
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 TODAY = date.today()
@@ -19,7 +20,7 @@ async def test_bell_notifications_follow_access(client):
     await client.post("/api/v1/borrows", headers=h, json={"item_name": "Projector", "borrower_name": "Guest", "borrowed_date": (TODAY - timedelta(days=9)).isoformat(),
                                                           "expected_return_date": (TODAY - timedelta(days=2)).isoformat()})
     pw = f"T{secrets.token_urlsafe(10)}9a!"
-    u = (await client.post("/api/v1/users", headers=h, json={"email": "bell@bell-corp.com", "username": "bell", "name": "Bell", "password": pw})).json()
+    u = (await add_user(client, headers=h, json={"email": "bell@bell-corp.com", "username": "bell", "name": "Bell", "password": pw})).json()
     await client.put(f"/api/v1/users/{u['id']}/access", headers=h, json={"records": "viewer"})
     from app.db.session import workspace_session
     from app.services.inbox import generate_for_all

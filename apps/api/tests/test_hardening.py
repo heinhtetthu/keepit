@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select, func, update
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -83,7 +84,7 @@ async def test_authorization_and_field_validation(client):
             "user.view", "user.create", "user.edit", "report.view", "record.view", "record.edit",
         }],
     })).json()
-    user = await client.post("/api/v1/users", headers=admin, json={
+    user = await add_user(client, headers=admin, json={
         "name": "Manager", "email": "manager@example.com", "username": "manager",
         "password": "password123", "role_id": role["id"],
     })

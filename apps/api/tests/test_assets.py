@@ -2,6 +2,7 @@ import pytest
 from datetime import date, timedelta
 
 import secrets
+from tests.userhelp import add_user
 
 
 def _pw() -> str:
@@ -193,7 +194,7 @@ async def test_offboard_returns_everything(client):
 
 async def test_viewer_cannot_write_assets(client):
     h = await _login(client)
-    u = await client.post("/api/v1/users", json={"email": "v@corp.com", "username": "viewer", "name": "V",
+    u = await add_user(client, json={"email": "v@corp.com", "username": "viewer", "name": "V",
                                                  "password": "viewer-pass-123456"}, headers=h)
     assert u.status_code == 201, u.text
     r = await client.put(f"/api/v1/users/{u.json()['id']}/access", json={"assets": "viewer", "records": "viewer"}, headers=h)
@@ -212,7 +213,7 @@ async def test_split_access_per_type(client):
     assert [lv["key"] for lv in cat["assets"]["levels"]] == ["none", "viewer", "editor", "manager"]
     assert all(lv["description"] for lv in cat["records"]["levels"])
     pw = _pw()
-    u = (await client.post("/api/v1/users", json={"email": "mix@corp.com", "username": "mix", "name": "Mix",
+    u = (await add_user(client, json={"email": "mix@corp.com", "username": "mix", "name": "Mix",
                                                   "password": pw}, headers=h)).json()
     body = {"assets": "viewer", "records": "editor", "grants": [
         {"record_type_id": types["License"], "access": "edit"}, {"record_type_id": types["Domain"], "access": "view"}]}

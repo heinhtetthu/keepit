@@ -8,6 +8,7 @@ as allowed because they happen after the access check.
 import secrets
 
 import pytest
+from tests.userhelp import add_user
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -25,7 +26,7 @@ async def _admin(client):
 
 async def _user(client, h, name, profile):
     pw = _pw()
-    u = await client.post("/api/v1/users", headers=h, json={"email": f"{name}@matrix-corp.com", "username": name, "name": name.title(), "password": pw})
+    u = await add_user(client, headers=h, json={"email": f"{name}@matrix-corp.com", "username": name, "name": name.title(), "password": pw})
     assert u.status_code == 201, u.text
     r = await client.put(f"/api/v1/users/{u.json()['id']}/access", headers=h, json=profile)
     assert r.status_code == 200, r.text
@@ -205,7 +206,7 @@ async def test_access_changes_sign_the_user_out(client):
     """Changing someone's access ends their sessions at once; signing in again gives the new access."""
     h = await _admin(client)
     pw = _pw()
-    u = (await client.post("/api/v1/users", headers=h, json={"email": "changer@matrix-corp.com", "username": "changer", "name": "Changer", "password": pw})).json()
+    u = (await add_user(client, headers=h, json={"email": "changer@matrix-corp.com", "username": "changer", "name": "Changer", "password": pw})).json()
     await client.put(f"/api/v1/users/{u['id']}/access", headers=h, json={"assets": "viewer"})
 
     async def sign_in():

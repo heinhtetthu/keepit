@@ -15,8 +15,8 @@ class UserCreate(BaseModel):
     email: EmailStr
     name: str = Field(min_length=1, max_length=255)
     username: str = Field(min_length=1, max_length=255)
-    # Leave out to invite: the person gets an email and chooses their own password.
-    password: str | None = Field(default=None, min_length=8, max_length=255)
+    # No password: everyone added is invited by email and chooses their own (or, if they
+    # already use Keepit elsewhere, accepts with the password they have).
     role_id: int | None = None
     is_active: bool = True
 
