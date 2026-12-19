@@ -65,6 +65,9 @@ async def create_my_workspace(data: NewWorkspaceIn, request: Request, response: 
                               user=Depends(get_current_user)):
     """Create another Free workspace with the signed-in person as its admin, and switch to it."""
     _check_origin(request)
+    if user.is_platform_admin:
+        from app.core.exceptions import ForbiddenException
+        raise ForbiddenException("Keepit platform admins cannot have their own workspaces. Sign up with a different email to use Keepit as a customer.")
     from app.services.signup import create_workspace
     async with identity.system_scope(db):
         await limit(db, f"workspace-create:{user.email.lower()}", maximum=3, seconds=86400)
@@ -116,6 +119,9 @@ async def accept_invitation(data: AcceptIn, request: Request, response: Response
     ip = request.client.host if request.client else "unknown"
     await limit(db, f"invite-accept-ip:{ip}", maximum=30)
     row, user = await _invite(db, data.token, lock=True)
+    if await identity.is_staff_email(db, user.email):
+        from app.core.exceptions import ConflictException
+        raise ConflictException(identity.STAFF_EMAIL_MESSAGE)
     existing = await _existing_rows(db, user)
     if existing:
         mine, tried = None, set()

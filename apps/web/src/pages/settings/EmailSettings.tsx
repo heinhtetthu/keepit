@@ -9,7 +9,7 @@ import { Panel, Row, Rows, StatusPill, Steps } from '@/components/settings/kit'
 import { cn } from '@/lib/utils'
 
 interface EmailSettings {
-  configured: boolean; source: 'settings' | 'environment' | 'none'; from_email: string | null; has_key: boolean; key_hint: string | null
+  configured: boolean; source: 'settings' | 'platform' | 'environment' | 'none'; from_email: string | null; has_key: boolean; key_hint: string | null
   last_test: { ok: boolean; at: string; message: string } | null
 }
 
@@ -66,6 +66,7 @@ export default function EmailSettingsSection() {
             ]} />
           </div>
         )}
+        {data?.source === 'platform' && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Emails are sent from Keepit's own address. Saving a key here sends them from yours instead.</p>}
         {data?.source === 'environment' && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Currently using RESEND_API_KEY from the server environment. Saving a key here takes over from it.</p>}
         <Rows>
           <Row label="API key" hint="Stored encrypted. It is never shown again.">

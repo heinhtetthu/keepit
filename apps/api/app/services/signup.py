@@ -77,6 +77,9 @@ async def start_signup(db: AsyncSession, *, email: str, name: str, company_name:
         raise ValidationException("Sign-up is closed right now.")
     email = email.strip().lower()
     await check_email_domain(email)
+    from app.services.identity import STAFF_EMAIL_MESSAGE, is_staff_email
+    if await is_staff_email(db, email):
+        raise ConflictException(STAFF_EMAIL_MESSAGE)
     if not await _email_free(db, email):
         # Say so plainly: the person can sign in or reset their password instead.
         raise ConflictException("That email already has a Keepit account. Sign in, then choose \"Create a workspace\" from your account menu.")

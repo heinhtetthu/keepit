@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Info } from 'lucide-react'
+import { Building2, History, Info } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,6 +9,7 @@ import { Notice, Panel, Row, Rows } from '@/components/settings/kit'
 import { BrandLogo } from '@/lib/branding'
 import { useAuthStore } from '@/store/auth'
 import { useAppSettings } from './useAppSettings'
+import { ReleaseHistory } from './ReleaseHistory'
 
 const fmtDay = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -46,7 +47,7 @@ export default function GeneralSettings() {
         </Panel>
       </form>
 
-      <Panel icon={Info} title="About">
+      <Panel icon={Info} title="About" description="Which version of Keepit you are using, and what changed in each release.">
         <div className="flex flex-wrap items-center gap-4">
           <BrandLogo className="h-12 w-12" />
           <div className="min-w-0 flex-1">
@@ -57,7 +58,11 @@ export default function GeneralSettings() {
             </p>
           </div>
         </div>
-        <p className="mt-3 text-xs text-gray-500">The version goes up with every release: the middle number for new features, the last number for fixes. What changed is listed in CHANGELOG.md.</p>
+        <p className="mt-3 text-xs text-gray-500">The version goes up with every release: the middle number for new features, the last number for fixes.</p>
+      </Panel>
+
+      <Panel icon={History} title="Release history" description="Every Keepit release, newest first. Open one to see what was added, changed and fixed.">
+        <ReleaseHistory current={settings?.version} />
       </Panel>
     </div>
   )

@@ -7,6 +7,8 @@ interface User {
   name: string
   has_avatar?: boolean
   is_superuser: boolean
+  /** Created the workspace; a system administrator other admins cannot remove. */
+  is_owner?: boolean
   permissions: string[]
   must_change_password?: boolean
   /** {record_type_id: 'view' | 'edit'}; null = edit everywhere (system administrator). */
@@ -59,3 +61,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return user.permissions.includes(permission)
   },
 }))
+
+/** A browser-storage key that belongs to the signed-in workspace account, so list
+    views and other choices never carry over to another workspace. */
+export const userKey = (name: string) => {
+  const id = useAuthStore.getState().user?.id
+  return id ? `${name}:${id}` : name
+}

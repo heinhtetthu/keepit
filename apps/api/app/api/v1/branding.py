@@ -18,7 +18,6 @@ from app.api.deps import optional_user_db, require_permission, require_feature
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundException, ValidationException
 from app.db.session import current_workspace_id, get_db, use_workspace
-from app.models.workspace import DEMO_WORKSPACE_ID
 from app.models.settings import SystemSetting
 from app.services.audit import log_audit
 
@@ -70,7 +69,8 @@ async def get_image(kind: str, w: int | None = Query(None, ge=1), db: AsyncSessi
     """Logos are public (the sign-in page shows them); ``w`` picks the workspace."""
     if kind not in KINDS:
         raise NotFoundException("Not found")
-    await use_workspace(db, w or DEMO_WORKSPACE_ID)
+    from app.api.deps import staff_workspace_id
+    await use_workspace(db, w or await staff_workspace_id(db) or 0)
     row = await _get(db, f"brand_{kind}")
     if not row or not row.value:
         raise NotFoundException("Not set")

@@ -81,6 +81,8 @@ async def set_access(user_id: int, data: AccessProfile, db: AsyncSession = Depen
     user = await _user(db, user_id)
     ensure_can_manage(actor, user)
     before = (await profile_for(db, user)).model_dump()
+    if user.is_owner and not data.superuser:
+        raise ValidationException("The workspace owner is always a system administrator")
     if user.id == actor.id and not data.superuser:
         raise ValidationException("You cannot remove your own system administrator access")
     system = {(r.scope, r.level): r for r in (await db.execute(select(Role).where(Role.scope.isnot(None)))).scalars().all()}

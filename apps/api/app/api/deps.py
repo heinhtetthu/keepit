@@ -153,20 +153,41 @@ async def public_db(db: AsyncSession = Depends(get_db, scope="function")) -> Asy
     return db
 
 
+async def staff_workspace_id(db: AsyncSession) -> int | None:
+    """Keepit's own (internal) workspace: it holds the platform-wide settings
+    (sign-in page branding, Keepit's email sender and staff alerts)."""
+    from app.db.session import use_workspace
+    from app.models.workspace import STAFF_WORKSPACE_SLUG, Workspace
+    await use_workspace(db, None)
+    return (await db.execute(select(Workspace.id).where(Workspace.slug == STAFF_WORKSPACE_SLUG))).scalar()
+
+
+async def platform_db(db: AsyncSession = Depends(get_db, scope="function")) -> AsyncSession:
+    """Session scoped to Keepit's own settings, for pages shown before sign-in."""
+    from app.db.session import use_workspace
+    # No staff workspace yet: workspace 0 holds nothing, so Keepit's defaults show.
+    await use_workspace(db, await staff_workspace_id(db) or 0)
+    return db
+
+
 async def optional_user_db(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(security),
                            db: AsyncSession = Depends(get_db, scope="function")) -> AsyncSession:
-    """Signed in: the user's workspace. Signed out (or an expired token): the public workspace."""
+    """Signed in: the user's workspace. Signed out (or an expired token): Keepit's own
+    settings, so no customer's branding ever shows on the shared sign-in pages."""
     try:
         await get_current_user(request, credentials, db)
     except (UnauthorizedException, ForbiddenException):
-        return await public_db(db)
+        return await platform_db(db)
     return db
 
 
 def ensure_can_manage(actor: User, target: User) -> None:
-    """Only Keepit staff may change a platform admin's account or access."""
+    """Only Keepit staff may change a platform admin's account or access, and only
+    the owner (or Keepit staff) may change the owner's."""
     if target.is_platform_admin and not actor.is_platform_admin:
         raise ForbiddenException("This is a Keepit platform admin account; it can only be changed by Keepit staff")
+    if target.is_owner and target.id != actor.id and not actor.is_owner and not actor.is_platform_admin:
+        raise ForbiddenException("Only the workspace owner can change the owner's account")
 
 
 def require_feature(feature: str):

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Plus, Pencil, Trash2, X, KeyRound, Mail, Shield, ShieldCheck, Users as UsersIcon } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, KeyRound, Mail, Shield, ShieldCheck, Crown, Users as UsersIcon } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,7 @@ interface UserRow {
   name: string
   is_active: boolean
   is_superuser: boolean
+  is_owner?: boolean
   invitation_pending?: boolean
   mfa_enabled?: boolean
   last_login: string | null
@@ -215,6 +216,16 @@ export default function Users() {
     onError: (err: any) => toast.error(err.response?.data?.error?.message || 'Could not send the invitation'),
   })
 
+  const makeOwner = useMutation({
+    mutationFn: async (id: number) => api.post(`/users/${id}/make-owner`),
+    onSuccess: async (res: any) => {
+      toast.success(`${res.data.name} is now the workspace owner`)
+      await queryClient.invalidateQueries({ queryKey: ['users'] })
+      const me2 = await api.get('/auth/me'); useAuthStore.getState().setUser(me2.data)
+    },
+    onError: (err: any) => toast.error(err.response?.data?.error?.message || 'Could not hand over ownership'),
+  })
+
   const toggleActive = useMutation({
     mutationFn: async (u: UserRow) => api.put(`/users/${u.id}`, { is_active: !u.is_active }),
     onSuccess: invalidate,
@@ -315,7 +326,9 @@ export default function Users() {
       ? <div className="flex gap-1">{extrasOf(u).map((n) => <Badge key={n} variant="secondary" className={pill}>{n}</Badge>)}</div> : dash },
     { id: 'custom', label: 'Custom roles', render: (u) => customOf(u).length
       ? <div className="flex gap-1">{customOf(u).map((n) => <Badge key={n} variant="outline" className={pill}>{n}</Badge>)}</div> : dash },
-    { id: 'superuser', label: 'Superuser', render: (u) => u.is_superuser ? <Badge variant="default" className={pill}>Superuser</Badge> : dash },
+    { id: 'superuser', label: 'Superuser', render: (u) => u.is_owner
+      ? <Badge variant="default" className={cn(pill, 'gap-1')} title="Created the workspace; a system administrator other admins cannot remove"><Crown className="h-3 w-3" />Owner</Badge>
+      : u.is_superuser ? <Badge variant="default" className={pill}>Superuser</Badge> : dash },
     { id: 'mfa', label: 'Two-factor', render: (u) => u.mfa_enabled
       ? <Badge variant="success" className={pill}>On</Badge> : <Badge variant="secondary" className={cn(pill, 'text-gray-500')}>Off</Badge> },
     ...(canManageRecipientsColumn ? [{ id: 'telegram', label: 'Telegram accounts', render: (u: UserRow) => (recipientOwners.get(u.id) || []).length ? (
@@ -323,7 +336,7 @@ export default function Users() {
         <span key={r.id} className="inline-flex items-center whitespace-nowrap rounded border bg-gray-50 px-1.5 py-0.5 text-[11px] text-gray-600" title={`Chat ID ${r.telegram_chat_id}`}>{r.display_name}</span>
       ))}</div>) : dash }] : []),
     { id: 'status', label: 'Status', sort: 'status', render: (u) => (
-      <button disabled={!canEdit || u.id === me?.id} onClick={(e) => { e.stopPropagation(); toggleActive.mutate(u) }} className="disabled:cursor-default"
+      <button disabled={!canEdit || u.id === me?.id || !!u.is_owner} onClick={(e) => { e.stopPropagation(); toggleActive.mutate(u) }} className="disabled:cursor-default"
         title={u.id === me?.id ? "You can't deactivate yourself" : (u.is_active ? 'Click to deactivate' : 'Click to activate')}>
         {u.invitation_pending && u.is_active
           ? <Badge variant="warning" className={pill} title="Has not accepted the invitation yet">Invited</Badge>
@@ -338,7 +351,9 @@ export default function Users() {
       { label: 'Access', icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !me?.is_superuser },  // only system administrators change access
       { label: 'Edit user', icon: <Pencil />, onSelect: () => openEdit(u), hidden: !canEdit },
       { label: 'Resend invitation', icon: <Mail />, onSelect: () => resendInvite.mutate(u.id), hidden: !canCreate || !u.invitation_pending },
-      { label: 'Delete user', icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id,
+      { label: 'Make owner', icon: <Crown />, hidden: !me?.is_owner || !!u.is_owner || !u.is_active || !!u.invitation_pending,
+        onSelect: () => { if (confirm(`Make ${u.name} the owner of this workspace? You stay a system administrator, but they can then remove you.`)) makeOwner.mutate(u.id) } },
+      { label: 'Delete user', icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id || !!u.is_owner,
         onSelect: () => { if (confirm(`Delete user "${u.name}"? This cannot be undone.`)) deleteMutation.mutate(u.id) } },
     ]} />
   )

@@ -180,3 +180,69 @@ async def test_support_visit_suspension_and_console_guards(client, mail, capsys,
     monkeypatch.setattr(get_settings(), "PLATFORM_ADMIN_MFA", True)
     r = await client.get("/api/v1/platform/overview", headers=back)
     assert r.status_code == 403 and r.json()["detail"]["error"]["code"] == "MFA_SETUP_REQUIRED"
+
+
+async def _second_admin(client, owner_headers, ws: int, email: str) -> tuple[int, dict]:
+    """Another system administrator in the customer's workspace (made Pro so it may have two users)."""
+    await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=30))
+    r = await client.post("/api/v1/users", json={"email": email, "username": email.split("@")[0], "name": "Second Admin",
+                                                 "password": "second-admin-pass"}, headers=owner_headers)
+    assert r.status_code in (200, 201), r.text
+    uid = r.json()["id"]
+    profile = (await client.get(f"/api/v1/users/{uid}/access", headers=owner_headers)).json()
+    r = await client.put(f"/api/v1/users/{uid}/access", json={**profile, "superuser": True}, headers=owner_headers)
+    assert r.status_code == 200, r.text
+    return uid, _h(await client.post("/api/v1/auth/login", json={"identifier": email, "password": "second-admin-pass"}))
+
+
+async def test_creator_is_owner_and_other_admins_cannot_remove_them(client, mail):
+    owner, ws = await _customer(client, mail, "owner@ownedco.example.com")
+    me = (await client.get("/api/v1/auth/me", headers=owner)).json()
+    assert me["is_owner"] and me["is_superuser"]
+    second_id, second = await _second_admin(client, owner, ws, "second@ownedco.example.com")
+    # Another admin cannot delete, deactivate, edit or demote the owner.
+    assert (await client.delete(f"/api/v1/users/{me['id']}", headers=second)).status_code in (403, 409)
+    assert (await client.put(f"/api/v1/users/{me['id']}", json={"is_active": False}, headers=second)).status_code == 403
+    assert (await client.put(f"/api/v1/users/{me['id']}", json={"name": "Taken Over"}, headers=second)).status_code == 403
+    profile = (await client.get(f"/api/v1/users/{me['id']}/access", headers=second)).json()
+    assert (await client.put(f"/api/v1/users/{me['id']}/access", json={**profile, "superuser": False}, headers=second)).status_code in (400, 403, 422)
+    # Only the owner hands over ownership; then the old owner is an ordinary admin.
+    assert (await client.post(f"/api/v1/users/{me['id']}/make-owner", headers=second)).status_code == 403
+    r = await client.post(f"/api/v1/users/{second_id}/make-owner", headers=owner)
+    assert r.status_code == 200 and r.json()["is_owner"]
+    users = (await client.get("/api/v1/users", headers=second)).json()
+    rows = users["items"] if isinstance(users, dict) else users
+    assert [u["email"] for u in rows if u["is_owner"]] == ["second@ownedco.example.com"]
+
+
+async def test_platform_admins_cannot_have_or_join_workspaces(client, mail, capsys):
+    staff = await _staff(client, capsys)
+    # No workspace of their own, by sign-up or from the account menu.
+    r = await client.post("/api/v1/auth/signup", json={"company_name": "Staff Side Co", "name": "Ops", "email": "ops@keepit.example.com",
+                                                       "password": "staff-own-workspace", "accept_terms": True})
+    assert r.status_code == 409 and "platform admin" in r.json()["detail"]["error"]["message"]
+    r = await client.post("/api/v1/auth/workspaces", json={"company_name": "Staff Side Co"}, headers=staff)
+    assert "cannot have their own workspaces" in r.text
+    assert r.status_code == 403
+    # Customers cannot add or invite them.
+    owner, ws = await _customer(client, mail, "owner@invitestaff.example.com")
+    await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=30))
+    r = await client.post("/api/v1/users", json={"email": "ops@keepit.example.com", "username": "ops2", "name": "Ops"}, headers=owner)
+    assert r.status_code == 409
+    # The console lists them.
+    admins = (await client.get("/api/v1/platform/admins", headers=staff)).json()
+    assert any(a["email"] == "ops@keepit.example.com" and a["you"] for a in admins)
+
+
+async def test_sign_in_pages_never_show_a_customer_workspace_branding(client):
+    from app.db.session import AsyncSessionLocal, use_workspace
+    from app.models.settings import SystemSetting
+    from app.models.workspace import DEMO_WORKSPACE_ID
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, DEMO_WORKSPACE_ID)
+        db.add(SystemSetting(key="brand_primary", value="#123456", description="test"))
+        await db.commit()
+    signed_out = (await client.get("/api/v1/branding")).json()
+    assert signed_out["primary_color"] != "#123456"
+    demo = await client.post("/api/v1/auth/login", json={"identifier": "admin@example.com", "password": "admin12345"})
+    assert (await client.get("/api/v1/branding", headers=_h(demo))).json()["primary_color"] == "#123456"

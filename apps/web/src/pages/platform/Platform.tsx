@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Building, ShieldAlert } from 'lucide-react'
 import { errorMessage } from '@workspace/core'
 import { useAuthStore } from '@/store/auth'
@@ -8,11 +8,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { cn } from '@/lib/utils'
 import { Stat, usePlatform } from './shared'
 import WorkspaceDetail from './WorkspaceDetail'
 import PaymentsQueue from './PaymentsQueue'
 import Pricing from './Pricing'
+import PlatformSettings from './PlatformSettings'
 
 export interface PlatformWorkspace {
   id: number; name: string; slug: string; plan: 'free' | 'pro'; stored_plan: string; plan_expires_at: string | null
@@ -90,43 +90,43 @@ function Workspaces() {
   )
 }
 
-const TABS = [{ to: '/platform', label: 'Workspaces', end: true }, { to: '/platform/payments', label: 'Payments' }, { to: '/platform/pricing', label: 'Price & payment methods' }]
-
 /** Keepit staff console: every workspace, payments to review, price and payment details. */
+const TITLES: Record<string, [string, string]> = {
+  workspaces: ['Workspaces', 'Every customer workspace, its plan and its usage.'],
+  payments: ['Payments', 'Slips waiting for review, and every payment so far.'],
+  pricing: ['Price & payment methods', 'What Keepit Pro costs and how customers pay.'],
+}
+
 export default function Platform() {
-  const { tab, id } = useParams()
+  const { tab, id, section } = useParams()
   const user = useAuthStore((s) => s.user)
   const probe = usePlatform<unknown>('/prices', !!user?.is_platform_admin)
+  // Your own account settings stay open, so an authenticator can be set up first.
+  if (section === 'profile' || section === 'security') return <PlatformSettings section={section} />
   if (!user?.is_platform_admin) {
     return <div className="py-16 text-center text-sm text-gray-500">This page is for Keepit staff. <Link className="text-primary" to="/dashboard">Back to the dashboard</Link></div>
   }
   const code = (probe.error as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error?.code
+  const [title, sub] = TITLES[id ? 'workspaces' : tab ?? 'workspaces'] ?? TITLES.workspaces
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <div className="rounded-xl bg-primary-soft p-2 text-primary"><Building className="h-5 w-5" /></div>
-        <div><h1 className="text-xl font-semibold">Keepit platform</h1><p className="text-sm text-gray-500">Workspaces, payments and pricing for every customer.</p></div>
-      </div>
+      {!section && (
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-primary-soft p-2 text-primary"><Building className="h-5 w-5" /></div>
+          <div><h1 className="text-xl font-semibold">{title}</h1><p className="text-sm text-gray-500">{sub}</p></div>
+        </div>
+      )}
       {probe.error ? (
         <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <ShieldAlert className="h-5 w-5 shrink-0" />
           <div className="space-y-2">
             <p>{errorMessage(probe.error)}</p>
-            {code === 'MFA_SETUP_REQUIRED' && <Link to="/settings/security"><Button size="sm">Set up an authenticator app</Button></Link>}
+            {code === 'MFA_SETUP_REQUIRED' && <Link to="/platform/settings/security"><Button size="sm">Set up an authenticator app</Button></Link>}
           </div>
         </div>
       ) : (
-        <>
-          <nav className="flex gap-1 border-b">
-            {TABS.map((t) => (
-              <NavLink key={t.to} to={t.to} end={t.end}
-                className={({ isActive }) => cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', isActive || (t.end && id) ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-900')}>
-                {t.label}
-              </NavLink>
-            ))}
-          </nav>
-          {id ? <WorkspaceDetail id={Number(id)} /> : tab === 'payments' ? <PaymentsQueue /> : tab === 'pricing' ? <Pricing /> : <Workspaces />}
-        </>
+        section ? <PlatformSettings section={section} />
+          : id ? <WorkspaceDetail id={Number(id)} /> : tab === 'payments' ? <PaymentsQueue /> : tab === 'pricing' ? <Pricing /> : <Workspaces />
       )}
     </div>
   )

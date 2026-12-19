@@ -56,18 +56,18 @@ export default function AcceptInvite() {
             <p className="text-sm"><Link className="text-primary hover:underline" to="/login">Go to sign in</Link></p>
           </div>
         ) : !invite ? <p className="text-sm text-gray-500">Loading…</p> : (
-          <form className="space-y-3" onSubmit={submit}>
+          <form className="space-y-4" onSubmit={submit}>
             {error && <p className="animate-pop-in rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             {invite.existing_account ? (<>
               <p className="flex items-start gap-2 rounded-lg bg-primary-soft p-3 text-sm text-gray-700">
                 <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 You already use Keepit with this email. Confirm your password to add {invite.workspace_name} to your workspaces; you can switch between them from your account menu.
               </p>
-              <label className="block space-y-1 text-sm font-medium">Your Keepit password
+              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Your Keepit password</span>
                 <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
               </label>
               {invite.mfa && (
-                <label className="block space-y-1 text-sm font-medium">Authenticator or recovery code
+                <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Authenticator or recovery code</span>
                   <Input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" required />
                 </label>
               )}
@@ -75,8 +75,10 @@ export default function AcceptInvite() {
               <p className="text-center text-xs text-gray-500">Forgot it? <Link className="text-primary hover:underline" to="/login">Reset your password</Link> from the sign-in page, then open this link again.</p>
             </>) : (<>
               <p className="text-sm text-gray-600">Choose a password. You will sign in with {invite.email}.</p>
-              <Input type="password" autoComplete="new-password" placeholder="Password (10+ characters)" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
-              <Input type="password" autoComplete="new-password" placeholder="Repeat password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Password</span>
+                <Input type="password" autoComplete="new-password" placeholder="10 or more characters" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus /></label>
+              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Repeat password</span>
+                <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></label>
               <Button className="w-full" disabled={busy}>{busy ? 'Joining…' : 'Join workspace'}</Button>
             </>)}
           </form>

@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.4.0 - 2026-12-19
+
+Workspace owners, a console of its own for Keepit staff, and every setting kept inside its workspace.
+
+### Added
+- Workspace owner: whoever creates a workspace is its owner, a system administrator that other admins cannot delete, deactivate, demote or edit. The Users list marks them "Owner", and the owner can hand over ownership from a person's row menu ("Make owner"). Existing workspaces get their first system administrator as owner (migration `0018_workspace_owner`).
+- The platform console has its own sidebar: Workspaces, Payments, Price & payment methods, and Global settings (Platform, Sign-in page branding, Keepit email sender, Staff alerts, Platform admins), plus your own profile and security. Staff see workspace menus only while visiting a workspace as support.
+- Keepit email sender: workspaces without their own sender (and sign-up and payment emails) use the sender set in the console, then the server's.
+- Settings > General > About explains itself, and Release history lists every version with what was added, changed and fixed.
+- `GET /platform/admins`, `POST /users/{id}/make-owner`.
+
+### Changed
+- Signing in: platform admins go straight to the console; people with several workspaces choose one; everyone else lands on their workspace's dashboard.
+- Platform admins cannot have or join customer workspaces: sign-up, invitations, accepting an invitation and "Create a workspace" refuse a staff email. To use Keepit as a customer, staff sign up with another email.
+- Everything stays inside its workspace: light/dark mode, list views and rows per page are remembered per workspace account; dates in lists, the activity log and reminders use the workspace's own timezone; renaming the workspace in Settings > General also renames it in the workspace list and console.
+- The sign-in and sign-up pages show Keepit's own branding (set in the console), never a customer workspace's.
+- Labels on the sign-up, create-workspace and accept-invitation forms now sit clearly above their fields.
+
 ## 3.3.0 - 2026-12-19
 
 Manual payment for Keepit Pro and the platform admin console (phases 4 and 5 of the SaaS plan).

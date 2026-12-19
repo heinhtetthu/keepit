@@ -1,3 +1,4 @@
+import { userKey } from '@/store/auth'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BellOff, BellRing, CalendarClock, CalendarDays, ExternalLink, LayoutList, RefreshCw, Repeat, Rows3, Settings2 } from 'lucide-react'
@@ -83,7 +84,7 @@ const GROUPS: { id: string; label: string; hint: string; test: (d: number) => bo
   { id: 'later', label: 'Later', hint: 'More than 30 days away', test: (d) => d > 30, dot: 'bg-gray-400' },
 ]
 
-const readView = () => { try { return localStorage.getItem('renewals-view') === 'table' ? 'table' : 'timeline' } catch { return 'timeline' } }
+const readView = () => { try { return localStorage.getItem(userKey('renewals-view')) === 'table' ? 'table' : 'timeline' } catch { return 'timeline' } }
 
 export default function UpcomingRenewals({ state: t, data, loading, fetching, error, windowDays, onWindow, recordTypes, canRenew, onRules, onRenewed }: {
   state: TableState
@@ -101,7 +102,7 @@ export default function UpcomingRenewals({ state: t, data, loading, fetching, er
   const navigate = useNavigate()
   const [view, setViewState] = useState<'timeline' | 'table'>(readView)
   const [renewing, setRenewing] = useState<UpcomingItem | null>(null)
-  const setView = (v: 'timeline' | 'table') => { setViewState(v); try { localStorage.setItem('renewals-view', v) } catch { /* storage unavailable */ } }
+  const setView = (v: 'timeline' | 'table') => { setViewState(v); try { localStorage.setItem(userKey('renewals-view'), v) } catch { /* storage unavailable */ } }
 
   const fields = useMemo(() => [
     filterField('record_type', 'Record type', 'select', recordTypes.filter((rt) => rt.reminder_field_id).map((rt) => rt.name)),

@@ -2,7 +2,6 @@ import calendar
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from app.core.config import get_settings
 from sqlalchemy import select, update, func, and_, or_, desc, asc, cast, Numeric
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +21,10 @@ from app.services.date_query import dated_records
 from app.services.sensitive import pack, unpack
 
 NUMERIC_TYPES = ("integer", "decimal", "currency", "percentage")
+
+async def _zone(db):
+    from app.services.clock import workspace_zone
+    return await workspace_zone(db)
 
 
 def _unwrap_value(rv_value: Any) -> Any:
@@ -186,7 +189,7 @@ async def get_records(
         if days is not None:
             since = (await app_today(db)) - timedelta(days=days)
             renewed = select(RecordRenewal.record_id).where(
-                func.coalesce(RecordRenewal.renewed_on, func.date(func.timezone(get_settings().TIMEZONE, RecordRenewal.created_at))) >= since)
+                func.coalesce(RecordRenewal.renewed_on, func.date(func.timezone(await _zone(db), RecordRenewal.created_at))) >= since)
             query = query.where(Record.id.in_(renewed))
             count_query = count_query.where(Record.id.in_(renewed))
 

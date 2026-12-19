@@ -22,6 +22,10 @@ from app.services.date_query import dated_records
 from app.services.reminder_template import render_message, append_notice, render, sample_context, saved_template
 from app.services.record_type import get_record_type
 
+async def _zone(db):
+    from app.services.clock import workspace_zone
+    return await workspace_zone(db)
+
 
 async def get_rules(db: AsyncSession, record_type_id: int | None = None):
     query = select(ReminderRule).options(selectinload(ReminderRule.record_type).selectinload(RecordType.fields).selectinload(RecordField.options))
@@ -295,9 +299,8 @@ async def get_reminder_logs(db: AsyncSession, page: int = 1, page_size: int = 25
     if recipient_ids:
         conditions.append(ReminderLog.recipient_id.in_(recipient_ids))
     if date_from or date_to:
-        from app.core.config import get_settings
         # Days in the workspace timezone (sent_at is a UTC timestamp, scheduled_date a local day).
-        day = func.coalesce(func.date(func.timezone(get_settings().TIMEZONE, ReminderLog.sent_at)), ReminderLog.scheduled_date)
+        day = func.coalesce(func.date(func.timezone(await _zone(db), ReminderLog.sent_at)), ReminderLog.scheduled_date)
         if date_from:
             conditions.append(day >= date_from)
         if date_to:

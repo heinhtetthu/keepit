@@ -20,15 +20,38 @@ RESEND_URL = "https://api.resend.com/emails"
 class EmailConfig:
     api_key: str
     from_email: str
-    source: str  # "settings" | "environment" | "none"
+    source: str  # "settings" | "platform" | "environment" | "none"
 
     @property
     def ready(self) -> bool:
         return bool(self.api_key and self.from_email)
 
 
+async def _platform_sender() -> EmailConfig | None:
+    """The sender saved in Keepit's own (staff) workspace, if any."""
+    from sqlalchemy import select as _select
+    from app.db.session import AsyncSessionLocal, use_workspace
+    from app.models.settings import SystemSetting
+    from app.models.workspace import STAFF_WORKSPACE_SLUG, Workspace
+    from app.services.encryption import decrypt
+    try:
+        async with AsyncSessionLocal() as session:
+            await use_workspace(session, None)
+            ws = (await session.execute(_select(Workspace.id).where(Workspace.slug == STAFF_WORKSPACE_SLUG))).scalar()
+            if ws is None:
+                return None
+            await use_workspace(session, ws)
+            rows = dict((await session.execute(_select(SystemSetting.key, SystemSetting.value).where(
+                SystemSetting.workspace_id == ws, SystemSetting.key.in_(("email_api_key", "email_from"))))).all())
+        if rows.get("email_api_key") and rows.get("email_from"):
+            return EmailConfig(decrypt(rows["email_api_key"]), rows["email_from"], "platform")
+    except Exception:  # noqa: BLE001 - fall back to the environment
+        logger.warning("Keepit's platform email sender could not be read")
+    return None
+
+
 async def load_config(db=None, workspace_id: int | None = None) -> EmailConfig:
-    """Workspace settings first, then the environment (the platform sender).
+    """Workspace settings first, then Keepit's platform sender (console), then the environment.
     With ``db``, the workspace is the one the session is scoped to."""
     from app.db.session import current_workspace_id, use_workspace
     from app.models.settings import SystemSetting
@@ -59,6 +82,10 @@ async def load_config(db=None, workspace_id: int | None = None) -> EmailConfig:
             key = ""
     if key and rows.get("email_from"):
         return EmailConfig(key, rows["email_from"], "settings")
+    # Keepit's own sender, set by platform admins in the console (Global settings > Email).
+    platform = await _platform_sender()
+    if platform:
+        return platform
     s = get_settings()
     if s.RESEND_API_KEY and s.RESEND_FROM_EMAIL:
         return EmailConfig(s.RESEND_API_KEY, s.RESEND_FROM_EMAIL, "environment")

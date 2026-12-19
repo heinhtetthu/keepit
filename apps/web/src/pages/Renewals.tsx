@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from 'react'
+import { userKey } from '@/store/auth'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useRememberedParams } from '@/lib/session-state'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,7 +16,7 @@ import { cn } from '@/lib/utils'
 import type { ReminderRule, RecordType } from '../types'
 
 type Section = 'upcoming' | 'rules'
-const readWindow = () => { try { return Number(localStorage.getItem('renewals-window')) || 90 } catch { return 90 } }
+const readWindow = () => { try { return Number(localStorage.getItem(userKey('renewals-window'))) || 90 } catch { return 90 } }
 
 export default function Renewals() {
   const qc = useQueryClient()
@@ -55,7 +56,7 @@ export default function Renewals() {
     if (next.type !== undefined) { if (next.type) p.set('type', String(next.type)); else p.delete('type') }
     setSp(p, { replace: true })
   }
-  const setWindow = (n: number) => { setWindowState(n); try { localStorage.setItem('renewals-window', String(n)) } catch { /* storage unavailable */ } }
+  const setWindow = (n: number) => { setWindowState(n); try { localStorage.setItem(userKey('renewals-window'), String(n)) } catch { /* storage unavailable */ } }
   const pickTab = (tab: UpcomingTab) => { go({ tab: 'upcoming' }); t.setTab(tab) }
   const s = upcoming.data?.summary
   const activeRules = (rules || []).filter((r) => r.active).length

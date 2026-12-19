@@ -14,8 +14,10 @@ from app.db.session import current_workspace_id
 
 async def get_users(db: AsyncSession, page: int = 1, page_size: int = 25, search: str | None = None):
     # Keepit support rows (staff working in this workspace) are not the customer's users.
-    query = select(User).where(User.support_for_id.is_(None)).options(selectinload(User.roles).selectinload(Role.permissions))
-    count_query = select(func.count(User.id)).where(User.support_for_id.is_(None))
+    # This workspace's people only (RLS enforces it too); Keepit support rows are not the customer's users.
+    mine = (User.workspace_id == current_workspace_id(db), User.support_for_id.is_(None))
+    query = select(User).where(*mine).options(selectinload(User.roles).selectinload(Role.permissions))
+    count_query = select(func.count(User.id)).where(*mine)
     if search:
         query = query.where(User.name.ilike(f"%{search}%") | User.email.ilike(f"%{search}%"))
         count_query = count_query.where(User.name.ilike(f"%{search}%") | User.email.ilike(f"%{search}%"))
@@ -72,6 +74,9 @@ async def create_user(db: AsyncSession, data: UserCreate) -> User:
     data.email = data.email.strip().lower()
     if await _email_in_workspace(db, data.email):
         raise ConflictException("Someone in this workspace already uses that email")
+    from app.services.identity import STAFF_EMAIL_MESSAGE, is_staff_email
+    if await is_staff_email(db, data.email):
+        raise ConflictException(STAFF_EMAIL_MESSAGE)
     if data.password and await used_elsewhere(db, data.email, current_workspace_id(db)):
         # They have their own Keepit password; they join by accepting an invitation.
         raise ConflictException("This person already uses Keepit in another workspace. Leave the password blank to invite them.")
@@ -114,6 +119,8 @@ async def update_user(db: AsyncSession, user_id: int, data: UserUpdate) -> User:
     if data.name is not None:
         user.name = data.name
     if data.is_active is not None:
+        if user.is_owner and not data.is_active:
+            raise ConflictException("The workspace owner cannot be deactivated. Hand over ownership first.")
         user.is_active = data.is_active
     if data.password is not None:
         if shared:
@@ -151,7 +158,25 @@ async def change_password(db: AsyncSession, user_id: int, current_password: str,
 
 async def delete_user(db: AsyncSession, user_id: int) -> None:
     user = await get_user(db, user_id)
+    if user.is_owner:
+        raise ConflictException("The workspace owner cannot be deleted. Hand over ownership first.")
     await db.delete(user)
+
+
+async def transfer_ownership(db: AsyncSession, actor: User, target_id: int) -> User:
+    """Make another active person of this workspace its owner (and a system administrator)."""
+    target = await get_user(db, target_id)
+    if target.id == actor.id:
+        raise ConflictException("You are already the owner")
+    if not target.is_active or target.invitation_pending or target.is_platform_admin or target.support_for_id:
+        raise ConflictException("Choose an active person who has accepted their invitation")
+    owners = (await db.execute(select(User).where(User.workspace_id == target.workspace_id, User.is_owner.is_(True)).with_for_update())).scalars().all()
+    # Owner and superuser are read from the database on every request, so nobody is signed out.
+    for o in owners:
+        o.is_owner = False
+    target.is_owner, target.is_superuser = True, True
+    await db.flush()
+    return await get_user(db, target.id)
 
 
 async def get_roles(db: AsyncSession):

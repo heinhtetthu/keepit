@@ -6,13 +6,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_superuser
-from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.audit import AuditLog
 from app.models.user import User
 from app.schemas.audit import AuditFilterOptions, AuditLogResponse
 from app.schemas.common import PaginatedResponse
 from app.services.audit_labels import CATEGORIES, changes_for, entity_label, label_for, summary_for
+
+from app.services.clock import workspace_zone  # noqa: E402
 
 router = APIRouter(prefix="/audit-logs", tags=["audit"], dependencies=[Depends(require_superuser)])
 
@@ -29,13 +30,9 @@ def _csv(value: str | None) -> list[str]:
     return [v.strip() for v in (value or "").split(",") if v.strip()]
 
 
-def _day_start(d: date) -> datetime:
-    """Midnight of a calendar day in the app's TIMEZONE."""
-    try:
-        tz = ZoneInfo(get_settings().TIMEZONE)
-    except Exception:  # unknown zone name: fall back to UTC
-        tz = ZoneInfo("UTC")
-    return datetime.combine(d, time.min, tzinfo=tz)
+def _day_start(d: date, zone: str) -> datetime:
+    """Midnight of a calendar day in the workspace's timezone."""
+    return datetime.combine(d, time.min, tzinfo=ZoneInfo(zone))
 
 
 async def _actions_by_category(db: AsyncSession) -> dict[str, set[tuple[str, str]]]:
@@ -100,9 +97,9 @@ async def list_audit_logs(
         pairs = set().union(*(by_cat.get(c, set()) for c in cats))
         conditions.append(or_(*[(AuditLog.action == a) & (AuditLog.entity_type == e) for a, e in pairs]) if pairs else AuditLog.id.is_(None))
     if date_from:
-        conditions.append(AuditLog.timestamp >= _day_start(date_from))
+        conditions.append(AuditLog.timestamp >= _day_start(date_from, await workspace_zone(db)))
     if date_to:
-        conditions.append(AuditLog.timestamp < _day_start(date_to + timedelta(days=1)))
+        conditions.append(AuditLog.timestamp < _day_start(date_to + timedelta(days=1), await workspace_zone(db)))
     if q and q.strip():
         like = f"%{q.strip()}%"
         conditions.append(or_(AuditLog.entity_name.ilike(like), AuditLog.details.ilike(like),

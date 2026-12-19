@@ -22,6 +22,10 @@ from app.services.documents.validation import INLINE_PREVIEWABLE, extension, val
 
 ENTITY_MODELS = {"asset": Asset, "employee": Employee, "record": Record, "borrow": AssetBorrow}
 
+async def _zone(db):
+    from app.services.clock import workspace_zone
+    return await workspace_zone(db)
+
 
 def _clean_tags(tags: list[str] | None) -> list[str]:
     out: list[str] = []
@@ -167,8 +171,7 @@ async def list_documents(db: AsyncSession, *, q: str | None = None, category: st
         stmt = stmt.where(Document.expiry_date <= expiry_to)
     if uploaded_from or uploaded_to:
         # Compare upload days in the workspace timezone, not UTC.
-        from app.core.config import get_settings
-        local_day = func.date(func.timezone(get_settings().TIMEZONE, Document.created_at))
+        local_day = func.date(func.timezone(await _zone(db), Document.created_at))
         if uploaded_from:
             stmt = stmt.where(local_day >= uploaded_from)
         if uploaded_to:

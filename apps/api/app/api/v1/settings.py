@@ -9,7 +9,7 @@ from app.api.deps import require_permission, get_current_user
 from app.services.clock import app_today
 from datetime import timedelta
 from app.core.config import get_settings
-from app.db.session import get_db
+from app.db.session import current_workspace_id, get_db
 from app.models.settings import SystemSetting
 from app.services.audit import log_audit
 
@@ -58,7 +58,8 @@ class SettingsUpdate(BaseModel):
 
 
 async def _read_setting(db: AsyncSession, key: str, default: str) -> str:
-    row = (await db.execute(select(SystemSetting).where(SystemSetting.key == key))).scalar_one_or_none()
+    row = (await db.execute(select(SystemSetting).where(
+        SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == key))).scalar_one_or_none()
     return row.value if row and row.value else default
 
 
@@ -91,12 +92,23 @@ async def update_app_settings(
 ):
     for key, value in (("app_name", data.app_name), ("timezone", data.timezone)):
         if value:
-            row = (await db.execute(select(SystemSetting).where(SystemSetting.key == key))).scalar_one_or_none()
+            row = (await db.execute(select(SystemSetting).where(
+                SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == key))).scalar_one_or_none()
             if row:
                 row.value = value
             else:
                 db.add(SystemSetting(key=key, value=value, description=f"{key} setting"))
     await db.flush()
+    if data.app_name:
+        # The workspace's own name (workspace switcher, platform console) follows.
+        from app.models.workspace import Workspace
+        ws_id = current_workspace_id(db)
+        from app.services.identity import system_scope
+        async with system_scope(db):
+            ws = await db.get(Workspace, ws_id)
+            if ws is not None:
+                ws.name = data.app_name.strip()
+                await db.flush()
     await log_audit(db, 'settings.update', 'settings', user_id=actor.id,
                     new_values=data.model_dump(exclude_none=True))
     return await _read_settings(db)

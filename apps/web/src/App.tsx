@@ -8,6 +8,7 @@ import Login from './pages/Login'
 import { BrandingEffect } from './lib/branding'
 const Home = lazy(() => import('./pages/Home'))
 const Platform = lazy(() => import('./pages/platform/Platform'))
+const PlatformLayout = lazy(() => import('./components/PlatformLayout'))
 const Assets = lazy(() => import('./pages/assets/Assets'))
 const AssetDetail = lazy(() => import('./pages/assets/AssetDetail'))
 const ITLogs = lazy(() => import('./pages/assets/ITLogs'))
@@ -58,6 +59,14 @@ function AuthBootstrap({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+/** Keepit staff get the platform console's own shell; everyone else (and staff visiting
+    a workspace as support) gets the workspace app. */
+function AppShell() {
+  const user = useAuthStore((s) => s.user)
+  if (!user) return null
+  return user.is_platform_admin ? <PlatformLayout /> : <Layout />
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   if (!isAuthenticated) return <Navigate to="/login" replace />
@@ -94,6 +103,8 @@ function useFirstAllowedPath() {
 /** Sends the user to the first page they are allowed to open (once they have loaded). */
 function HomeRedirect() {
   const firstAllowed = useFirstAllowedPath()
+  const staff = useAuthStore((s) => !!s.user?.is_platform_admin)
+  if (staff) return <Navigate to="/platform" replace />
   return firstAllowed ? <Navigate to={firstAllowed} replace /> : null
 }
 
@@ -137,7 +148,7 @@ export default function App() {
         <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
-        <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+        <Route path="/" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
           <Route index element={<HomeRedirect />} />
           <Route path="dashboard" element={<RequirePermission permission={['record.view', 'asset.view']}><Home /></RequirePermission>} />
           <Route path="assets" element={<RequirePermission permission="asset.view"><Assets /></RequirePermission>} />
@@ -167,6 +178,7 @@ export default function App() {
           <Route path="system-guide" element={<SystemGuide />} />
           <Route path="platform" element={<Platform />} />
           <Route path="platform/workspaces/:id" element={<Platform />} />
+          <Route path="platform/settings/:section" element={<Platform />} />
           <Route path="platform/:tab" element={<Platform />} />
           <Route path="trash" element={<Navigate to="/audit-logs/trash" replace />} />
           <Route path="*" element={<NotFound />} />

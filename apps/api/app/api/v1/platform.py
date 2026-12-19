@@ -242,6 +242,16 @@ async def leave_workspace(request: Request, response: Response, db: AsyncSession
     return _tokens(request, response, await auth_service.start_session(db, staff, "back from support"))
 
 
+@router.get("/admins")
+async def admins(db: AsyncSession = DB, staff=STAFF):
+    """Keepit staff (added only from the server command line)."""
+    rows = (await db.execute(select(User).where(
+        User.workspace_id == staff.workspace_id, User.is_platform_admin.is_(True), User.support_for_id.is_(None))
+        .order_by(User.name))).scalars()
+    return [{"id": u.id, "name": u.name, "email": u.email, "username": u.username, "is_active": u.is_active,
+             "mfa": bool(u.mfa_secret), "last_login": u.last_login, "you": u.id == staff.id} for u in rows]
+
+
 # ------------------------------------------------------------------ payments
 @router.get("/payments")
 async def payments(status: str | None = Query("pending", max_length=20), db: AsyncSession = DB, staff=STAFF):

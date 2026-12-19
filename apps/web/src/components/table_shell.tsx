@@ -1,3 +1,4 @@
+import { userKey } from '@/store/auth'
 import { forwardRef, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -18,7 +19,7 @@ export function usePageSize(storageKey: string, initial = 10) {
   const [size, setSizeState] = useState<number>(initial)
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(`page-size-${storageKey}`)
+      const saved = localStorage.getItem(userKey(`page-size-${storageKey}`))
       const n = saved ? Number(saved) : NaN
       if (PAGE_SIZE_OPTIONS.includes(n)) setSizeState(n)
     } catch {
@@ -29,7 +30,7 @@ export function usePageSize(storageKey: string, initial = 10) {
     const v = PAGE_SIZE_OPTIONS.includes(n) ? n : initial
     setSizeState(v)
     try {
-      localStorage.setItem(`page-size-${storageKey}`, String(v))
+      localStorage.setItem(userKey(`page-size-${storageKey}`), String(v))
     } catch {
       /* storage unavailable */
     }

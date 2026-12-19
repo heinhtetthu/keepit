@@ -73,6 +73,7 @@ class UserResponse(BaseModel):
     mfa_enabled: bool = False
     is_active: bool
     is_superuser: bool
+    is_owner: bool = False
     invitation_pending: bool = False
     last_login: datetime | None
     roles: list["RoleResponse"]
@@ -125,6 +126,8 @@ class CurrentUser(BaseModel):
     permissions: list[str]
     roles: list[str]
     must_change_password: bool = False
+    # Created the workspace (a system administrator others cannot remove).
+    is_owner: bool = False
     # Keepit staff: may open the platform console (only from the staff workspace).
     is_platform_admin: bool = False
     # Set while Keepit staff work inside a customer's workspace: {staff_name, reason, expires_at, workspace_name}.

@@ -5,6 +5,8 @@ RUN corepack enable
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
+# Settings > General > About shows the release history from the changelog.
+COPY CHANGELOG.md ./
 RUN pnpm install --frozen-lockfile --filter web... && pnpm --filter web build
 
 FROM nginx:alpine

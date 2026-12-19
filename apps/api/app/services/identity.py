@@ -54,6 +54,17 @@ async def rows_for_email(db: AsyncSession, email: str) -> list[User]:
         )).scalars())
 
 
+STAFF_EMAIL_MESSAGE = "This email belongs to a Keepit platform admin, who cannot be part of a customer workspace. Use a different email."
+
+
+async def is_staff_email(db: AsyncSession, email: str) -> bool:
+    """Is this the email of a Keepit platform admin? Staff never own or join customer
+    workspaces; to use Keepit as a customer they sign up with another email."""
+    async with system_scope(db):
+        return bool((await db.execute(select(func.count(User.id)).where(
+            _same_email(email), User.is_platform_admin.is_(True), User.support_for_id.is_(None)))).scalar())
+
+
 async def used_elsewhere(db: AsyncSession, email: str, workspace_id: int) -> bool:
     """Does this email belong to anyone in another workspace (invited or not)?"""
     async with system_scope(db):

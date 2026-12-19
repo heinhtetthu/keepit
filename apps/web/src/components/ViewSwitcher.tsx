@@ -1,3 +1,4 @@
+import { userKey } from '@/store/auth'
 import { useEffect, useState } from 'react'
 import { LayoutGrid, List, Rows3, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -23,7 +24,7 @@ export function useViewMode(storageKey: string | undefined, initial: ViewMode = 
   useEffect(() => {
     if (!storageKey) return
     try {
-      const saved = localStorage.getItem(`view-mode-${storageKey}`)
+      const saved = localStorage.getItem(userKey(`view-mode-${storageKey}`))
       if (saved === 'thumbnail' || saved === 'list' || saved === 'details') setMode(saved)
     } catch {
       /* storage unavailable */
@@ -33,7 +34,7 @@ export function useViewMode(storageKey: string | undefined, initial: ViewMode = 
   const setViewMode = (m: ViewMode) => {
     setMode(m)
     try {
-      if (storageKey) localStorage.setItem(`view-mode-${storageKey}`, m)
+      if (storageKey) localStorage.setItem(userKey(`view-mode-${storageKey}`), m)
     } catch {
       /* storage unavailable */
     }

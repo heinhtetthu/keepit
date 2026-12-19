@@ -67,6 +67,9 @@ class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Keepit staff. Created only from the server command line (app.tools.create_platform_admin).
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # The person who created the workspace (one per workspace): a system administrator
+    # that other admins cannot remove, demote, deactivate or edit. Ownership can be handed over.
+    is_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # Invited by email and has not chosen a password yet (cannot sign in until then).
     invitation_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # A "Keepit support" row: the staff member (platform admin) it stands in for.

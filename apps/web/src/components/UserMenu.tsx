@@ -23,6 +23,7 @@ export default function UserMenu() {
   })
 
   const initial = user?.name?.charAt(0).toUpperCase() || '?'
+  const staff = !!user?.is_platform_admin
 
   return (
     <Popover
@@ -52,25 +53,25 @@ export default function UserMenu() {
             <p className="truncate text-xs text-gray-500">{user?.email}</p>
             <ThemeSegmented className="mt-2.5" />
           </div>
-          <WorkspaceSwitcher close={close} />
+          {!staff && <WorkspaceSwitcher close={close} />}
           {/* Account-level settings - available to every signed-in user */}
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
-            onClick={() => { close(); navigate('/settings/profile') }}
+            onClick={() => { close(); navigate(staff ? '/platform/settings/profile' : '/settings/profile') }}
           >
             <UserRound className="h-4 w-4 text-gray-400" /> My profile
           </button>
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
-            onClick={() => { close(); navigate('/settings/security') }}
+            onClick={() => { close(); navigate(staff ? '/platform/settings/security' : '/settings/security') }}
           >
             <KeyRound className="h-4 w-4 text-gray-400" /> Password &amp; security
           </button>
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
-            onClick={() => { close(); navigate('/settings') }}
+            onClick={() => { close(); navigate(staff ? '/platform/settings/general' : '/settings') }}
           >
-            <Settings className="h-4 w-4 text-gray-400" /> All settings
+            <Settings className="h-4 w-4 text-gray-400" /> {staff ? 'Global settings' : 'All settings'}
           </button>
           <button
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-left text-red-600 hover:bg-red-50"

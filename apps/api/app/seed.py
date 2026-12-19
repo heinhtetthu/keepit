@@ -175,7 +175,7 @@ async def provision_workspace(db: AsyncSession, name: str, slug: str, admin: dic
     await db.flush()
     await use_workspace(db, ws.id)
     await seed_reference_data(db)
-    user = User(is_active=True, is_superuser=True, **admin)
+    user = User(is_active=True, is_superuser=True, is_owner=True, **admin)
     db.add(user)
     await db.flush()
     await seed_record_types(db, created_by=user.id)
@@ -211,7 +211,7 @@ async def seed(db: AsyncSession):
     if settings.APP_ENV == 'production' and (not bootstrap or len(bootstrap) < 14 or bootstrap == 'admin12345'):
         raise ValueError('Production bootstrap requires BOOTSTRAP_ADMIN_PASSWORD (at least 14 characters)')
     admin = User(email="admin@example.com", username="admin", name="Admin", hashed_password=hash_password(bootstrap or "admin12345"),
-                 is_active=True, is_superuser=True, must_change_password=settings.APP_ENV == "production")
+                 is_active=True, is_superuser=True, is_owner=True, must_change_password=settings.APP_ENV == "production")
     db.add(admin)
 
     logger.info("Seeding record types...")

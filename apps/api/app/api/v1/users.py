@@ -22,7 +22,8 @@ AVATAR_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp"}
 def _me_response(user: User) -> CurrentUser:
     return CurrentUser(
         id=user.id, email=user.email, username=user.username, name=user.name,
-        has_avatar=user.has_avatar, is_superuser=user.is_superuser,
+        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner,
+        is_platform_admin=bool(user.is_platform_admin and user.support_for_id is None),
         permissions=list(user.permissions), roles=[r.name for r in user.roles],
     )
 
@@ -190,6 +191,17 @@ async def update_user(user_id: int, data: UserUpdate, db: AsyncSession = Depends
     await log_audit(db, 'user.update', 'user', user_id, user_id=actor.id, old_values=old,
                     new_values=data.model_dump(exclude_unset=True))
     return result
+
+
+@router.post("/{user_id}/make-owner", response_model=UserResponse)
+async def make_owner(user_id: int, db: AsyncSession = Depends(get_db, scope="function"), actor=Depends(get_current_user)):
+    """Hand over ownership of the workspace (the owner, or Keepit staff, only)."""
+    if not (actor.is_owner or actor.is_platform_admin):
+        raise ForbiddenException("Only the workspace owner can hand over ownership")
+    target = await user_service.transfer_ownership(db, actor, user_id)
+    await log_audit(db, 'user.make_owner', 'user', target.id, target.email, user_id=actor.id,
+                    details=f"{target.name} is now the workspace owner")
+    return target
 
 
 @router.delete("/{user_id}", status_code=204)

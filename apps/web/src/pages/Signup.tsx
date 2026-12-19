@@ -39,7 +39,7 @@ export default function Signup() {
     <Shell>
       <CardHeader><AuthHeading title="Create your workspace" subtitle={`Start free on ${PRODUCT_NAME}. Upgrade to Pro when you need more.`} /></CardHeader>
       <CardContent>
-        <form className="space-y-3" onSubmit={async (e) => {
+        <form className="space-y-4" onSubmit={async (e) => {
           e.preventDefault()
           setError('')
           setBusy(true)
@@ -48,10 +48,10 @@ export default function Signup() {
           finally { setBusy(false) }
         }}>
           {error && <p className="animate-pop-in rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-          <label className="block space-y-1 text-sm font-medium">Company name<Input value={form.company_name} onChange={set('company_name')} minLength={2} maxLength={120} required autoFocus /></label>
-          <label className="block space-y-1 text-sm font-medium">Your name<Input value={form.name} onChange={set('name')} autoComplete="name" required /></label>
-          <label className="block space-y-1 text-sm font-medium">Work email<Input type="email" value={form.email} onChange={set('email')} autoComplete="email" placeholder="you@company.com" required /></label>
-          <label className="block space-y-1 text-sm font-medium">Password<Input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" placeholder="10 or more characters" minLength={10} required /></label>
+          <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Company name</span><Input value={form.company_name} onChange={set('company_name')} minLength={2} maxLength={120} required autoFocus /></label>
+          <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Your name</span><Input value={form.name} onChange={set('name')} autoComplete="name" required /></label>
+          <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Work email</span><Input type="email" value={form.email} onChange={set('email')} autoComplete="email" placeholder="you@company.com" required /></label>
+          <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Password</span><Input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" placeholder="10 or more characters" minLength={10} required /></label>
           <label className="flex items-start gap-2 text-sm text-gray-600">
             <input type="checkbox" className="mt-0.5" checked={form.accept_terms} onChange={set('accept_terms')} required />
             I agree to the terms of service and privacy policy.

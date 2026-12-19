@@ -8,15 +8,22 @@ from app.core.config import get_settings
 from app.models.settings import SystemSetting
 
 
-async def app_today(db: AsyncSession, now: datetime | None = None):
+async def workspace_zone(db: AsyncSession) -> str:
+    """This workspace's timezone (Settings > General), else the server default.
+    Each workspace keeps its own: dates and 'today' never follow another company's."""
+    from app.db.session import current_workspace_id
     name = (await db.execute(select(SystemSetting.value).where(
-        SystemSetting.key == "timezone",
+        SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == "timezone",
     ))).scalar_one_or_none() or get_settings().TIMEZONE
     try:
-        zone = ZoneInfo(name)
+        ZoneInfo(name)
+        return name
     except (ZoneInfoNotFoundError, ValueError):
-        zone = ZoneInfo(get_settings().TIMEZONE)
-    return (now or datetime.now(timezone.utc)).astimezone(zone).date()
+        return get_settings().TIMEZONE
+
+
+async def app_today(db: AsyncSession, now: datetime | None = None):
+    return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo(await workspace_zone(db))).date()
 
 
 def today():

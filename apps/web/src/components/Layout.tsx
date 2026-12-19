@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Database, RefreshCw, FileBarChart, Bell, Settings, ScrollText, BookOpen,
-  Laptop, Wrench, Zap, FileText, Users, PanelLeftClose, PanelLeftOpen, X, Plus, Menu, Search, Shapes, Building,
+  Laptop, Wrench, Zap, FileText, Users, PanelLeftClose, PanelLeftOpen, X, Plus, Menu, Search, Shapes,
 } from 'lucide-react'
 import { BrandLogo, useBrandName } from '@/lib/branding'
 import { useAuthStore } from '../store/auth'
@@ -122,7 +122,6 @@ export default function Layout() {
         ))}
       </nav>
       <div className={cn('space-y-0.5 border-t border-sidebar-border p-3', rail && 'px-2')}>
-        {user?.is_platform_admin && navLink({ to: '/platform', icon: Building, label: 'Platform', permission: [] }, rail)}
         {navLink({ to: '/system-guide', icon: BookOpen, label: 'Guide', permission: [] }, rail)}
         {navLink({ to: '/settings', icon: Settings, label: 'Settings', permission: [] }, rail)}
       </div>

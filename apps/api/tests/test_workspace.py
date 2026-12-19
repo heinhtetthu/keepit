@@ -55,7 +55,7 @@ async def test_branding(client):
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
     up = await client.put("/api/v1/settings/branding/logo", headers=h, files={"file": ("logo.png", png, "image/png")})
     assert up.status_code == 200 and up.json()["logo_url"].startswith("/api/v1/branding/logo?v=")
-    img = await client.get("/api/v1/branding/logo")
+    img = await client.get(up.json()["logo_url"])  # the link names the workspace; unnamed means Keepit's own
     assert img.content == png and "sandbox" in img.headers["content-security-policy"]
     bad = await client.put("/api/v1/settings/branding/favicon", headers=h, files={"file": ("x.svg", b"<svg onload=alert(1)>", "image/svg+xml")})
     assert bad.status_code == 400

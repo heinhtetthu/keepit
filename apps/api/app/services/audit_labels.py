@@ -112,6 +112,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "user.invite": ("Sent an invitation again", CHANGE),
     "user.invite_accept": ("Accepted the invitation", CHANGE),
     "workspace.create": ("Created the workspace", CHANGE),
+    "user.make_owner": ("Handed over workspace ownership", CHANGE),
     "workspace.archive": ("Archived the workspace (Pro ended)", CHANGE),
     "billing.payment_submit": ("Sent a payment for Keepit Pro", CHANGE),
     "billing.payment_cancel": ("Cancelled a payment", CHANGE),

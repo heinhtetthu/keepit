@@ -29,10 +29,13 @@ export default function Login() {
     localStorage.setItem('access_token', access_token)
     const meRes = await api.get('/auth/me')
     login(meRes.data, access_token, '')
+    // Keepit staff go straight to the platform console.
+    if (meRes.data.is_platform_admin) { navigate('/platform', { replace: true }); return }
     // One email can belong to several companies: let them pick where to go.
     const spaces: Membership[] = await api.get('/auth/workspaces').then((r) => r.data).catch(() => [])
     if (spaces.length > 1) { setChoices(spaces); return }
-    navigate('/dashboard')
+    // One workspace: its dashboard (or the first page their access opens).
+    navigate('/', { replace: true })
   }
 
   // Sign in with Microsoft: the server shows the button only when it is set up.
@@ -127,7 +130,7 @@ export default function Login() {
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Signing in…' : 'Sign in'}
             </Button>
-            {needsMfa && <label className="block space-y-1 text-sm">Authenticator or recovery code<Input aria-label="Authenticator or recovery code" value={otp} onChange={e => setOtp(e.target.value)} autoComplete="one-time-code" autoFocus /></label>}
+            {needsMfa && <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Authenticator or recovery code</span><Input aria-label="Authenticator or recovery code" value={otp} onChange={e => setOtp(e.target.value)} autoComplete="one-time-code" autoFocus /></label>}
             <div className="flex items-center justify-between text-sm">
               <button type="button" className="text-primary hover:underline" onClick={() => { setForgot(true); setResetSent('') }}>Forgot password?</button>
               {typeof window !== 'undefined' && window.PublicKeyCredential && (

@@ -66,7 +66,7 @@ export function CreateWorkspaceDialog() {
         <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
         <Button form="new-workspace" disabled={busy || name.trim().length < 2}>{busy ? 'Creating…' : 'Create'}</Button>
       </>}>
-      <form id="new-workspace" className="space-y-3" onSubmit={async (e) => {
+      <form id="new-workspace" className="space-y-4" onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
         setError('')
@@ -74,7 +74,7 @@ export function CreateWorkspaceDialog() {
         catch (err: any) { setError(err?.response?.data?.error?.message || 'Could not create the workspace'); setBusy(false) }
       }}>
         {error && <p className="rounded-lg bg-red-50 p-2.5 text-sm text-red-700">{error}</p>}
-        <label className="block space-y-1 text-sm font-medium">Company name<Input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={120} autoFocus required /></label>
+        <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Company name</span><Input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={120} autoFocus required /></label>
         <p className="text-xs text-gray-500">You sign in with the same email and password, and switch between workspaces from the account menu.</p>
         <Badge variant="secondary">Free plan</Badge>
       </form>
