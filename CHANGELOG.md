@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.12.4 - 2026-12-19
+
+### Fixed
+* On a fresh install the backup service started before the API had created the tables, so the first backup was of an empty database and its restore check failed. It now waits for the API to be healthy.
+
 ## 3.12.3 - 2026-12-19
 
 The DigitalOcean setup now starts at $14.40 a month: one 1 vCPU / 2 GB droplet with weekly backups.

@@ -142,8 +142,11 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
     volumes:
       - ./backups:/backups
+    # Waits for the API, which runs the migrations, so the first backup is never of an
+    # empty database (its restore check would fail).
     depends_on:
       postgres: { condition: service_healthy }
+      backend: { condition: service_healthy }
     restart: unless-stopped
     networks: [internal]
 
