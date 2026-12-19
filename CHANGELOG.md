@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.12.1 - 2026-12-19
+
+A ready-made setup for going live on one DigitalOcean droplet.
+
+### Added
+* `deploy/digitalocean/`: a production Compose file with Caddy for automatic HTTPS (only Caddy is reachable from the internet), a settings template that lists everything to fill in, a one-time droplet setup script (firewall, security updates, fail2ban, swap, SSH keys only) and a deploy script that refuses placeholders, backs up first and checks the site afterwards.
+* **Off-site backups:** a copy of the encrypted daily backups goes to a DigitalOcean Spaces bucket every six hours and is kept 35 days there. It only copies, so losing the droplet never removes them.
+* Production logs are capped at 100 MB per service, and admins must use an authenticator by default.
+* [docs/digitalocean.md](docs/digitalocean.md): the whole go-live, step by step.
+
 ## 3.12.0 - 2026-12-19
 
 Your data, your call: the workspace owner can take everything out, or close the workspace, without writing to us.

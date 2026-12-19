@@ -15,7 +15,7 @@ It WIPES every Keepit table (except alembic_version) and then imports:
 Decisions (agreed with the owner, 2026-11-29):
   * Users merged by email. AssetWise-only users get a temporary password
     (written to backups/imported-user-temp-passwords.txt, mode 600) and must
-    change it. allen@aeqholdings.com is the only System Admin.
+    change it. The person in LEGACY_ADMIN_EMAIL is the only System Admin.
   * Employees merged by email, then by normalised name; AssetWise wins on
     conflicts, Renewly provides business units.
   * Telegram bot token, AI key and AssetWise documents are NOT imported.
@@ -39,7 +39,8 @@ from app.services.audit import seal
 
 YGN = ZoneInfo("Asia/Yangon")
 OWNER_DSN = os.environ["MIGRATION_DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://")
-ADMIN_EMAIL = "allen@aeqholdings.com"
+# The one System Admin after the import: set LEGACY_ADMIN_EMAIL when running it.
+ADMIN_EMAIL = os.environ["LEGACY_ADMIN_EMAIL"].strip().lower()
 PLACEHOLDER_EMAILS = {"test@javelinservices.com"}
 BU_ALIASES = {"okulus": "Okulus Offices"}
 PASSWORD_FILE = "/tmp/imported-user-temp-passwords.txt"  # copied out to backups/ by the operator

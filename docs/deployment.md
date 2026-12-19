@@ -1,6 +1,6 @@
 # Deployment
 
-See [docker.md](docker.md) for the stack. Production checklist:
+See [docker.md](docker.md) for the stack. **On DigitalOcean, follow [digitalocean.md](digitalocean.md)**: it does every step below with the files in `deploy/digitalocean/`. Production checklist:
 
 1. Set `DEPLOYMENT_ENV=production`. The API then refuses to start without a strong `SECRET_KEY`, a non-default database password, `DATA_ENCRYPTION_KEYS`, an HTTPS `FRONTEND_URL` and explicit `ALLOWED_HOSTS`.
 2. Run `scripts/init-local-security.py`. It generates `SECRET_KEY`, `DATA_ENCRYPTION_KEYS`, `BACKUP_ENCRYPTION_KEY`, `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` (the limited role that row-level security applies to).

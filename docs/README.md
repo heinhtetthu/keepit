@@ -5,6 +5,7 @@
 | Architecture | [architecture.md](architecture.md) |
 | Running with Docker | [docker.md](docker.md) |
 | Production deployment | [deployment.md](deployment.md) |
+| Going live on DigitalOcean | [digitalocean.md](digitalocean.md) |
 | Access control (levels, per-type View/Edit) | [permissions.md](permissions.md) |
 | Row-level security | [row-level-security.md](row-level-security.md) |
 | Authentication, MFA and passkeys | [authentication.md](authentication.md) |

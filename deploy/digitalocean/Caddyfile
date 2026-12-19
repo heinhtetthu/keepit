@@ -1,0 +1,17 @@
+# HTTPS for Keepit. Caddy gets and renews the certificate by itself once the domain's
+# A record points at the droplet. nginx (frontend) behind it adds the security headers,
+# rate limits and the API proxy. Caddy keeps no access log (nginx logs without query strings).
+{
+	email {$ACME_EMAIL}
+}
+
+{$KEEPIT_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy frontend:8080 {
+		header_up X-Forwarded-Proto https
+	}
+}

@@ -98,7 +98,7 @@ Do not run destructive pytest schema-reset fixtures against the app database.
 If nobody can sign in as a System Admin, an operator with shell access runs:
 
 ```bash
-docker compose exec backend python -m app.tools.reset_password allen@aeqholdings.com
+docker compose exec backend python -m app.tools.reset_password you@yourcompany.com
 ```
 
 It prints a new temporary password once (Keepit asks for a new one at sign-in), signs the account out everywhere and records the reset in the audit log.

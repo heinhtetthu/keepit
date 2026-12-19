@@ -58,7 +58,7 @@ Decisions taken with the owner:
 
 | Topic | Rule |
 |---|---|
-| Users | Merged by email. Renewly password hashes are reused. AssetWise-only users get a temporary password and must change it. `allen@aeqholdings.com` is the only System Admin; everyone else keeps the access their old roles gave (Super Admin/Admin to Records manager, Editor to Records editor, Viewer to Records viewer; System Admin/IT Staff/Viewer to Assets manager/editor/viewer). |
+| Users | Merged by email. Renewly password hashes are reused. AssetWise-only users get a temporary password and must change it. The person in `LEGACY_ADMIN_EMAIL` (set when running the import) is the only System Admin; everyone else keeps the access their old roles gave (Super Admin/Admin to Records manager, Editor to Records editor, Viewer to Records viewer; System Admin/IT Staff/Viewer to Assets manager/editor/viewer). |
 | Employees | Matched by email, then by normalised name. AssetWise wins (status, dates, title, department, gender, regions, email); Renewly gives business units. Placeholder emails such as `test@javelinservices.com` are cleared. `Okulus` becomes `Okulus Offices`. Country is set to Myanmar when AssetWise lists regions. |
 | Dates | AssetWise stores days as UTC timestamps of Myanmar-local midnight; they are read in Asia/Yangon. |
 | Assets | Normalised from the JSON history arrays into assignments, repairs, maintenance and borrows; IT log borrows merged in. |
