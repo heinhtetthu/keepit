@@ -32,7 +32,7 @@ export default function UpgradeDialog() {
     >
       <div className="space-y-3 text-sm text-gray-700">
         <p>{message}</p>
-        <p className="text-gray-500">Pro is yearly and unlocks unlimited users, assets and records, the AI assistant, API tokens, Microsoft sign-in, your own branding, exports and reminders.</p>
+        <p className="text-gray-500">Pro is paid yearly and unlocks unlimited users, assets, records and documents, plus the AI assistant, API tokens, Sign in with Microsoft, your own branding, exports, Telegram reminders and email from your own domain.</p>
       </div>
     </Modal>
   )

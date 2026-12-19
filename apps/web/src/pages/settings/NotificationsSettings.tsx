@@ -19,7 +19,7 @@ export default function NotificationsSettings() {
             <Badge variant={settings?.telegram_configured ? 'success' : 'warning'}>{settings?.telegram_configured ? 'Configured' : 'Not configured'}</Badge>
             {hasPermission('notification.view') && <Link to="/notifications" className="text-sm text-primary hover:underline">Manage bots &amp; recipients</Link>}
           </div>
-          {!settings?.telegram_configured && <p className="mt-2 text-xs text-gray-500">Add a bot under Notifications, or set TELEGRAM_BOT_TOKEN on the server.</p>}
+          {!settings?.telegram_configured && <p className="mt-2 text-xs text-gray-500">Add a Telegram bot under Notifications to start sending reminders.</p>}
         </Row>
       </CardContent></Card>
       {canEdit && <AssetDigest />}

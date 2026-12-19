@@ -94,6 +94,9 @@ async def seed_reference_data(db: AsyncSession) -> None:
     await db.flush()
 
 
+# Default reminders for the starter types (days before the renewal/expiry date).
+STARTER_REMINDER_DAYS = {"license": (30, 7, 1, 0), "subscription": (7, 3, 1, 0), "domain": (7, 3, 1, 0)}
+
 RECORD_TYPES = [
     {
         "name": "Subscription", "icon": "refresh-cw",
@@ -153,6 +156,12 @@ async def seed_record_types(db: AsyncSession, created_by: int | None = None) -> 
             options = rt_data.get("options", {}).get(field_name, [])
             for opt_order, opt_val in enumerate(options):
                 db.add(RecordFieldOption(field_id=field.id, value=opt_val, label=opt_val, display_order=opt_order))
+            # The renewal/expiry date drives Renewals and reminders, so new workspaces work at once.
+            if field_name in ("Renewal Date", "Expiry Date"):
+                rt.reminder_field_id = field.id
+        from app.models.reminder import ReminderRule
+        for days in STARTER_REMINDER_DAYS.get(rt.slug, (7, 3, 1, 0)):
+            db.add(ReminderRule(record_type_id=rt.id, name="On the day" if days == 0 else f"{days} days before", days_before=days, active=True))
     await db.flush()
 
 

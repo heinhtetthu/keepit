@@ -50,7 +50,7 @@ export function ProfileSettings() {
           </div>
         </Row>
         <Row label="Display name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Row>
-        <Row label="Username" hint="You can sign in with this instead of your email.">
+        <Row label="Username" hint="A short name shown in your workspace’s user list. You always sign in with your email.">
           <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} pattern="[a-zA-Z0-9._-]+" spellCheck={false} required />
         </Row>
         <Row label="Email" hint="Ask an administrator to change your sign-in email."><Input value={me?.email ?? ''} disabled /></Row>

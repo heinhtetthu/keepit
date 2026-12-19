@@ -37,3 +37,6 @@ data/
 
 # Bundled app data (e.g. the disposable email domain list) is source, not runtime data.
 !apps/api/app/data/
+
+# Local browser automation output (screenshots, scripts)
+.playwright-mcp/

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, ArrowLeftRight, ArrowRight, BarChart3, BellRing, BookOpen, Compass, CreditCard, Database, Download, ExternalLink, FileText, IdCard,
-  KeyRound, Laptop, LayoutDashboard, PlusCircle, RefreshCw, ScrollText, Search, Send, Settings, Shapes, Shield, Sparkles, Trash2, User, Users, Wrench,
+  KeyRound, LogIn, Laptop, LayoutDashboard, PlusCircle, RefreshCw, ScrollText, Search, Send, Settings, Shapes, Shield, Sparkles, Trash2, User, Users, Wrench,
 } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ const ICONS: Record<string, typeof BookOpen> = {
   compass: Compass, 'layout-dashboard': LayoutDashboard, sparkles: Sparkles, user: User, shield: Shield, database: Database,
   'plus-circle': PlusCircle, 'refresh-cw': RefreshCw, 'bell-ring': BellRing, send: Send, shapes: Shapes, 'bar-chart': BarChart3,
   download: Download, 'scroll-text': ScrollText, trash: Trash2, settings: Settings, users: Users, laptop: Laptop,
-  'arrow-left-right': ArrowLeftRight, wrench: Wrench, 'file-text': FileText, 'id-card': IdCard, 'key-round': KeyRound, 'credit-card': CreditCard,
+  'arrow-left-right': ArrowLeftRight, wrench: Wrench, 'file-text': FileText, 'id-card': IdCard, 'key-round': KeyRound, 'credit-card': CreditCard, 'log-in': LogIn,
 }
 const GROUP_ORDER = ['Getting started', 'Assets', 'Renewals', 'Insights', 'Your account', 'Administration']
 

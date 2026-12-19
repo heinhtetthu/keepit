@@ -35,7 +35,7 @@ async def test_guide_calendar_and_all_timezones(client):
     calendar = (await client.get('/api/v1/settings/calendar', headers=headers)).json()
     assert calendar == {'today': today.isoformat(), 'in_30_days': (today + timedelta(days=30)).isoformat()}
     sections = visible_sections(SimpleNamespace(is_superuser=False, permissions=set()))
-    assert {s['id'] for s in sections} == {'start', 'account', 'assistant', 'security', 'passkeys'}
+    assert {s['id'] for s in sections} == {'start', 'account', 'assistant', 'security', 'passkeys', 'sign-in'}
 
 
 async def test_chat_authorized_context_and_cooldown(client, monkeypatch):

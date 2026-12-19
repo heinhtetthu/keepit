@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.7.0 - 2026-12-19
+
+The landing page shows the real app, new workspaces get working renewals from day one, and the words across Keepit match what it does.
+
+### Added
+- Landing page tour: real screens of the dashboard, assets, an asset's history, renewals, people, quick actions and reports. Pick one, or let it move on by itself. Click any screen or clip to see it full size.
+- Short clips of Keepit at work: search, renewals, an asset's history, and light and dark themes. Search and renewals also have their own sections.
+- `app.tools.showcase` builds Northwind Trading, a made-up company with sample data, for capturing landing screens (`--token` prints a 15-minute session). Screens and clips live in `apps/web/public/landing/`.
+- Guide topic "Signing in and workspaces": email sign-in, several workspaces under one email, Sign in with Microsoft and invitations.
+
+### Fixed
+- New workspaces' Subscription, Domain and License types now use their renewal date for reminders and come with default reminders: licenses 30, 7 and 1 days before and on the day; the others 7, 3 and 1 days before and on the day. Before, Renewals stayed empty and nothing was ever reminded. Migration `0021_starter_reminders` repairs existing workspaces.
+- Settings › Profile no longer says you can sign in with your username. You always sign in with your email.
+- Workspace branding hints no longer claim the colour and logo appear on the sign-in page. Sign-in pages keep Keepit's own look.
+- Telegram settings no longer tell customers to set a token "on the server". Payment wording follows the methods Keepit lists, not a fixed set. The upgrade dialog lists every Pro feature.
+- Guide topics use today's page names (Profile, Password & security, General, System health) and describe the new dashboard, the workspace owner and which features need Pro.
+- `docs/authentication.md` rewritten: email-only sign-in, 15-minute access tokens, Microsoft sign-in per workspace, invitations and platform admins. README covers workspaces, plans, the console and the landing page.
+
 ## 3.6.0 - 2026-12-19
 
 Keepit's owner runs the staff team, Microsoft sign-in works for every workspace, and Keepit's email sender stays private.

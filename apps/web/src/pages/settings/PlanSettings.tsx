@@ -33,7 +33,7 @@ export default function PlanSettings() {
         {!pro && (
           <div className="rounded-lg bg-primary-soft p-3 text-sm xl:max-w-xs">
             <p className="flex items-center gap-1.5 font-medium text-primary"><Sparkles className="h-4 w-4" />Keepit Pro unlocks everything</p>
-            <p className="mt-1 text-xs text-gray-600">Pay by KBZPay, Wave Pay, AYA Pay or bank transfer below.</p>
+            <p className="mt-1 text-xs text-gray-600">Pay with one of the methods below, then upload the slip. Pro turns on once Keepit checks it.</p>
           </div>
         )}
         {data.in_grace && <AlertTriangle className="h-6 w-6 shrink-0 text-amber-500" />}

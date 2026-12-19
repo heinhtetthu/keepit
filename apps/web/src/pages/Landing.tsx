@@ -2,8 +2,8 @@ import { ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowRight, BellRing, Boxes, Building2, Check, ChevronDown, FileText, KeyRound, Laptop, Menu, MessageSquareText,
-  PieChart, RefreshCcw, ShieldCheck, Sparkles, UserMinus, Users, X,
+  ArrowRight, BellRing, Boxes, Check, ChevronDown, FileText, Laptop, Menu, MessageSquareText,
+  PieChart, Play, RefreshCcw, ShieldCheck, Sparkles, UserMinus, Users, X,
 } from 'lucide-react'
 import api from '@/lib/api'
 import { money } from '@/lib/billing'
@@ -18,7 +18,7 @@ interface PublicPlans {
   grace_days: number
 }
 
-const NAV = [{ href: '#features', label: 'Features' }, { href: '#how', label: 'How it works' }, { href: '#pricing', label: 'Pricing' }, { href: '#faq', label: 'FAQ' }]
+const NAV = [{ href: '#tour', label: 'Tour' }, { href: '#features', label: 'Features' }, { href: '#clips', label: 'In action' }, { href: '#pricing', label: 'Pricing' }, { href: '#faq', label: 'FAQ' }]
 
 const FEATURES: { icon: typeof Boxes; title: string; text: string }[] = [
   { icon: Laptop, title: 'Every asset, with its story', text: 'Laptops, phones, licenses and equipment, with who holds each one, where it is, its warranty and every repair.' },
@@ -105,42 +105,124 @@ function Nav() {
   )
 }
 
-/** A small, static picture of the app (built from the same look, not a screenshot). */
-function ProductPreview() {
-  const rows = [
-    { icon: Laptop, name: 'MacBook Pro 14″', who: 'Su Myat · Finance', tag: 'Assigned', tone: 'bg-emerald-50 text-emerald-700' },
-    { icon: KeyRound, name: 'Microsoft 365 Business', who: '42 seats · renews 14 Jan', tag: 'In 26 days', tone: 'bg-amber-50 text-amber-700' },
-    { icon: Building2, name: 'company.com.mm domain', who: 'Renews 3 Feb', tag: 'Auto-renews', tone: 'bg-blue-50 text-blue-700' },
-    { icon: Laptop, name: 'Dell Latitude 5440', who: 'In repair · ETA Friday', tag: 'Repair', tone: 'bg-violet-50 text-violet-700' },
-  ]
+/** Real screens and clips from the made-up "Northwind Trading" showcase workspace (app/tools/showcase.py). */
+const SHOT = (name: string) => `/landing/${name}.webp`
+const CLIP = (name: string) => `/landing/clip-${name}.gif`
+
+/** A screen in a browser frame; click to see it full size. */
+function Screen({ src, alt, label, onOpen, className, eager }: { src: string; alt: string; label: string; onOpen?: () => void; className?: string; eager?: boolean }) {
   return (
-    <div className="relative">
-      <div className="pointer-events-none absolute -inset-6 rounded-[2rem] bg-brand-gradient opacity-20 blur-2xl" />
-      <div className="relative overflow-hidden rounded-2xl border bg-white shadow-pop">
-        <div className="flex items-center gap-1.5 border-b bg-gray-50 px-4 py-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-300" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
-          <span className="ml-3 text-xs text-gray-400">Dashboard</span>
-        </div>
-        <div className="grid grid-cols-3 gap-3 p-4">
-          {[{ l: 'Assets', v: '318' }, { l: 'Renewing in 30 days', v: '7' }, { l: 'Due this quarter', v: 'MMK 4.2M' }].map((s) => (
-            <div key={s.l} className="rounded-xl border p-3"><p className="text-[11px] text-gray-500">{s.l}</p><p className="mt-1 text-lg font-semibold tabular-nums text-gray-900">{s.v}</p></div>
-          ))}
-        </div>
-        <ul className="divide-y border-t">
-          {rows.map((r) => (
-            <li key={r.name} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600"><r.icon className="h-4 w-4" /></span>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-gray-900">{r.name}</p><p className="truncate text-xs text-gray-500">{r.who}</p></div>
-              <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', r.tone)}>{r.tag}</span>
-            </li>
-          ))}
+    <figure className={cn('overflow-hidden rounded-2xl border bg-white shadow-pop', className)}>
+      <div className="flex items-center gap-1.5 border-b bg-gray-50 px-4 py-2.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-red-300" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+        <span className="ml-3 truncate text-xs text-gray-400">{label}</span>
+      </div>
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="group relative block w-full cursor-zoom-in disabled:cursor-default" aria-label={onOpen ? `Enlarge: ${alt}` : undefined}>
+        <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
+        {onOpen && <span className="absolute bottom-3 right-3 rounded-full bg-[#111827cc] px-2.5 py-1 text-[11px] font-medium text-[#ffffff] opacity-0 transition-opacity group-hover:opacity-100">Click to enlarge</span>}
+      </button>
+    </figure>
+  )
+}
+
+/** Full-size view of a screen or clip. Escape or a click closes it. */
+function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [onClose])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={alt} onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1020d9] p-4 backdrop-blur-sm animate-pop-in">
+      <img src={src} alt={alt} className="max-h-[92vh] max-w-[96vw] rounded-xl shadow-pop" />
+      <button type="button" onClick={onClose} className="absolute right-5 top-5 rounded-full bg-[#ffffff1f] p-2 text-[#ffffff] hover:bg-[#ffffff33]" aria-label="Close"><X className="h-5 w-5" /></button>
+    </div>
+  )
+}
+
+const TOUR: { id: string; icon: typeof Boxes; title: string; text: string; points: string[]; shot: string; label: string }[] = [
+  { id: 'dashboard', icon: PieChart, title: 'Dashboard', text: 'Everything that needs attention, the moment you sign in.', points: ['Assets by type, business unit and age', 'Overdue borrows and expiring warranties', 'Repair spend over the last year'], shot: 'dashboard', label: 'Dashboard' },
+  { id: 'assets', icon: Laptop, title: 'Assets', text: 'Every device and license with its holder, status, location and warranty.', points: ['Filter, sort and save your own views', 'Import a spreadsheet in one go', 'QR labels for each asset'], shot: 'assets', label: 'Assets' },
+  { id: 'asset', icon: Boxes, title: 'Asset history', text: 'One page tells an asset’s whole story.', points: ['Assignments, repairs, maintenance and borrows', 'Every change, with who made it and when', 'Restore an earlier version in a click'], shot: 'asset-detail', label: 'Assets › Dell Latitude 3540' },
+  { id: 'renewals', icon: RefreshCcw, title: 'Renewals', text: 'What renews next, what is overdue and what renews by itself.', points: ['Timeline or table, this week or this quarter', 'Reminders on Telegram before each date', 'Renew with one click and keep the history'], shot: 'renewals', label: 'Renewals & Reminders' },
+  { id: 'people', icon: Users, title: 'People', text: 'Everyone who can hold assets, with what they have now.', points: ['Departments, business units and regions', 'A person’s assets, borrows and licenses', 'Offboarding shows what to collect back'], shot: 'employees', label: 'Employees' },
+  { id: 'quick', icon: UserMinus, title: 'Quick actions', text: 'Assign, reassign and offboard without hunting through pages.', points: ['Pick a person, tick the assets, done', 'Hand over a starter kit at once', 'Every step lands in the history'], shot: 'quick-actions', label: 'Quick actions' },
+  { id: 'reports', icon: FileText, title: 'Reports', text: 'The numbers finance and auditors ask for.', points: ['Inventory, assignments, repairs and renewals', 'Totals by cost and purchase value', 'Excel, PDF and CSV exports'], shot: 'reports', label: 'Reports' },
+]
+
+/** Product tour: pick a screen on the left; it also moves on by itself until you choose one. */
+function Tour({ onOpen }: { onOpen: (src: string, alt: string) => void }) {
+  const [active, setActive] = useState(0)
+  const [chosen, setChosen] = useState(false)
+  useEffect(() => {
+    if (chosen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = window.setInterval(() => setActive((a) => (a + 1) % TOUR.length), 6000)
+    return () => window.clearInterval(t)
+  }, [chosen])
+  const item = TOUR[active]
+  return (
+    <div className="grid gap-8 lg:grid-cols-[20rem_1fr]">
+      <div className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0" role="tablist" aria-label="Product tour">
+        {TOUR.map((t, i) => (
+          <button key={t.id} type="button" role="tab" aria-selected={i === active} onClick={() => { setActive(i); setChosen(true) }}
+            className={cn('relative shrink-0 overflow-hidden rounded-xl border px-4 py-3 text-left transition-colors lg:shrink',
+              i === active ? 'border-primary/40 bg-white shadow-soft' : 'border-transparent hover:bg-white')}>
+            <span className="flex items-center gap-2.5 text-sm font-semibold text-gray-900"><t.icon className={cn('h-4 w-4', i === active ? 'text-primary' : 'text-gray-400')} />{t.title}</span>
+            <span className={cn('mt-1 hidden text-xs leading-relaxed text-gray-500', i === active && 'lg:block')}>{t.text}</span>
+            {i === active && !chosen && <span key={active} className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary [animation:tour-progress_6s_linear]" />}
+          </button>
+        ))}
+      </div>
+      <div key={item.id} className="animate-page-in">
+        <Screen src={SHOT(item.shot)} alt={`${item.title} in Keepit`} label={item.label} onOpen={() => onOpen(SHOT(item.shot), `${item.title} in Keepit`)} />
+        <ul className="mt-5 grid gap-2 sm:grid-cols-3">
+          {item.points.map((pt) => <li key={pt} className="flex gap-2 text-sm text-gray-700"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{pt}</li>)}
         </ul>
       </div>
-      <div className="absolute -bottom-14 -left-6 hidden w-64 rounded-xl border bg-white p-3 shadow-lift sm:block animate-pop-in">
-        <p className="flex items-center gap-2 text-xs font-medium text-gray-900"><MessageSquareText className="h-4 w-4 text-sky-500" />Telegram · Keepit</p>
-        <p className="mt-1.5 text-xs leading-relaxed text-gray-600">Microsoft 365 Business renews in 26 days (14 Jan). 42 seats.</p>
-      </div>
     </div>
+  )
+}
+
+const CLIPS: { id: string; title: string; text: string }[] = [
+  { id: 'search', title: 'Find anything in a second', text: 'Search assets, records and people from anywhere with ⌘K.' },
+  { id: 'renewals', title: 'See what renews next', text: 'This week, the next 30 days, as a timeline or a table.' },
+  { id: 'asset', title: 'Every asset’s story', text: 'Repairs, borrows and every change on one page.' },
+  { id: 'theme', title: 'Light or dark', text: 'Each person picks their own; it follows them everywhere.' },
+]
+
+/** Short clips of the real app at work. */
+function Clips({ onOpen }: { onOpen: (src: string, alt: string) => void }) {
+  return (
+    <div className="grid gap-6 sm:grid-cols-2">
+      {CLIPS.map((c) => (
+        <figure key={c.id} className="card-hover overflow-hidden rounded-2xl border bg-white">
+          <button type="button" onClick={() => onOpen(CLIP(c.id), c.title)} className="block w-full cursor-zoom-in bg-gray-50" aria-label={`Play larger: ${c.title}`}>
+            <img src={CLIP(c.id)} alt={`${c.title}: a short clip of Keepit`} loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
+          </button>
+          <figcaption className="p-5">
+            <p className="flex items-center gap-2 text-base font-semibold text-gray-900"><Play className="h-4 w-4 text-primary" />{c.title}</p>
+            <p className="mt-1 text-sm text-gray-600">{c.text}</p>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+/** A clip next to its story, alternating sides down the page. */
+function Spotlight({ clip, eyebrow, title, text, points, flip, onOpen }: { clip: string; eyebrow: string; title: string; text: string; points: string[]; flip?: boolean; onOpen: (src: string, alt: string) => void }) {
+  return (
+    <section className="px-5 py-16 sm:px-8 lg:py-24">
+      <div className={cn('mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2', flip && 'lg:[&>*:first-child]:order-2')}>
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-gray-900">{title}</h2>
+          <p className="mt-4 text-base leading-relaxed text-gray-600">{text}</p>
+          <ul className="mt-6 space-y-2.5">{points.map((pt) => <li key={pt} className="flex gap-2.5 text-sm text-gray-700"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{pt}</li>)}</ul>
+        </div>
+        <Screen src={CLIP(clip)} alt={title} label="Keepit" onOpen={() => onOpen(CLIP(clip), title)} />
+      </div>
+    </section>
   )
 }
 
@@ -203,6 +285,8 @@ function Faq() {
 /** The public front page (signed out at /): what Keepit is, what it costs, and how to start. */
 export default function Landing() {
   useEffect(() => { document.title = `${PRODUCT_NAME}: IT assets and renewals for your company` }, [])
+  const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null)
+  const open = (src: string, alt: string) => setZoom({ src, alt })
   return (
     <div id="top" className="min-h-[100dvh] bg-background text-gray-900">
       <Nav />
@@ -225,7 +309,14 @@ export default function Landing() {
               </div>
               <p className="mt-5 text-sm text-gray-500">Free to start. No card needed. Pay for Pro in kyat when you are ready.</p>
             </div>
-            <ProductPreview />
+            <div className="relative">
+              <div className="pointer-events-none absolute -inset-6 rounded-[2rem] bg-brand-gradient opacity-20 blur-2xl" />
+              <Screen className="relative" eager src={SHOT('dashboard')} alt="The Keepit dashboard" label="Dashboard" onOpen={() => open(SHOT('dashboard'), 'The Keepit dashboard')} />
+              <div className="absolute -bottom-10 -left-6 hidden w-64 rounded-xl border bg-white p-3 shadow-lift sm:block animate-pop-in">
+                <p className="flex items-center gap-2 text-xs font-medium text-gray-900"><MessageSquareText className="h-4 w-4 text-sky-500" />Telegram · Keepit</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-gray-600">Microsoft 365 Business renews in 7 days (Dec 27). Renew it or turn on auto-renew.</p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -242,6 +333,19 @@ export default function Landing() {
           </div>
         </section>
 
+        <Section id="tour" eyebrow="Take the tour" title="See Keepit the way your team will use it"
+          intro="Real screens from a sample company. Pick one to look closer, or click a screen to see it full size.">
+          <Tour onOpen={open} />
+        </Section>
+
+        <Spotlight clip="search" eyebrow="Search" title="Find anything in a second" onOpen={open}
+          text="Type a model, a serial number, a person or a domain. Keepit searches assets, records and people at once, from any page."
+          points={['Press ⌘K (Ctrl K) anywhere', 'Results show who holds each asset', 'Jump straight to the page you need']} />
+
+        <Spotlight flip clip="renewals" eyebrow="Renewals" title="No renewal slips through" onOpen={open}
+          text="Licenses, subscriptions, domains and contracts on one timeline, with what is overdue, due this week and due this month."
+          points={['Reminders on Telegram and email, as many days ahead as you like', 'Auto-renewing items are marked, so nobody chases them', 'Renew in one click; the history keeps every term']} />
+
         <Section id="features" eyebrow="Features" title="Built for the people who look after a company’s things"
           intro="IT, admin and finance teams use one shared workspace instead of spreadsheets, sticky notes and calendar reminders.">
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -255,7 +359,12 @@ export default function Landing() {
           </div>
         </Section>
 
-        <Section id="how" eyebrow="How it works" title="Up and running this afternoon" className="bg-gray-50">
+        <Section id="clips" eyebrow="See it in action" title="A few seconds of Keepit at work" className="bg-gray-50"
+          intro="Short clips of the real app. Click one to watch it larger.">
+          <Clips onOpen={open} />
+        </Section>
+
+        <Section id="how" eyebrow="How it works" title="Up and running this afternoon">
           <ol className="grid gap-6 md:grid-cols-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className="relative rounded-2xl border bg-white p-6">
@@ -302,6 +411,7 @@ export default function Landing() {
           </nav>
         </div>
       </footer>
+      {zoom && <Lightbox src={zoom.src} alt={zoom.alt} onClose={() => setZoom(null)} />}
     </div>
   )
 }

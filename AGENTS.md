@@ -7,9 +7,10 @@ Keepit is a renewals and IT-asset management app: a FastAPI + PostgreSQL + React
 1. **Never commit secrets.** `.env` and `apps/api/.env` are git-ignored; `.env.example` shows the shape.
 2. **Commit only when asked.**
 3. **Version every feature batch:** bump `apps/api/app/core/version.py` and add a matching `## X.Y.Z - YYYY-MM-DD` heading at the top of `CHANGELOG.md` (`tests/test_version.py` checks they match). Settings > General shows it.
-4. Match existing conventions. Check `package.json` / `requirements.txt` before adding a library.
-5. Migrations are append-only (head: `0020_platform_owner`). Use `alembic revision --autogenerate` and keep `alembic check` clean.
-6. `Mapped["X"]` annotations cause 8 known ruff F821 false positives. Gate with `ruff check app tests --select F401,F811,E9`.
+4. **Keep words true.** Every change updates, in the same batch, whatever describes it: the landing page (`apps/web/src/pages/Landing.tsx`, and new screens or clips in `apps/web/public/landing/` taken from the showcase workspace), `README.md`, the matching `docs/*.md`, guide topics in `app/services/guide.py`, and any UI hint, help text or email that mentions it. Search the repo for old wording before finishing (e.g. a removed feature, a renamed page). Never leave text promising something the app no longer does.
+5. Match existing conventions. Check `package.json` / `requirements.txt` before adding a library.
+6. Migrations are append-only (head: `0021_starter_reminders`). Use `alembic revision --autogenerate` and keep `alembic check` clean.
+7. `Mapped["X"]` annotations cause 8 known ruff F821 false positives. Gate with `ruff check app tests --select F401,F811,E9`.
 
 ## Layout
 
@@ -43,7 +44,7 @@ Running stack: `docker compose up -d --build` → http://localhost (admin@exampl
 ## Conventions and gotchas
 
 * **Access:** users have an Assets level, a Records level and Hidden/View/Edit per record type (`docs/permissions.md`). Record writes must call `ensure_type_access(db, user, type_id, write=True)`. RLS enforces the same rule in Postgres. New permission strings go into `app/seed.py` `PERMISSIONS` and a level in `access_levels.py`. `seed()` syncs them idempotently.
-* **Workspaces (multi-company):** every company-owned table uses `WorkspaceMixin` (`app/db/tenant.py`); `workspace_id` defaults to the session's workspace, so never set it by hand. Add new company tables to `TENANT_TABLES` in `app/db/rls.py` and to a migration. Requests get the workspace from `set_rls_context`; jobs use `use_workspace(db, id)` or `workspace_session(id)`; pre-sign-in endpoints use `public_db`. Never read settings or rows "for everyone" outside a workspace.
+* **Workspaces (multi-company):** every company-owned table uses `WorkspaceMixin` (`app/db/tenant.py`); `workspace_id` defaults to the session's workspace, so never set it by hand. Add new company tables to `TENANT_TABLES` in `app/db/rls.py` and to a migration. Requests get the workspace from `set_rls_context`; jobs use `use_workspace(db, id)` or `workspace_session(id)`; signed-out endpoints use `platform_db` (the staff workspace, never a customer's). Never read settings or rows "for everyone" outside a workspace.
 * **Plans:** Free/Pro limits and Pro-only features live in `app/services/plans.py`. Gate a Pro route with `dependencies=[Depends(require_feature("x"))]`, a create with `ensure_room(db, ws, "assets")`, a bulk import with `ensure_within(...)` after it; these answer 402 `UPGRADE_REQUIRED`, which opens the web's upgrade dialog. Mark Pro settings with `feature:` in `SECTIONS`.
 * **One person, several workspaces:** a user row per workspace; rows with the same email and password hash are one person (`app/services/identity.py`). After changing a password or MFA, call `sync_identity`. Cross-workspace reads go through `system_scope(db)`.
 * **Console-owned globals:** Free limits (`plans.free_limits(db)`, key `free_limits`), Keepit's email sender, AI keys for support visits (`ai.get_ai_config`; `own=True` for a workspace's settings page) and staff Telegram bots all live in the staff workspace's settings. Never show them to customers.
@@ -59,5 +60,6 @@ Running stack: `docker compose up -d --build` → http://localhost (admin@exampl
   * new creatable things go into `components/CreateMenu.tsx`, new settings into `SECTIONS` in `pages/Settings.tsx`, new guide topics into `app/services/guide.py` (with `group` and `icon`).
 * `/assets/*` is an app route, so Vite build files live under `/_app/` (`vite.config.ts`, `nginx.conf`).
 * Record values are JSONB `{"value": …}`. Employee and business-unit names are stored as snapshots in history.
+* Landing screens and clips: `python -m app.tools.showcase` builds the fictional Northwind Trading workspace; `--token` prints a 15-minute session for capturing it. Save screens as WebP and clips as GIF (about 960 px wide) under `apps/web/public/landing/` (not `/assets/`, which is an app route).
 * "Recently viewed" is per user (`recently-viewed:<user_id>`).
 * The worker compares dates in `TIMEZONE` (default Asia/Yangon).

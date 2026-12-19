@@ -35,7 +35,7 @@ export default function GeneralSettings() {
           footer={canEdit ? <Button type="submit" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button> : undefined}>
           {msg && <div className="mb-4"><Notice ok={msg.ok}>{msg.text}</Notice></div>}
           <Rows>
-            <Row label="Workspace name" hint="Shown in the sidebar, sign-in page and emails.">
+            <Row label="Workspace name" hint="Shown in the sidebar and in the emails Keepit sends for this workspace.">
               <Input value={values.app_name} disabled={!canEdit} onChange={(e) => setForm({ ...values, app_name: e.target.value })} placeholder="Keepit" />
             </Row>
             <Row label="Timezone" hint="Decides what 'today' is for renewals, reminders and warranty dates.">

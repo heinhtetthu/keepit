@@ -87,7 +87,7 @@ function BrandingCard() {
   return (
     <Card className="settings-panel">
       <CardHeader className="pb-2"><CardTitle className="text-base">Workspace brand</CardTitle>
-        <p className="text-sm text-gray-500">Applies to everyone, including the sign-in page.</p></CardHeader>
+        <p className="text-sm text-gray-500">Applies to everyone in this workspace once they sign in. The shared sign-in pages keep Keepit’s own look.</p></CardHeader>
       <CardContent className="divide-y">
         <Row label="Primary colour" hint="Buttons, links, highlights and the active menu item. Dark mode uses a lighter shade automatically.">
           <div className="space-y-3">
@@ -116,7 +116,7 @@ function BrandingCard() {
             </div>
           </div>
         </Row>
-        <ImageRow kind="logo" label="Logo" hint="Square works best. PNG, SVG, JPEG or WebP up to 512 KB. Shown in the sidebar and sign-in page." />
+        <ImageRow kind="logo" label="Logo" hint="Square works best. PNG, SVG, JPEG or WebP up to 512 KB. Shown in the sidebar." />
         <ImageRow kind="favicon" label="Favicon" hint="The small icon in browser tabs. 32×32 or 64×64 PNG, SVG or ICO." />
       </CardContent>
     </Card>

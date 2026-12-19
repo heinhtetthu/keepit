@@ -174,11 +174,11 @@ DOMAIN_WORDS = ["northwind", "harborgroup", "summitpest", "lotusoffices", "field
 TLDS = [".com", ".com.mm", ".net", ".org", ".asia", ".co"]
 
 
-async def main() -> None:
+async def main(workspace_id: int | None = None, email_domain: str = "example.com") -> None:
     async with AsyncSessionLocal() as db:
         from app.db.session import use_workspace
         from app.models.workspace import DEMO_WORKSPACE_ID
-        await use_workspace(db, DEMO_WORKSPACE_ID)  # sample data goes into the demo workspace
+        await use_workspace(db, workspace_id or DEMO_WORKSPACE_ID)  # the demo workspace unless told otherwise
         if (await db.execute(select(User).where(User.username == "it.helpdesk"))).scalar_one_or_none():
             raise SystemExit("Sample data is already there (user it.helpdesk exists).")
         seeder = User(email="it.helpdesk@example.com", username="it.helpdesk", name="IT Helpdesk", is_active=True, is_superuser=True,
@@ -388,15 +388,43 @@ async def main() -> None:
             await record("vehicle_registration", plate, {"vehicle_number": plate, "expiry_date": ahead(rng.randint(-30, 365)), "auto_renewal": False})
         print(f"{n} records")
 
-        # A few sign-in accounts for testing roles (no usable password; set one in Users to try them)
-        roles = {r.name: r.id for r in (await _roles())}
-        for uname, name, role in [("thiri.it", "Thiri Aung", "Assets manager"), ("kyaw.assets", "Kyaw Zin Htet", "Assets editor"),
-                                  ("may.records", "May Thu Win", "Records editor"), ("daniel.audit", "Daniel Reid", "Records viewer"),
-                                  ("su.viewer", "Su Myat Noe", "Assets viewer")]:
-            await call("POST", "/users", json={"email": f"{uname}@example.com", "name": name, "username": uname,
-                                               "password": secrets.token_urlsafe(24), "role_id": roles.get(role)})
+        await _accounts(call, email_domain)
+    await _retire(seeder_id)
 
-    # The helper account stays as an ordinary Assets editor and loses its session.
+
+async def _accounts(call, email_domain: str) -> None:
+    """A few sign-in accounts for testing roles (no usable password; set one in Users to try them).
+    Their emails use ``email_domain`` (a made-up example.com address), unique per workspace."""
+    roles = {r.name: r.id for r in (await _roles())}
+    for uname, name, role in [("thiri.it", "Thiri Aung", "Assets manager"), ("kyaw.assets", "Kyaw Zin Htet", "Assets editor"),
+                              ("may.records", "May Thu Win", "Records editor"), ("daniel.audit", "Daniel Reid", "Records viewer"),
+                              ("su.viewer", "Su Myat Noe", "Assets viewer")]:
+        await call("POST", "/users", json={"email": f"{uname}@{email_domain}", "name": name, "username": uname,
+                                           "password": secrets.token_urlsafe(24), "role_id": roles.get(role)})
+
+
+async def finish_accounts(workspace_id: int, email_domain: str) -> None:
+    """Add the test accounts and retire the helper, for a run that stopped before them."""
+    from app.db.session import use_workspace
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, workspace_id)
+        seeder = (await db.execute(select(User).where(User.username == "it.helpdesk"))).scalar_one()
+        seeder_id = seeder.id
+        tokens = await start_session(db, seeder, method="sample-data")
+        await db.commit()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://keepit/api/v1",
+                                 headers={"Authorization": f"Bearer {tokens['access_token']}"}, timeout=60) as c:
+        async def call(method: str, url: str, **kw):
+            r = await c.request(method, url, **kw)
+            if r.status_code >= 400:
+                raise RuntimeError(f"{method} {url} -> {r.status_code}: {r.text[:300]}")
+            return r.json() if r.content else None
+        await _accounts(call, email_domain)
+    await _retire(seeder_id)
+
+
+async def _retire(seeder_id: int) -> None:
+    """The helper account stays as an ordinary Assets editor and loses its session."""
     async with AsyncSessionLocal() as db:
         seeder = (await db.execute(select(User).options(selectinload(User.roles)).where(User.id == seeder_id))).scalar_one()
         seeder.is_superuser = False

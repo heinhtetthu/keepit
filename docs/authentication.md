@@ -1,21 +1,64 @@
 # Authentication
 
-## Flow
+## Signing in
 
-1. User submits email/password to `POST /api/v1/auth/login`
-2. Backend verifies credentials (Argon2 hashed)
-3. Backend returns access token + refresh token
-4. Frontend stores tokens in localStorage
-5. Subsequent requests include `Authorization: Bearer <token>`
-6. Backend validates token and checks permissions
+People always sign in with their **email address**. Usernames are only labels in a
+workspace's user list (they are unique per workspace, so they cannot identify a
+person across workspaces) and are never accepted at sign-in.
 
-## Token Types
+Ways to sign in:
 
-- **Access Token**: Short-lived (24h), used for API requests
-- **Refresh Token**: Long-lived (30d), used to obtain new access tokens
+* **Email and password** (`POST /api/v1/auth/login`). Passwords are hashed with
+  Argon2id (`passlib[argon2]`); new passwords need at least 8 characters.
+* **Authenticator (MFA):** when enrolled, the sign-in also asks for a six-digit
+  code or a one-time recovery code.
+* **Passkeys** (WebAuthn: Touch ID, Windows Hello, security keys), added under
+  *Settings → Password & security*.
+* **Sign in with Microsoft 365** (Pro, per workspace). A workspace admin connects
+  their own Entra app under *Settings → Single sign-on*
+  (`app/services/sso.py`). On the sign-in page a person types their work email and
+  chooses *Sign in with Microsoft*
+  (`/api/v1/auth/sso/microsoft/start?email=…`), or opens the workspace's own sign-in
+  link (`?workspace=<slug>`). Only people who already have an active user with the
+  same email can sign in; Microsoft never creates accounts. The workspace must be
+  open, on Pro, and have SSO turned on and fully set up.
 
-## Password Security
+## Sessions and tokens
 
-- Argon2id hashing via `passlib`
-- Minimum 8 characters
-- Never stored in plaintext
+| Token | Lifetime | Where |
+|---|---|---|
+| Access token (JWT) | 15 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES`) | The web app keeps it in `localStorage` and sends `Authorization: Bearer …` |
+| Refresh token | 7 days (`REFRESH_TOKEN_EXPIRE_DAYS`) | `httponly`, `samesite=strict` cookie limited to `/api/v1/auth` |
+
+The web app refreshes the access token on a 401 (`apps/web/src/lib/api.ts`).
+Refresh tokens rotate; see [hardening.md](hardening.md) for reuse detection. A
+password, username or access change bumps the user's session version, which signs
+them out everywhere.
+
+## One person, several workspaces
+
+A person has a user row in each workspace they belong to. Rows with the same email
+and password hash are one person (`app/services/identity.py`): the password, MFA
+and theme are shared, and `sync_identity` copies changes to every row. When one
+email belongs to several workspaces, sign-in asks which one to open; the account
+menu switches between them and can create a new workspace on the Free plan.
+
+## Sign-up, invitations and resets
+
+* **Sign-up** (`app/services/signup.py`): a company name and an email; a
+  confirmation link (24 hours) creates the workspace with that person as its owner.
+* **Invitations:** a user added without a password gets an email link to choose
+  one; it lasts 7 days (`INVITE_LINK_TTL_DAYS`).
+* **Password reset:** *Forgot password* emails a single-use link that lasts 30
+  minutes and signs the person out everywhere once used.
+* **Server-side reset** for an operator: `python -m app.tools.reset_password <email>`
+  prints a temporary password.
+
+## Platform admins (Keepit staff)
+
+Platform admins sign in on the same page and land in the platform console
+(`/platform`). They never belong to customer workspaces; support visits use a
+private stand-in user (`keepit-support-…@example.com`) that is hidden from customer
+lists. The first admin is created with `python -m app.tools.create_platform_admin`
+and becomes the **Keepit owner**, who invites and manages the other platform admins
+under *Console → Platform admins*.

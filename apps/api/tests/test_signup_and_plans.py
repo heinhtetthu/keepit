@@ -60,6 +60,18 @@ async def test_signup_creates_a_free_workspace_owned_by_the_signer(client, outbo
     await _signup(client, outbox, email="boss@newco2.example.com", company="NewCo")
 
 
+async def test_new_workspace_starter_types_have_working_renewals(client, outbox):
+    h = await _signup(client, outbox, email="owner@renewco.example.com", company="RenewCo")
+    types = {t["slug"]: t for t in (await client.get("/api/v1/record-types", headers=h)).json()}
+    assert set(types) >= {"subscription", "domain", "license"}
+    for slug, days in {"license": [30, 7, 1, 0], "subscription": [7, 3, 1, 0], "domain": [7, 3, 1, 0]}.items():
+        t = (await client.get(f"/api/v1/record-types/{types[slug]['id']}", headers=h)).json()
+        field = next(f for f in t["fields"] if f["id"] == t["reminder_field_id"])
+        assert field["name"] in ("Renewal Date", "Expiry Date")
+        rules = (await client.get("/api/v1/reminders/rules", params={"record_type_id": t["id"]}, headers=h)).json()
+        assert sorted((r["days_before"] for r in rules), reverse=True) == days
+
+
 async def test_free_plan_limits_and_locked_features(client, outbox):
     h = await _signup(client, outbox)
     # One user only: inviting a second needs Pro.
