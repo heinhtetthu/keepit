@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: '22'
       - run: pip install pip-audit bandit
-      - run: pip-audit -r apps/api/requirements.txt
+      # CVE-2026-137940 (Pillow <= 13.0.0, ImageMath crash): no fixed release yet, and nothing here uses ImageMath
+      # (Pillow only comes with reportlab). Remove the ignore once a Pillow release fixes it.
+      - run: pip-audit -r apps/api/requirements.txt --ignore-vuln CVE-2026-137940
       - run: bandit -r apps/api/app -ll
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --prod --audit-level high

@@ -959,7 +959,7 @@ async def _finish(ws_id: int, seeder_id: int, ctx: dict) -> None:
                         "asset_assignments": "assigned_from", "asset_borrows": "borrowed_date"}.get(table)
             cut = ":cut" if table in ("employees", "assets", "asset_assignments") else ":cut_logs"
             cond = f"{date_col} < {cut}" if date_col else "kind IN ('brand', 'location')"
-            await db.execute(text(f"UPDATE {table} SET legacy_source = 'assetwise', legacy_id = 'w' || workspace_id || '-{prefix}-' || lpad(id::text, 5, '0') "
+            await db.execute(text(f"UPDATE {table} SET legacy_source = 'assetwise', legacy_id = 'w' || workspace_id || '-{prefix}-' || lpad(id::text, 5, '0') "  # nosec B608 (constants only)
                                   f"WHERE legacy_source IS NULL AND {cond}"), p)
         await db.execute(text("UPDATE records r SET legacy_source = 'renewly', legacy_id = 'w' || r.workspace_id || '-REC-' || lpad(r.id::text, 5, '0') "
                               "FROM record_types t WHERE t.id = r.record_type_id AND t.slug IN ('subscription', 'domain', 'license') "
