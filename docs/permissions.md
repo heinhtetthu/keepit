@@ -40,6 +40,10 @@ The level sets the **most** a person may do. Each record type is then Hidden, Vi
 | AI assistant | May send open-ended questions to the configured AI provider. Built-in answers work for everyone. |
 | System administrator | Everything, including every record type, audit logs, purging and history corrections. |
 
+## Comments, tasks and teams
+
+There is no separate permission: whoever can open an item can read its discussion, comment and add tasks. Being mentioned, being given a task or being in a team never opens anything new. Changing teams needs `user.edit`. See [collaboration.md](collaboration.md).
+
 ## Where it lives
 
 * Level definitions and their plain-language explanations: `apps/api/app/services/access_levels.py` (also served at `GET /api/v1/users/access-catalog`).

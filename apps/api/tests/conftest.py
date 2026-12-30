@@ -59,6 +59,7 @@ if not TEST_DATABASE_URL:
         os.path.join(ROOT, "test_sso.py"),
         os.path.join(ROOT, "test_workspaces.py"),
         os.path.join(ROOT, "test_workspace_data.py"),
+        os.path.join(ROOT, "test_collab.py"),
     ]
 else:
     # Isolated test key; never used by deployment or backup scripts.

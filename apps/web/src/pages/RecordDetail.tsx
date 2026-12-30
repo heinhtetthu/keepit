@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { ArrowLeft, ArrowLeftRight, Archive, Pencil, RefreshCw, RotateCcw, Trash2, UserMinus, UserPlus, BellRing } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, Archive, Pencil, RefreshCw, RotateCcw, Trash2, UserMinus, UserPlus, BellRing, Banknote, Building2, CalendarCheck, CalendarClock, Clock, CreditCard, FileUp, Info, MapPin, MessageSquare, UserRound } from 'lucide-react'
 import api from '@/lib/api'
 import SecretReveal from '../components/SecretReveal'
 import { Button } from '@/components/ui/button'
@@ -20,8 +20,12 @@ import SeatDialog, { type SeatMode } from '../components/SeatDialog'
 import { Expiry, Switch } from '../components/DynamicTable'
 import type { RecordDetailResponse, RecordType, RecordAssignment } from '../types'
 import { Select } from '@/components/ui/select'
+import { Entry, Fact, Facts, Logged, Missing, Notes, Pill, Summary, Timeline, daysBetween, lengthOf, plural, totals } from '@/components/assets/LogKit'
+import { Tabs } from '@/components/assets/shared'
+import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
+import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
-import { useEmployees } from '@workspace/core'
+import { formatDate, useEmployees } from '@workspace/core'
 
 interface Renewal {
   id: number
@@ -65,6 +69,9 @@ function suggestNewExpiry(expiryIso: string, cycle: string | null): string {
 
 const textareaCls = 'flex min-h-[70px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
+const HISTORY_TABS = ['ownership', 'renewals', 'documents', 'discussion', 'activity'] as const
+type HistoryTab = typeof HISTORY_TABS[number]
+
 export default function RecordDetail() {
   const { typeSlug, id } = useParams()
   const navigate = useNavigate()
@@ -74,7 +81,11 @@ export default function RecordDetail() {
   const [showEdit, setShowEdit] = useState(false)
   const [showRenew, setShowRenew] = useState(false)
   const [seatMode, setSeatMode] = useState<SeatMode | null>(null)
-  const [historyTab, setHistoryTab] = useState<'ownership' | 'renewals' | 'activity'>('ownership')
+  const [params, setParams] = useSearchParams()  // the bell and tasks link to ?tab=discussion
+  const historyTab = HISTORY_TABS.find((t) => t === params.get('tab')) ?? 'ownership'
+  const setHistoryTab = (t: HistoryTab) => setParams((p) => { p.set('tab', t); return p }, { replace: true })
+  const [uploading, setUploading] = useState(false)
+  const talk = useDiscussionCount({ entity_type: 'record', entity_id: Number(id) || 0 })
   const [editingRenewal, setEditingRenewal] = useState<Renewal | null>(null)
   const [editingAssignment, setEditingAssignment] = useState<RecordAssignment | null>(null)
 
@@ -185,7 +196,12 @@ export default function RecordDetail() {
   const personId = (name?: string | null, known?: number | null) => known ?? (name ? people.find((p) => p.name === name)?.id ?? null : null)
   const personLink = (id: number | null) => (id ? `/employees/${id}?tab=${tracked ? 'seats' : 'assets'}` : null)
   const holderLink = personLink(personId(holder, ownership[0] && ownership[0].employee_name === holder ? ownership[0].employee_id : null))
-  const shownHistoryTab = !tracked && historyTab === 'ownership' ? 'renewals' : historyTab
+  const canUpload = useAuthStore.getState().hasPermission('document.upload')
+  const canSeeDocs = useAuthStore.getState().hasPermission('document.view')
+  const shownHistoryTab: HistoryTab = (!tracked && historyTab === 'ownership') || (!canSeeDocs && historyTab === 'documents') ? 'renewals' : historyTab
+  const showTab = (t: HistoryTab) => { setHistoryTab(t); window.document.getElementById('record-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  const endOf = (i: number) => (i === 0 ? null : ownership[i - 1].effective_date.slice(0, 10))
+  const nobody = (n?: string | null) => !n || n === 'Unassigned'
 
   return (
     <div className="space-y-4">
@@ -208,7 +224,9 @@ export default function RecordDetail() {
               <Button onClick={() => setShowRenew(true)}><RefreshCw className="mr-1.5 h-4 w-4" />Renew</Button>
             )}
             {canEdit && <Button variant="outline" onClick={() => setShowEdit(true)}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>}
+            <Button variant="outline" onClick={() => showTab('discussion')}><MessageSquare className="h-4 w-4" />Discuss</Button>
             <RowMenu label="More actions" items={[
+              { label: 'Upload documents', icon: <FileUp />, hidden: record.archived || !canUpload, onSelect: () => setUploading(true) },
               { label: 'Archive', icon: <Archive />, hidden: !canDelete || record.archived, onSelect: () => { if (confirm(`Archive "${record.name}"?`)) lifecycle.mutate('archive') } },
               { label: 'Move to Trash', icon: <Trash2 />, danger: true, hidden: !canDelete, onSelect: () => { if (confirm('Move this record to Trash? You can restore it from Activity → Trash.')) lifecycle.mutate('delete') } },
             ]} />
@@ -315,95 +333,99 @@ export default function RecordDetail() {
         </dl>
       </section>
 
-      {/* History */}
-      <section className="rounded-xl border bg-white">
-        <div className="flex gap-1 border-b px-2">
-          {(tracked ? (['ownership', 'renewals', 'activity'] as const) : (['renewals', 'activity'] as const)).map((t) => (
-            <button key={t} onClick={() => setHistoryTab(t)} className={cn(
-              '-mb-px border-b-2 px-3 py-3 text-sm font-medium',
-              shownHistoryTab === t ? 'border-primary text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800',
-            )}>
-              {t === 'ownership' ? `Who had it (${ownership.length})` : t === 'renewals' ? `Renewals (${renewals.length})` : 'Activity'}
-            </button>
-          ))}
-        </div>
-        {shownHistoryTab === 'activity' ? (
-          <EntityHistory entity="record" id={record.id} className="rounded-none border-0" />
-        ) : shownHistoryTab === 'ownership' ? (
-          <ol className="px-4 py-3">
-            {ownership.map((a, i) => (
-              <li key={a.id} className="group relative flex gap-3 pb-4 last:pb-0">
-                {i < ownership.length - 1 && <span className="absolute left-[15px] top-8 bottom-0 w-px bg-gray-200" />}
-                <Avatar name={a.employee_name === 'Unassigned' ? null : a.employee_name} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">
-                    {personLink(personId(a.employee_name === 'Unassigned' ? null : a.employee_name, a.employee_id))
-                      ? <Link to={personLink(personId(a.employee_name, a.employee_id))!} className="font-medium hover:text-primary hover:underline">{a.employee_name}</Link>
-                      : <span className={cn('font-medium', a.employee_name === 'Unassigned' && 'italic text-gray-500')}>{a.employee_name}</span>}
-                    {a.business_unit && <span className="text-gray-500"> · {a.business_unit}</span>}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {a.effective_date.slice(0, 10)} → {i === 0 ? 'now' : ownership[i - 1].effective_date.slice(0, 10)}
-                    {a.reason && ` · ${a.reason}`}
-                    {a.cost != null && ` · ${a.cost.toLocaleString()} ${a.currency || ''}`}
-                  </p>
-                  {a.notes && <p className="mt-0.5 text-xs text-gray-400">{a.notes}</p>}
-                </div>
-                {isAdmin && (
-                  <div className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                    <RowMenu label="Correct entry" items={[
+      {/* History, documents and discussion */}
+      <section id="record-tabs" className="scroll-mt-4 space-y-4">
+        <Tabs value={shownHistoryTab} onChange={setHistoryTab} tabs={[
+          ...(tracked ? [{ key: 'ownership' as const, label: 'Who had it', count: ownership.length }] : []),
+          { key: 'renewals' as const, label: 'Renewals', count: renewals.length },
+          ...(canSeeDocs ? [{ key: 'documents' as const, label: 'Documents' }] : []),
+          { key: 'discussion' as const, label: 'Discussion', count: talk },
+          { key: 'activity' as const, label: 'Activity' },
+        ]} />
+        {shownHistoryTab === 'activity' && <EntityHistory entity="record" id={record.id} />}
+        {shownHistoryTab === 'discussion' && <Discussion item={{ entity_type: 'record', entity_id: record.id }} />}
+        {shownHistoryTab === 'documents' && <LinkedDocuments link={{ entity_type: 'record', entity_id: record.id }} label={record.name} />}
+        {shownHistoryTab === 'ownership' && (ownership.length === 0 ? <p className="py-8 text-center text-sm text-gray-400">Nobody has had this yet.</p> : (
+          <div className="animate-page-in space-y-4">
+            <Summary items={[
+              { label: 'Has it now', value: <span className="text-base">{nobody(ownership[0].employee_name) ? 'Nobody' : ownership[0].employee_name}</span>, hint: `for ${lengthOf(daysBetween(ownership[0].effective_date, todayLocal()))}` },
+              { label: 'Changes', value: ownership.length },
+              { label: 'Different holders', value: new Set(ownership.filter((a) => !nobody(a.employee_name)).map((a) => a.employee_id ?? a.employee_name)).size },
+              { label: 'First entry', value: <span className="text-base">{formatDate(ownership[ownership.length - 1].effective_date.slice(0, 10))}</span> },
+            ]} />
+            <Timeline title="Who had it" count={ownership.length}>
+              {ownership.map((a, i) => {
+                const from = a.effective_date.slice(0, 10)
+                const until = endOf(i)
+                const free = nobody(a.employee_name)
+                const to = free ? null : personLink(personId(a.employee_name, a.employee_id))
+                return (
+                  <Entry key={a.id} open={i === 0} label={a.employee_name} dot={<UserRound className={i === 0 && !free ? 'text-blue-600' : 'text-gray-400'} />}
+                    leading={<Avatar name={free ? null : a.employee_name} size="sm" />}
+                    title={to ? <Link to={to} className="hover:text-primary hover:underline">{a.employee_name}</Link> : <span className={cn(free && 'italic text-gray-500')}>{a.employee_name}</span>}
+                    sub={`${formatDate(from)} to ${until ? formatDate(until) : 'now'} · ${lengthOf(daysBetween(from, until || todayLocal()))}`}
+                    pills={<>{i === 0 && <Pill tone={free ? 'gray' : 'blue'}>{free ? 'Free now' : 'Has it now'}</Pill>}{a.business_unit && <Pill tone="gray">{a.business_unit}</Pill>}</>}
+                    actions={isAdmin && <RowMenu label="Correct entry" items={[
                       { label: 'Correct entry', icon: <Pencil />, onSelect: () => setEditingAssignment(a) },
-                      { label: 'Delete entry', icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(`Delete the entry for ${a.employee_name} from ${a.effective_date.slice(0, 10)}?`)) deleteAssignment.mutate(a.id) } },
-                    ]} />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
-        ) : renewals.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-gray-400">{record.reminder_field_id ? 'No renewals yet.' : 'This record type has no expiry field.'}</p>
-        ) : (
-          <div className="max-h-[60vh] overflow-auto overscroll-contain">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-white text-left text-xs text-gray-500">
-                <tr className="border-b">
-                  <th className="px-4 py-2 font-medium">Renewed</th>
-                  <th className="px-4 py-2 font-medium">New expiry</th>
-                  <th className="px-4 py-2 font-medium">Cost</th>
-                  <th className="px-4 py-2 font-medium">Paid by</th>
-                  <th className="px-4 py-2 font-medium">By</th>
-                  {isAdmin && <th className="w-10" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {renewals.map((r) => (
-                  <tr key={r.id} className="group">
-                    <td className="px-4 py-2.5 whitespace-nowrap">{(r.renewed_on || r.renewed_at).slice(0, 10)}</td>
-                    <td className="px-4 py-2.5 whitespace-nowrap">
-                      <span className="font-medium">{r.new_date.slice(0, 10)}</span>
-                      {r.old_date && <span className="text-xs text-gray-400"> from {r.old_date.slice(0, 10)}</span>}
-                    </td>
-                    <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{r.cost != null ? `${r.cost.toLocaleString()} ${r.currency || ''}` : '-'}</td>
-                    <td className="px-4 py-2.5 text-gray-600">{[r.payment_method, r.payment_reference].filter(Boolean).join(' · ') || '-'}</td>
-                    <td className="px-4 py-2.5">
-                      {r.renewed_by_name || <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Auto</span>}
-                      {r.notes && <span className="block max-w-[220px] truncate text-xs text-gray-400" title={r.notes}>{r.notes}</span>}
-                    </td>
-                    {isAdmin && (
-                      <td className="px-2 text-right">
-                        <RowMenu label="Correct renewal" items={[
-                          { label: 'Correct entry', icon: <Pencil />, onSelect: () => setEditingRenewal(r) },
-                          { label: 'Delete entry', icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(`Delete this renewal? If it is the newest, the expiry rolls back to ${r.old_date?.slice(0, 10) || 'the previous date'}.`)) deleteRenewal.mutate(r.id) } },
-                        ]} />
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      { label: 'Delete entry', icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(`Delete the entry for ${a.employee_name} from ${from}?`)) deleteAssignment.mutate(a.id) } },
+                    ]} />}>
+                    <Facts>
+                      <Fact icon={<CalendarCheck />} label="From">{formatDate(from)}</Fact>
+                      <Fact icon={<CalendarClock />} label="Until">{until ? formatDate(until) : 'Now'}</Fact>
+                      <Fact icon={<Clock />} label="Length">{plural(daysBetween(from, until || todayLocal()), 'day')}</Fact>
+                      <Fact icon={<Building2 />} label="Business unit">{a.business_unit || <Missing />}</Fact>
+                      <Fact icon={<Info />} label="Reason">{a.reason || <Missing />}</Fact>
+                      <Fact icon={<Banknote />} label="Cost">{a.cost != null ? `${a.cost.toLocaleString()} ${a.currency || ''}` : <Missing />}</Fact>
+                    </Facts>
+                    <Notes text={a.notes} />
+                    <Logged at={a.created_at} />
+                  </Entry>
+                )
+              })}
+            </Timeline>
           </div>
-        )}
+        ))}
+        {shownHistoryTab === 'renewals' && (renewals.length === 0 ? (
+          <p className="py-8 text-center text-sm text-gray-400">{record.reminder_field_id ? 'No renewals yet.' : 'This record type has no expiry field.'}</p>
+        ) : (
+          <div className="animate-page-in space-y-4">
+            <Summary items={[
+              { label: 'Renewals', value: renewals.length, hint: `${renewals.filter((r) => !r.renewed_by_name).length} automatic` },
+              { label: 'Runs until', value: <span className="text-base">{formatDate(renewals[0].new_date.slice(0, 10))}</span> },
+              { label: 'Spent on renewals', value: <span className="text-base">{totals(renewals)}</span> },
+              { label: 'Last renewed', value: <span className="text-base">{formatDate((renewals[0].renewed_on || renewals[0].renewed_at).slice(0, 10))}</span> },
+            ]} />
+            <Timeline title="Renewal history" count={renewals.length}>
+              {renewals.map((r, i) => {
+                const on = (r.renewed_on || r.renewed_at).slice(0, 10)
+                const price = r.cost != null ? `${r.cost.toLocaleString()} ${r.currency || ''}`.trim() : null
+                return (
+                  <Entry key={r.id} open={i === 0} label={`renewal of ${formatDate(on)}`} dot={<RefreshCw className="text-green-600" />}
+                    eyebrow={`Renewed ${formatDate(on)}`} title={`Until ${formatDate(r.new_date.slice(0, 10))}`}
+                    sub={[price, r.payment_method].filter(Boolean).join(' · ') || 'no cost recorded'}
+                    pills={r.renewed_by_name ? <Pill tone="gray">{r.renewed_by_name}</Pill> : <Pill tone="blue">Automatic</Pill>}
+                    actions={isAdmin && <RowMenu label="Correct renewal" items={[
+                      { label: 'Correct entry', icon: <Pencil />, onSelect: () => setEditingRenewal(r) },
+                      { label: 'Delete entry', icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(`Delete this renewal? If it is the newest, the expiry rolls back to ${r.old_date?.slice(0, 10) || 'the previous date'}.`)) deleteRenewal.mutate(r.id) } },
+                    ]} />}>
+                    <Facts>
+                      <Fact icon={<CalendarClock />} label="Expiry before">{r.old_date ? formatDate(r.old_date.slice(0, 10)) : <Missing />}</Fact>
+                      <Fact icon={<CalendarCheck />} label="Expiry after">{formatDate(r.new_date.slice(0, 10))}</Fact>
+                      <Fact icon={<Banknote />} label="Cost">{price ?? <Missing />}</Fact>
+                      <Fact icon={<CreditCard />} label="Paid by">{[r.payment_method, r.payment_reference].filter(Boolean).join(' · ') || <Missing />}</Fact>
+                      <Fact icon={<UserRound />} label="Renewed by">{r.renewed_by_name || 'Auto-renew'}</Fact>
+                      {r.location && <Fact icon={<MapPin />} label="Location">{r.location}</Fact>}
+                    </Facts>
+                    <Notes text={r.notes} />
+                    <Logged at={r.renewed_at} />
+                  </Entry>
+                )
+              })}
+            </Timeline>
+          </div>
+        ))}
       </section>
+      {uploading && <UploadDialog link={{ entity_type: 'record', entity_id: record.id }} linkLabel={record.name} onClose={() => setUploading(false)} onUploaded={() => setHistoryTab('documents')} />}
 
       {showEdit && recordType && (
         <DynamicForm

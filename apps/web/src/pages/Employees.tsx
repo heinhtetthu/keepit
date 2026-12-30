@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Users, UserPlus, UserMinus, UserRound, Upload, X, Pencil, Building2, Trash2, Check, CircleDot, Download, FileSpreadsheet, Network, Plus, Search } from 'lucide-react'
+import { Users, UserPlus, UserMinus, UserRound, Upload, X, Pencil, Building2, Trash2, Check, CircleDot, Download, FileSpreadsheet, FileUp, MessageSquare, Network, Plus, Search } from 'lucide-react'
 import { errorMessage, formatDate, GENDERS } from '@workspace/core'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,8 @@ import { Select } from '@/components/ui/select'
 import RowMenu from '@/components/ui/menu'
 import { toast } from '@/components/ui/toaster'
 import { useAuthStore } from '../store/auth'
+import { UploadDialog } from '@/components/documents/DocumentDialogs'
+import { DiscussionDialog } from '@/components/collab/Discussion'
 import { cn } from '@/lib/utils'
 import type { Employee } from '../types'
 import OffboardDialog from '../components/OffboardDialog'
@@ -129,6 +131,9 @@ function EmployeeDirectory() {
   const [showImport, setShowImport] = useState(false)
   const [selected, setSelected] = useState<number[]>([])
   const [bulkBu, setBulkBu] = useState('')
+  const [uploadFor, setUploadFor] = useState<Employee | null>(null)
+  const [talkOn, setTalkOn] = useState<Employee | null>(null)
+  const canUpload = useAuthStore((st) => st.hasPermission('document.upload'))
   const [bulkDept, setBulkDept] = useState('')
 
   const { data: employees, isLoading, isFetching, error } = useEmployeesAll()
@@ -164,6 +169,8 @@ function EmployeeDirectory() {
     <RowMenu label={`Actions for ${e.name}`} items={[
       { label: 'Open profile', icon: <UserRound />, onSelect: () => navigate(`/employees/${e.id}`) },
       { label: 'Edit', icon: <Pencil />, onSelect: () => setEditing(e), hidden: !canManage },
+      { label: 'Upload documents', icon: <FileUp />, onSelect: () => setUploadFor(e), hidden: !canUpload },
+      { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalkOn(e) },
       { label: 'Release seats…', icon: <UserMinus />, onSelect: () => setOffboarding(e), hidden: !canRelease },
       { label: 'Delete', icon: <Trash2 />, danger: true, divider: true, hidden: !canManage, onSelect: () =>
         confirm('Delete employee', `Delete ${e.name}? Assignment history keeps the name.`, () => remove.mutateAsync(e.id).then(() => toast.success(`${e.name} deleted`)), 'Delete') },
@@ -189,6 +196,9 @@ function EmployeeDirectory() {
         empty={<EmptyRows icon={<Users className="h-9 w-9" />} title={all.length === 0 ? 'No employees yet' : 'No employees match'}
           hint={all.length === 0 && canManage ? 'Use Import (CSV/XLSX) for your one-time batch, or add them one by one.' : filtered || t.tab !== 'all' ? 'Try another tab or clear the filters.' : undefined} />}
         pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'employees' }} />
+
+      {uploadFor && <UploadDialog link={{ entity_type: 'employee', entity_id: uploadFor.id }} linkLabel={uploadFor.name} onClose={() => setUploadFor(null)} />}
+      {talkOn && <DiscussionDialog item={{ entity_type: 'employee', entity_id: talkOn.id, label: talkOn.name }} onClose={() => setTalkOn(null)} />}
 
       {/* Bulk actions: floating bar while rows are selected */}
       {selected.length > 0 && canManage && (

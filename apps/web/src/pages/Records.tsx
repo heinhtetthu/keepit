@@ -15,6 +15,7 @@ import FilterButton, { ActiveFilters, type FilterState } from '../components/Fil
 import ImportWizard from '../components/ImportWizard'
 import type { RecordType, RecordItem, RecordField, SavedView } from '../types'
 import DynamicForm from '../components/DynamicForm'
+import AddRecords from '../components/AddRecords'
 import DynamicTable, { useVisibleColumns, ColumnPicker } from '../components/DynamicTable'
 import SeatDialog, { BulkSeatDialog, seatOf, type SeatMode } from '../components/SeatDialog'
 import { TableCard, TableScrollArea, usePageSize, TablePager } from '../components/table_shell'
@@ -438,7 +439,8 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
         </div>
       )}
 
-      {form && <DynamicForm recordType={recordType} record={form.record} onClose={() => { setForm(null); refresh() }} />}
+      {form?.record && <DynamicForm recordType={recordType} record={form.record} onClose={() => { setForm(null); refresh() }} />}
+      {form && !form.record && <AddRecords recordType={recordType} onClose={() => { setForm(null); refresh() }} />}
       {showImport && <ImportWizard recordType={recordType} onClose={() => { setShowImport(false); refresh() }} />}
       {seatAction && (
         <SeatDialog

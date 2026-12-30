@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, CalendarClock, CheckCheck, Handshake, ShieldCheck, Undo2 } from 'lucide-react'
+import { AtSign, Bell, CalendarClock, CheckCheck, CircleCheck, Handshake, ListTodo, MessageSquare, ShieldCheck, Undo2 } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 interface Item { id: number; kind: string; title: string; body: string | null; link: string | null; read: boolean; created_at: string }
 interface Inbox { unread: number; items: Item[] }
 
-const ICON: Record<string, typeof Bell> = { renewal: CalendarClock, borrow: Handshake, loaner: Undo2, warranty: ShieldCheck }
+const ICON: Record<string, typeof Bell> = { renewal: CalendarClock, borrow: Handshake, loaner: Undo2, warranty: ShieldCheck,
+  mention: AtSign, comment: MessageSquare, task: ListTodo, task_done: CircleCheck }
 
 function ago(iso: string) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
@@ -20,7 +21,7 @@ function ago(iso: string) {
   return d < 30 ? `${d} d ago` : new Date(iso).toLocaleDateString()
 }
 
-/** The bell: renewals due, overdue borrows, loaners to collect and warranties ending, for what you can see. */
+/** The bell: mentions, comments, tasks, renewals due, overdue borrows, loaners to collect and warranties ending, for what you can see. */
 export default function NotificationBell() {
   const qc = useQueryClient()
   const navigate = useNavigate()

@@ -17,6 +17,19 @@ export type Document = Schemas['DocumentResponse']
 export type DocumentUpdate = Schemas['DocumentUpdate']
 export type Employee = Schemas['EmployeeResponse']
 export type OffboardRequest = Schemas['OffboardRequest']
+export type Comment = Schemas['CommentOut']
+export type Task = Schemas['TaskOut']
+export type TaskCreate = Schemas['TaskIn']
+export type TaskPatch = Schemas['TaskUpdate']
+export type TaskCounts = Schemas['TaskCounts']
+export type Team = Schemas['TeamOut']
+export type TeamInput = Schemas['TeamIn']
+export type Discussion = Schemas['DiscussionOut']
+export type MentionDirectory = Schemas['PeopleOut']
+/** What comments and tasks can hang on. */
+export type CollabEntity = Schemas['CommentIn']['entity_type']
+export type BulkRecordCreate = Schemas['BulkRecordCreate']
+export type BulkRecordResult = Schemas['BulkRecordResult']
 
 export interface Page<T> { items: T[]; page: number; page_size: number; total: number; total_pages: number }
 export type LogEntry<T> = T & { asset_name: string; asset_type?: string | null; serial_number?: string | null }

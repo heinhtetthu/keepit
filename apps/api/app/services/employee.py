@@ -144,6 +144,8 @@ async def bulk_update_employees(db: AsyncSession, data: EmployeeBulkUpdate, user
 async def bulk_delete_employees(db: AsyncSession, data: EmployeeBulkDelete, user_id: int) -> dict[str, int]:
     ids = list(dict.fromkeys(data.ids))[:1000]
     rows = (await db.execute(select(Employee).where(Employee.id.in_(ids)))).scalars().all()
+    from app.services.collab import forget
+    await forget(db, "employee", [e.id for e in rows])
     for emp in rows:
         await db.delete(emp)
     await db.flush()
@@ -388,6 +390,8 @@ async def delete_employee(db: AsyncSession, employee_id: int, user_id: int) -> N
     if not employee:
         raise NotFoundException("Employee not found")
     name = employee.name
+    from app.services.collab import forget
+    await forget(db, "employee", [employee_id])
     await db.delete(employee)
     await db.flush()
     await log_audit(db, "employee.delete", "settings", employee_id, name,

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Archive, Download, Laptop, Pencil, Plus, Trash2, Upload, UserPlus } from 'lucide-react'
+import { Archive, Download, FileUp, Laptop, MessageSquare, Pencil, Plus, Trash2, Upload, UserPlus } from 'lucide-react'
 import {
   ASSIGNMENT_STATUSES, CONDITION_STATUSES, DEFAULT_SPEC_KEYS, csvToObjects, errorMessage, formatDate, daysUntil, specLabel, useApi,
   useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import Modal from '@/components/ui/modal'
 import RowMenu from '@/components/ui/menu'
+import { UploadDialog } from '@/components/documents/DocumentDialogs'
+import { DiscussionDialog } from '@/components/collab/Discussion'
 import { toast } from '@/components/ui/toaster'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import { AssignDialog } from '@/components/assets/ActionDialogs'
@@ -167,6 +169,8 @@ export default function Assets() {
   const assignAsset = items.find((i) => i.id === assignId)
   const remove = useAssetMutation((a, id: number) => a.assets.remove(id))
   const restore = useAssetMutation((a, id: number) => a.assets.restore(id))
+  const [uploadFor, setUploadFor] = useState<Asset | null>(null)
+  const [talkOn, setTalkOn] = useState<Asset | null>(null)
   const retire = useAssetMutation((a, ids: number[]) => a.assets.bulkRetire(ids))
   const filtered = !!t.search || Object.keys(t.filters).length > 0 || tab.id !== 'all'
 
@@ -176,6 +180,8 @@ export default function Assets() {
     ] : [
       { label: 'Open', onSelect: () => navigate(`/assets/${a.id}`) },
       { label: a.employee ? 'Reassign / unassign' : 'Assign', icon: <UserPlus />, onSelect: () => setAssignId(a.id), hidden: !can('asset.edit') || a.assignment_status === 'Borrowed' || a.condition_status === 'Written-Off' },
+      { label: 'Upload documents', icon: <FileUp />, onSelect: () => setUploadFor(a), hidden: !can('document.upload') },
+      { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalkOn(a) },
       { label: 'Move to trash', icon: <Trash2 />, danger: true, divider: true, hidden: !can('asset.delete'), onSelect: () => confirm('Delete asset', `Move ${a.display_name} to trash? You can restore it later.`, () => remove.mutateAsync(a.id).then(() => toast.success('Moved to trash')), 'Delete') },
     ]} />
   )
@@ -226,6 +232,8 @@ export default function Assets() {
         </div>
       )}
 
+      {uploadFor && <UploadDialog link={{ entity_type: 'asset', entity_id: uploadFor.id }} linkLabel={uploadFor.display_name} onClose={() => setUploadFor(null)} />}
+      {talkOn && <DiscussionDialog item={{ entity_type: 'asset', entity_id: talkOn.id, label: talkOn.display_name }} onClose={() => setTalkOn(null)} />}
       {dialog === 'add' && <AssetFormDialog onClose={() => setDialog(null)} onSaved={(a) => navigate(`/assets/${a.id}`)} />}
       {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} />}
       {dialog === 'bulk' && <BulkEditDialog ids={selected} onClose={() => { setDialog(null); setSelected([]) }} />}

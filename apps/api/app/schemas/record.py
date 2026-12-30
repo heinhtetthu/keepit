@@ -14,6 +14,31 @@ class RecordCreate(BaseModel):
     values: list[RecordValueInput] = []
 
 
+class BulkRecordRow(BaseModel):
+    """One record of a bulk add: who holds it, and any value that differs from the shared ones."""
+    name: str | None = Field(default=None, max_length=500)
+    employee_id: int | None = None
+    holder: str | None = Field(default=None, max_length=200, description="A holder who is not in the employee list")
+    values: list[RecordValueInput] = []
+
+
+class BulkRecordCreate(BaseModel):
+    base_name: str | None = Field(default=None, max_length=400, description="Used to name records that have no name of their own")
+    status: str = "active"
+    values: list[RecordValueInput] = Field(default=[], description="Shared by every record")
+    rows: list[BulkRecordRow] = Field(min_length=1, max_length=200)
+
+
+class BulkRecordItem(BaseModel):
+    id: int
+    name: str
+
+
+class BulkRecordResult(BaseModel):
+    created: int
+    items: list[BulkRecordItem]
+
+
 class RecordUpdate(BaseModel):
     expected_updated_at: datetime | None = None
     name: str | None = Field(default=None, min_length=1, max_length=500)

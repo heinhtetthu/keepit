@@ -1254,6 +1254,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Comment */
+        post: operations["add_comment_api_v1_comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Comment */
+        delete: operations["delete_comment_api_v1_comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Comment */
+        patch: operations["edit_comment_api_v1_comments__comment_id__patch"];
+        trace?: never;
+    };
     "/api/v1/dashboard": {
         parameters: {
             query?: never;
@@ -1325,6 +1360,26 @@ export interface paths {
         post?: never;
         /** Delete Department */
         delete: operations["delete_department_api_v1_departments__dept_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discussion/{entity_type}/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discussion
+         * @description The comments (oldest first) and tasks on one item.
+         */
+        get: operations["discussion_api_v1_discussion__entity_type___entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1969,6 +2024,26 @@ export interface paths {
         post?: never;
         /** Delete Passkey */
         delete: operations["delete_passkey_api_v1_passkeys__passkey_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People
+         * @description Who can be mentioned or given a task. With an item, `can_open` says who can see it.
+         */
+        get: operations["people_api_v1_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2629,6 +2704,26 @@ export interface paths {
         put?: never;
         /** Create Record */
         post: operations["create_record_api_v1_records_by_type__record_type_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/by-type/{record_type_id}/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Create Records
+         * @description Add up to 200 records that share most values, e.g. 20 licence seats with a holder each. All or nothing.
+         */
+        post: operations["bulk_create_records_api_v1_records_by_type__record_type_id__bulk_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3870,6 +3965,98 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tasks
+         * @description Tasks given to you or your teams (mine), that you created, or on anything you can open (all).
+         */
+        get: operations["tasks_api_v1_tasks_get"];
+        put?: never;
+        /** Create Task */
+        post: operations["create_task_api_v1_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Task Counts */
+        get: operations["task_counts_api_v1_tasks_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Task */
+        delete: operations["delete_task_api_v1_tasks__task_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Task */
+        patch: operations["update_task_api_v1_tasks__task_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teams */
+        get: operations["teams_api_v1_teams_get"];
+        put?: never;
+        /** Create Team */
+        post: operations["create_team_api_v1_teams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Team */
+        put: operations["update_team_api_v1_teams__team_id__put"];
+        post?: never;
+        /** Delete Team */
+        delete: operations["delete_team_api_v1_teams__team_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5152,6 +5339,61 @@ export interface components {
             /** Names */
             names: string[];
         };
+        /** BulkRecordCreate */
+        BulkRecordCreate: {
+            /**
+             * Base Name
+             * @description Used to name records that have no name of their own
+             */
+            base_name?: string | null;
+            /** Rows */
+            rows: components["schemas"]["BulkRecordRow"][];
+            /**
+             * Status
+             * @default active
+             */
+            status: string;
+            /**
+             * Values
+             * @description Shared by every record
+             * @default []
+             */
+            values: components["schemas"]["RecordValueInput"][];
+        };
+        /** BulkRecordItem */
+        BulkRecordItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** BulkRecordResult */
+        BulkRecordResult: {
+            /** Created */
+            created: number;
+            /** Items */
+            items: components["schemas"]["BulkRecordItem"][];
+        };
+        /**
+         * BulkRecordRow
+         * @description One record of a bulk add: who holds it, and any value that differs from the shared ones.
+         */
+        BulkRecordRow: {
+            /** Employee Id */
+            employee_id?: number | null;
+            /**
+             * Holder
+             * @description A holder who is not in the employee list
+             */
+            holder?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: components["schemas"]["RecordValueInput"][];
+        };
         /** BulkStatusRequest */
         BulkStatusRequest: {
             /** Ids */
@@ -5238,6 +5480,66 @@ export interface components {
             retention_days: number;
             /** Status */
             status: string;
+        };
+        /** CommentIn */
+        CommentIn: {
+            /**
+             * Body
+             * @description Mentions are written @[Name](user:5) or @[Name](team:3)
+             */
+            body: string;
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "asset" | "employee" | "record" | "document";
+        };
+        /** CommentOut */
+        CommentOut: {
+            /** Author Id */
+            author_id: number | null;
+            /** Author Name */
+            author_name: string;
+            /** Body */
+            body: string;
+            /**
+             * Can Delete
+             * @default false
+             */
+            can_delete: boolean;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at?: string | null;
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "asset" | "employee" | "record" | "document";
+            /** Id */
+            id: number;
+            /**
+             * Not Notified
+             * @default []
+             */
+            not_notified: string[];
+        };
+        /** CommentUpdate */
+        CommentUpdate: {
+            /** Body */
+            body: string;
         };
         /** ComponentStatus */
         ComponentStatus: {
@@ -5359,6 +5661,15 @@ export interface components {
         DepartmentUpdate: {
             /** Name */
             name?: string | null;
+        };
+        /** DiscussionOut */
+        DiscussionOut: {
+            /** Comments */
+            comments: components["schemas"]["CommentOut"][];
+            /** Label */
+            label: string;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
         };
         /** DocumentLinkIn */
         DocumentLinkIn: {
@@ -6222,10 +6533,29 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PeopleOut */
+        PeopleOut: {
+            /** People */
+            people: components["schemas"]["PersonOut"][];
+            /** Teams */
+            teams: components["schemas"]["TeamOut"][];
+        };
         /** PermissionResponse */
         PermissionResponse: {
             /** Description */
             description: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** PersonOut */
+        PersonOut: {
+            /**
+             * Can Open
+             * @default true
+             */
+            can_open: boolean;
             /** Id */
             id: number;
             /** Name */
@@ -7230,6 +7560,173 @@ export interface components {
         SwitchIn: {
             /** Workspace Id */
             workspace_id: number;
+        };
+        /** TaskCounts */
+        TaskCounts: {
+            /** All */
+            all: number;
+            /** Created */
+            created: number;
+            /** Done */
+            done: number;
+            /** Mine */
+            mine: number;
+            /** Overdue */
+            overdue: number;
+        };
+        /** TaskIn */
+        TaskIn: {
+            /**
+             * Action
+             * @default update
+             * @enum {string}
+             */
+            action: "update" | "add" | "delete" | "review" | "other";
+            /** Assignee Team Id */
+            assignee_team_id?: number | null;
+            /** Assignee User Id */
+            assignee_user_id?: number | null;
+            /** Details */
+            details?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Entity Id */
+            entity_id?: number | null;
+            /** Entity Type */
+            entity_type?: ("asset" | "employee" | "record" | "document") | null;
+            /** Title */
+            title: string;
+        };
+        /** TaskOut */
+        TaskOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "update" | "add" | "delete" | "review" | "other";
+            /** Assignee Name */
+            assignee_name: string | null;
+            /** Assignee Team Id */
+            assignee_team_id: number | null;
+            /** Assignee User Id */
+            assignee_user_id: number | null;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Can Progress
+             * @default false
+             */
+            can_progress: boolean;
+            /** Completed At */
+            completed_at: string | null;
+            /** Completed By Name */
+            completed_by_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: number | null;
+            /** Created By Name */
+            created_by_name: string;
+            /** Details */
+            details: string | null;
+            /** Due Date */
+            due_date: string | null;
+            /** Entity Id */
+            entity_id: number | null;
+            /** Entity Label */
+            entity_label: string | null;
+            /** Entity Type */
+            entity_type: ("asset" | "employee" | "record" | "document") | null;
+            /** Id */
+            id: number;
+            /** Link */
+            link?: string | null;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /**
+             * Not Notified
+             * @default []
+             */
+            not_notified: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done";
+            /** Title */
+            title: string;
+        };
+        /** TaskPage */
+        TaskPage: {
+            /** Items */
+            items: components["schemas"]["TaskOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** TaskUpdate */
+        TaskUpdate: {
+            /** Action */
+            action?: ("update" | "add" | "delete" | "review" | "other") | null;
+            /** Assignee Team Id */
+            assignee_team_id?: number | null;
+            /** Assignee User Id */
+            assignee_user_id?: number | null;
+            /** Details */
+            details?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Status */
+            status?: ("open" | "in_progress" | "done") | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** TeamIn */
+        TeamIn: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Member Ids
+             * @default []
+             */
+            member_ids: number[];
+            /** Name */
+            name: string;
+        };
+        /** TeamMemberOut */
+        TeamMemberOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** TeamOut */
+        TeamOut: {
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["TeamMemberOut"][];
+            /** Name */
+            name: string;
         };
         /** TelegramBotCreate */
         TelegramBotCreate: {
@@ -9915,6 +10412,103 @@ export interface operations {
             };
         };
     };
+    add_comment_api_v1_comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_comment_api_v1_comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_comment_api_v1_comments__comment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     dashboard_stats_api_v1_dashboard_get: {
         parameters: {
             query?: never;
@@ -10060,6 +10654,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discussion_api_v1_discussion__entity_type___entity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_type: "asset" | "employee" | "record" | "document";
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -11289,6 +11915,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    people_api_v1_people_get: {
+        parameters: {
+            query?: {
+                entity_type?: ("asset" | "employee" | "record" | "document") | null;
+                entity_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -12824,6 +13482,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_create_records_api_v1_records_by_type__record_type_id__bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_type_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkRecordResult"];
                 };
             };
             /** @description Validation Error */
@@ -15645,6 +16338,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    tasks_api_v1_tasks_get: {
+        parameters: {
+            query?: {
+                scope?: string;
+                status?: string;
+                q?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_api_v1_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_counts_api_v1_tasks_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCounts"];
+                };
+            };
+        };
+    };
+    delete_task_api_v1_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_api_v1_tasks__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    teams_api_v1_teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"][];
+                };
+            };
+        };
+    };
+    create_team_api_v1_teams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_team_api_v1_teams__team_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_team_api_v1_teams__team_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Pencil, Trash2, Upload } from 'lucide-react'
+import { FileText, MessageSquare, Pencil, Trash2, Upload } from 'lucide-react'
 import { DOCUMENT_CATEGORIES, errorMessage, formatBytes, formatDate, daysUntil, useApi, useAssetMutation, useDocuments, type Document } from '@workspace/core'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import {
   DataTable, EmptyRows, MoreMenu, TableTabs, TableToolbar, TitleCell, csv, filterField, range,
   useTableState, type Column, type SortDef,
 } from '@/components/data-table'
+import { DiscussionDialog } from '@/components/collab/Discussion'
 import { cn } from '@/lib/utils'
 import type { FilterState } from '@/components/FilterBar'
 
@@ -73,11 +74,17 @@ export default function Documents() {
   const [upload, setUpload] = useState(false)
   const [preview, setPreview] = useState<Document | null>(null)
   const [edit, setEdit] = useState<Document | null>(null)
+  const [talk, setTalk] = useState<{ id: number; label?: string } | null>(null)
   const del = useAssetMutation((a, id: number) => a.documents.remove(id))
   const restore = useAssetMutation((a, id: number) => a.documents.restore(id))
   const { confirm, dialog } = useConfirm()
   const items = data?.items ?? []
   const filtered = !!t.search || Object.keys(t.filters).length > 0 || tab.id !== 'all'
+
+  useEffect(() => {  // from the bell or a task: /documents?discuss=ID
+    const id = Number(sp.get('discuss'))
+    if (id) { setTalk({ id }); setSp({}, { replace: true }) }
+  }, [sp, setSp])
 
   useEffect(() => {  // deep link from ⌘K: /documents?open=ID
     const open = Number(sp.get('open'))
@@ -120,6 +127,7 @@ export default function Documents() {
       <DownloadButton doc={d} variant="ghost" />
       <RowMenu items={[
         { label: 'Preview', onSelect: () => setPreview(d) },
+        { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalk({ id: d.id, label: d.title }) },
         { label: 'Edit details & links', icon: <Pencil />, onSelect: () => setEdit(d), hidden: !can('document.edit') },
         { label: 'Move to trash', icon: <Trash2 />, danger: true, divider: true, hidden: !can('document.delete'), onSelect: () => confirm('Delete document', `Move “${d.title}” to trash?`, () => del.mutateAsync(d.id).then(() => toast.success('Moved to trash')), 'Delete') },
       ]} />
@@ -157,6 +165,7 @@ export default function Documents() {
 
       {upload && <UploadDialog onClose={() => setUpload(false)} />}
       {preview && <PreviewDialog doc={preview} onClose={() => setPreview(null)} />}
+      {talk && <DiscussionDialog item={{ entity_type: 'document', entity_id: talk.id, label: talk.label }} onClose={() => setTalk(null)} />}
       {edit && <EditDialog doc={edit} onClose={() => setEdit(null)} />}
       {dialog}
     </div>

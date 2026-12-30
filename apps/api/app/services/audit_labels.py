@@ -84,6 +84,17 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "document.unlink": ("Unlinked document", CHANGE),
     "document.delete": ("Deleted document", DELETION),
     "document.restore": ("Restored document", CHANGE),
+    # Comments, tasks and teams
+    "comment.create": ("Commented", CHANGE),
+    "comment.update": ("Edited a comment", CHANGE),
+    "comment.delete": ("Deleted a comment", DELETION),
+    "task.create": ("Created task", CHANGE),
+    "task.update": ("Updated task", CHANGE),
+    "task.status": ("Changed task status", CHANGE),
+    "task.delete": ("Deleted task", DELETION),
+    "team.create": ("Added team", CHANGE),
+    "team.update": ("Updated team", CHANGE),
+    "team.delete": ("Deleted team", DELETION),
     # Employees and business units
     "employee.create": ("Added employee", CHANGE),
     "employee.update": ("Updated employee", CHANGE),
@@ -185,6 +196,7 @@ ENTITY_TYPES: dict[str, str] = {
     "asset": "Asset",
     "auth": "Sign-in",
     "borrow": "Loan",
+    "comment": "Comment",
     "department": "Department",
     "document": "Document",
     "employee": "Employee",
@@ -194,6 +206,8 @@ ENTITY_TYPES: dict[str, str] = {
     "report": "Report",
     "role": "Role",
     "settings": "Settings",
+    "task": "Task",
+    "team": "Team",
     "user": "User",
 }
 

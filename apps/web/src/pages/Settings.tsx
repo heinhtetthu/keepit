@@ -2,13 +2,14 @@ import { ReactNode, useState } from 'react'
 import { Link, NavLink, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Activity, ArrowLeft, Banknote, Bell, Boxes, Building2, ChevronRight, Cpu, Hash, KeyRound, LayoutTemplate, ListChecks,
-  CreditCard, DatabaseBackup, Lock, LogIn, Mail, Palette, Search, ShieldCheck, Sparkles, UserRound, Users as UsersIcon,
+  CreditCard, DatabaseBackup, Lock, LogIn, Mail, Palette, Search, ShieldCheck, Sparkles, UserRound, Users as UsersIcon, UsersRound,
 } from 'lucide-react'
 import PlanSettings from './settings/PlanSettings'
 import { openUpgrade, usePlan, type PlanFeature } from '@/lib/plan'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '../store/auth'
 import UsersPanel from './Users'
+import TeamsSettings from './settings/TeamsSettings'
 import { SecurityHealth } from '../components/OperationsPanel'
 import SystemChecks from '../components/SystemChecks'
 import { ProfileSettings, SecuritySettings } from './settings/AccountSettings'
@@ -48,6 +49,7 @@ const SECTIONS: Section[] = [
   { id: 'data', group: 'Workspace', title: 'Your data', description: 'Export everything, or close the workspace. Owner only.', icon: DatabaseBackup, allowed: (_h, _a, owner) => owner, render: () => <YourDataSettings /> },
   { id: 'health', group: 'Workspace', title: 'System health', description: 'Backups, worker, email, Telegram and security at a glance.', icon: Activity, allowed: (_h, admin) => admin, render: () => <div className="space-y-5"><SystemChecks /><SecurityHealth /></div> },
   { id: 'users', group: 'People', title: 'Users & roles', description: 'Who can sign in and what each role may do.', icon: ShieldCheck, allowed: (h) => h('user.view'), render: () => <UsersPanel /> },
+  { id: 'teams', group: 'People', title: 'Teams', description: 'Groups you can mention or give a task to.', icon: UsersRound, allowed: (h) => h('user.view'), render: () => <TeamsSettings /> },
   { id: 'asset-lists', group: 'Assets', title: 'Lists', description: 'Asset types, brands, locations, regions and vendors.', icon: ListChecks, allowed: (h) => h('reference.manage'), render: () => <ListsSettings /> },
   { id: 'spec-templates', group: 'Assets', title: 'Spec templates', description: 'Which specification fields each asset type shows.', icon: LayoutTemplate, allowed: (h) => h('reference.manage'), render: () => <SpecTemplatesSettings /> },
   { id: 'spec-values', group: 'Assets', title: 'Spec values', description: 'Dropdown values for CPU, RAM, storage and other specs.', icon: Cpu, allowed: (h) => h('reference.manage'), render: () => <SpecValuesSettings /> },

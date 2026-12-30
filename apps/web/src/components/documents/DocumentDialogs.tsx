@@ -1,42 +1,84 @@
 import { useEffect, useState } from 'react'
-import { Download, FileText, Paperclip, Upload } from 'lucide-react'
-import { DOCUMENT_CATEGORIES, errorMessage, formatBytes, formatDate, useApi, useAssetMutation, useDocuments, type Document } from '@workspace/core'
+import { CalendarClock, Download, Eye, FileImage, FileSpreadsheet, FileText, Hash, MessageSquare, Paperclip, Unlink, Upload, UserRound, X } from 'lucide-react'
+import { DOCUMENT_CATEGORIES, daysUntil, errorMessage, formatBytes, formatDate, useApi, useAssetMutation, useDocuments, type Document } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
+import RowMenu from '@/components/ui/menu'
 import { toast } from '@/components/ui/toaster'
-import { EmptyState, Field, useCan } from '@/components/assets/shared'
+import { EmptyState, Field, useCan, useConfirm } from '@/components/assets/shared'
+import { Fact, Facts, GridCard, Missing, Notes, Pill, Timeline, plural } from '@/components/assets/LogKit'
+import { DiscussionDialog } from '@/components/collab/Discussion'
+import { cn } from '@/lib/utils'
 
 export type EntityRef = { entity_type: 'asset' | 'employee' | 'record' | 'borrow'; entity_id: number }
 
-export function UploadDialog({ link, onClose, onUploaded }: { link?: EntityRef; onClose: () => void; onUploaded?: (d: Document) => void }) {
-  const [file, setFile] = useState<File | null>(null)
-  const [f, setF] = useState({ title: '', category: 'Invoice', tags: '', reference_number: '', expiry_date: '', description: '' })
-  const m = useAssetMutation((a, _: void) => {
+const MAX_BYTES = 10 * 1024 * 1024
+
+/** Upload one or several files at once, linked to an item when opened from its page. */
+export function UploadDialog({ link, linkLabel, files: dropped, onClose, onUploaded }: { link?: EntityRef; linkLabel?: string; files?: File[]; onClose: () => void; onUploaded?: (d: Document) => void }) {
+  const [files, setFiles] = useState<File[]>(dropped ?? [])
+  const [titles, setTitles] = useState<Record<string, string>>({})
+  const [failed, setFailed] = useState<Record<string, string>>({})
+  const [over, setOver] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [f, setF] = useState({ category: 'Invoice', tags: '', reference_number: '', expiry_date: '' })
+  const m = useAssetMutation((a, file: File) => {
     const form = new FormData()
-    form.append('file', file!)
+    form.append('file', file)
+    form.append('title', titles[idOf(file)]?.trim() || file.name)
     Object.entries(f).forEach(([k, v]) => { if (v) form.append(k, v) })
     if (link) form.append('links', JSON.stringify([link]))
     return a.documents.upload(form)
   })
+  const add = (list: FileList | null) => {
+    const picked = [...(list ?? [])]
+    if (picked.length) setFiles((now) => [...now, ...picked.filter((x) => !now.some((y) => idOf(y) === idOf(x)))].slice(0, 20))
+  }
+  const tooBig = files.filter((x) => x.size > MAX_BYTES)
+  const upload = async () => {
+    setBusy(true)
+    const errors: Record<string, string> = {}
+    let done = 0
+    for (const file of files) {  // one by one, so a refused file never loses the others
+      try { const d = await m.mutateAsync(file); done++; onUploaded?.(d) } catch (e) { errors[idOf(file)] = errorMessage(e) }
+    }
+    setBusy(false)
+    if (done) toast.success(done === 1 ? 'Document uploaded' : `${done} documents uploaded`)
+    if (!Object.keys(errors).length) { onClose(); return }
+    setFailed(errors)
+    setFiles((now) => now.filter((x) => errors[idOf(x)]))
+  }
   return (
-    <Modal title="Upload document" onClose={onClose} footer={<>
+    <Modal title={files.length > 1 ? `Upload ${files.length} documents` : 'Upload documents'} subtitle={linkLabel ? `Linked to ${linkLabel}` : undefined} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!file || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
-        onSuccess: (d) => { toast.success('Document uploaded'); onUploaded?.(d); onClose() }, onError: (e) => toast.error(errorMessage(e)),
-      })}><Upload className="mr-1.5 h-4 w-4" />{m.isPending ? 'Uploading…' : 'Upload'}</Button>
+      <Button disabled={!files.length || tooBig.length > 0} loading={busy} onClick={() => void upload()}>{!busy && <Upload className="h-4 w-4" />}{busy ? 'Uploading…' : files.length > 1 ? `Upload ${files.length} files` : 'Upload'}</Button>
     </>}>
       <div className="space-y-3">
-        <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed p-5 text-center text-sm text-gray-500 hover:bg-gray-50"
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const x = e.dataTransfer.files[0]; if (x) { setFile(x); setF((p) => ({ ...p, title: p.title || x.name })) } }}>
+        <label className={cn('flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed p-5 text-center text-sm text-gray-500 hover:bg-gray-50', over && 'border-primary bg-primary-soft')}
+          onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}>
           <Paperclip className="h-5 w-5" />
-          {file ? <span className="font-medium text-gray-800">{file.name} · {formatBytes(file.size)}</span> : 'Drop a file or click to choose (PDF, image, text, CSV, Office · max 10 MB)'}
-          <input type="file" className="sr-only" onChange={(e) => { const x = e.target.files?.[0]; if (x) { setFile(x); setF((p) => ({ ...p, title: p.title || x.name })) } }} />
+          {files.length ? 'Add more files' : 'Drop files or click to choose (PDF, image, text, CSV, Office · max 10 MB each)'}
+          <input type="file" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = '' }} />
         </label>
+        {files.length > 0 && (
+          <ul className="divide-y rounded-lg border">
+            {files.map((x) => (
+              <li key={idOf(x)} className="flex items-start gap-2 p-2">
+                <FileKind mime={x.type} />
+                <div className="min-w-0 flex-1">
+                  <Input aria-label={`Title for ${x.name}`} value={titles[idOf(x)] ?? x.name} onChange={(e) => setTitles({ ...titles, [idOf(x)]: e.target.value })} className="h-8" />
+                  <p className="mt-0.5 truncate text-xs text-gray-500">{x.name} · {formatBytes(x.size)}</p>
+                  {(failed[idOf(x)] || x.size > MAX_BYTES) && <p className="text-xs text-red-600">{failed[idOf(x)] ?? 'Larger than 10 MB'}</p>}
+                </div>
+                <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setFiles(files.filter((y) => y !== x))} className="press rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X className="h-4 w-4" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {files.length > 1 && <p className="text-xs text-gray-500">These details are used for every file. You can change each one later.</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Title" className="sm:col-span-2"><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
           <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{DOCUMENT_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
           <Field label="Reference no."><Input value={f.reference_number} onChange={(e) => setF({ ...f, reference_number: e.target.value })} /></Field>
           <Field label="Expiry date" hint="Warranties, contracts, licenses: shown in alerts"><Input type="date" value={f.expiry_date} onChange={(e) => setF({ ...f, expiry_date: e.target.value })} /></Field>
@@ -45,6 +87,15 @@ export function UploadDialog({ link, onClose, onUploaded }: { link?: EntityRef; 
       </div>
     </Modal>
   )
+}
+
+const idOf = (f: File) => `${f.name}:${f.size}:${f.lastModified}`
+
+function FileKind({ mime }: { mime: string }) {
+  const [Icon, tone] = mime.startsWith('image/') ? [FileImage, 'bg-violet-50 text-violet-700'] as const
+    : mime === 'application/pdf' ? [FileText, 'bg-red-50 text-red-700'] as const
+    : /sheet|excel|csv/.test(mime) ? [FileSpreadsheet, 'bg-green-50 text-green-700'] as const : [FileText, 'bg-blue-50 text-blue-700'] as const
+  return <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', tone)}><Icon className="h-4 w-4" /></span>
 }
 
 /** Inline preview (images/PDF/text) fetched with the user's session. */
@@ -84,34 +135,62 @@ export function DownloadButton({ doc, variant = 'default' }: { doc: Document; va
   )
 }
 
-/** Documents tab on asset / employee / record pages. */
-export function LinkedDocuments({ link }: { link: EntityRef }) {
+/** Documents tab on asset / employee / record pages: drop files anywhere on it to upload. */
+export function LinkedDocuments({ link, label }: { link: EntityRef; label?: string }) {
   const can = useCan()
   const { data, isLoading } = useDocuments({ entity_type: link.entity_type, entity_id: link.entity_id, page_size: 100 }, can('document.view'))
-  const [upload, setUpload] = useState(false)
+  const [upload, setUpload] = useState<File[] | null>(null)
   const [preview, setPreview] = useState<Document | null>(null)
+  const [talk, setTalk] = useState<Document | null>(null)
+  const [over, setOver] = useState(false)
+  const { confirm, dialog } = useConfirm()
+  const unlink = useAssetMutation((a, d: Document) => a.documents.removeLink(d.id, d.links.find((l) => l.entity_type === link.entity_type && l.entity_id === link.entity_id)!.id))
   if (!can('document.view')) return null
   const docs = data?.items ?? []
+  const canUpload = can('document.upload')
+  const expiring = docs.filter((d) => { const n = daysUntil(d.expiry_date); return n !== null && n <= 60 }).length
+  const button = canUpload && <Button size="sm" variant="outline" onClick={() => setUpload([])}><Upload className="h-4 w-4" />Upload</Button>
   return (
-    <div className="space-y-2">
-      {can('document.upload') && <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => setUpload(true)}><Upload className="mr-1.5 h-4 w-4" />Upload</Button></div>}
-      {isLoading ? <p className="text-sm text-gray-400">Loading…</p> : docs.length === 0 ? <EmptyState icon={<FileText className="h-8 w-8" />} title="No documents yet">Invoices, warranties and contracts linked here appear in this tab.</EmptyState> : (
-        <ul className="divide-y rounded-lg border">
-          {docs.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 px-3 py-2">
-              <FileText className="h-4 w-4 shrink-0 text-gray-400" />
-              <button className="min-w-0 flex-1 text-left" onClick={() => setPreview(d)}>
-                <span className="block truncate text-sm font-medium text-gray-800 hover:underline">{d.title}</span>
-                <span className="text-xs text-gray-500">{formatBytes(d.size_bytes)} · {formatDate(d.created_at)}{d.expiry_date && ` · expires ${formatDate(d.expiry_date)}`}</span>
-              </button>
-              <Badge variant="outline">{d.category}</Badge>
-              <DownloadButton doc={d} variant="ghost" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {upload && <UploadDialog link={link} onClose={() => setUpload(false)} />}
+    <div className={cn('animate-page-in space-y-4 rounded-xl', over && 'outline-dashed outline-2 outline-offset-4 outline-primary')}
+      onDragOver={canUpload ? (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } } : undefined}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
+      onDrop={canUpload ? (e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) setUpload([...e.dataTransfer.files]) } : undefined}>
+      {isLoading ? <p className="text-sm text-gray-400">Loading…</p> : docs.length === 0
+        ? <EmptyState icon={<FileText className="h-8 w-8" />} title="No documents yet"><p className="mb-3">{canUpload ? 'Drop invoices, warranties or contracts here, or choose them from your computer.' : 'Invoices, warranties and contracts linked here appear in this tab.'}</p>{button}</EmptyState>
+        : (
+          <Timeline grid count={docs.length} title={`${plural(docs.length, 'document')}${expiring ? ` · ${expiring} expired or ending soon` : ''}`} action={button}>
+            {docs.map((d) => {
+              const left = daysUntil(d.expiry_date)
+              return (
+                <GridCard key={d.id} label={d.title} leading={<FileKind mime={d.mime_type} />}
+                  title={<button type="button" className="break-words text-left hover:text-primary hover:underline" onClick={() => setPreview(d)}>{d.title}</button>}
+                  sub={`${d.category} · ${formatBytes(d.size_bytes)} · added ${formatDate(d.created_at)}`}
+                  pills={left !== null && <Pill tone={left < 0 ? 'red' : left <= 60 ? 'amber' : 'gray'}>{left < 0 ? `Expired ${formatDate(d.expiry_date)}` : left <= 60 ? `Ends in ${plural(left, 'day')}` : `Until ${formatDate(d.expiry_date)}`}</Pill>}
+                  actions={<>
+                    <DownloadButton doc={d} variant="ghost" />
+                    <RowMenu label={`Actions for ${d.title}`} items={[
+                      { label: 'Preview', icon: <Eye />, onSelect: () => setPreview(d) },
+                      { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalk(d) },
+                      { label: 'Remove from here', icon: <Unlink />, divider: true, hidden: !can('document.edit'), onSelect: () => confirm('Remove from here', `“${d.title}” stays in Documents, but is no longer linked to this page.`, () => unlink.mutateAsync(d), 'Remove') },
+                    ]} />
+                  </>}>
+                  <Facts className="sm:grid-cols-2">
+                    <Fact icon={<FileText />} label="File">{d.file_name}</Fact>
+                    <Fact icon={<UserRound />} label="Uploaded by">{d.uploaded_by_name || <Missing />}</Fact>
+                    <Fact icon={<Hash />} label="Reference no.">{d.reference_number || <Missing>None</Missing>}</Fact>
+                    <Fact icon={<CalendarClock />} label="Expiry date">{d.expiry_date ? formatDate(d.expiry_date) : <Missing>None</Missing>}</Fact>
+                  </Facts>
+                  {d.tags.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.tags.map((t) => <Pill key={t} tone="gray">{t}</Pill>)}</div>}
+                  <Notes text={d.description} />
+                </GridCard>
+              )
+            })}
+          </Timeline>
+        )}
+      {upload && <UploadDialog link={link} linkLabel={label} files={upload} onClose={() => setUpload(null)} />}
       {preview && <PreviewDialog doc={preview} onClose={() => setPreview(null)} />}
+      {talk && <DiscussionDialog item={{ entity_type: 'document', entity_id: talk.id, label: talk.title }} onClose={() => setTalk(null)} />}
+      {dialog}
     </div>
   )
 }

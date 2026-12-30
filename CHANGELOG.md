@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.15.0 - 2026-12-30
+
+Comments, mentions and tasks on every item, uploads where you need them, records in batches, and clearer history.
+
+### Added
+* **Comments and mentions:** assets, employees, records and documents have a Discussion. Type `@` to mention a person or a team; they are notified under the bell, with a link to the item. Only people who can open the item are notified, and you are told who was not.
+* **Tasks:** ask a person or a team to update, add, delete or review something, with a due date. Tasks show on the item and on the new **Tasks** page (For me, I asked for, All open, Done), with the number waiting for you in the sidebar. The person who asked is told when it is done.
+* **Settings › Teams:** groups you can mention or give a task to. Being in a team does not change anyone's access.
+* **Add several records at once:** adding a record now asks for one or several. For several, fill in what they share once, then pair each one with its holder: pick people row by row, tick many, or paste names or emails (with licence keys in a second column). Up to 200 are saved together, or none if something is wrong.
+* **Upload from the item:** Upload on asset and employee pages, Upload documents in their lists' row menus and on records, and drag and drop on every Documents tab. Several files at a time.
+
+### Changed
+* **Asset assignments, repairs, maintenance and borrows** are cards that open for the details, with Expand all and a summary on top. Assignments show who holds it, for how long, and who had it longest.
+* **Employee pages** show held assets, borrows, licence seats and documents as cards, and have a new Assignment history tab with everything the person had before.
+* **Record pages** group Who had it, Renewals, Documents, Discussion and Activity in tabs.
+* The full export includes teams, comments and tasks.
+
+### Fixed
+* The demo-data and showcase generators no longer stop on a new workspace that already has the starter asset types.
+
 ## 3.14.0 - 2026-12-20
 
 Clickable seat holders and complete repair, maintenance and borrow logs on the asset page.

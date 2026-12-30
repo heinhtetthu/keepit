@@ -24,7 +24,7 @@ interface Props {
   onSaved?: () => void
 }
 
-const emptyFormValues = (fields: RecordField[], record?: EditableRecord | null): Record<string, any> => {
+export const emptyFormValues = (fields: RecordField[], record?: EditableRecord | null): Record<string, any> => {
   const vals: Record<string, any> = {}
   for (const f of fields) {
     if (f.field_type === 'boolean') vals[f.slug] = false
@@ -43,6 +43,8 @@ const ASSIGNEE_FIELD_NAMES = ['Assigned To', 'Assignee', 'Holder', 'User']
 const PRODUCT_FIELD_NAMES = ['Product Name', 'Product', 'License Plan']
 const CUSTOM_ASSIGNEE = '__cust_emp__'
 const CUSTOM_BU = '__cust_bu__'
+/** A manual entry that was opened but not typed yet is not a value. */
+export const isEmptyValue = (v: unknown) => v === '' || v == null || v === CUSTOM_ASSIGNEE || v === CUSTOM_BU || (Array.isArray(v) && v.length === 0)
 
 export default function DynamicForm({ recordType, record, onClose, onSaved }: Props) {
   const queryClient = useQueryClient()
@@ -171,177 +173,10 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
     })
   }
 
-  const renderField = (field: RecordField) => {
-    const v = values[field.slug]
-    const err = fieldErrors[field.slug]
-    const label = (
-      <label className="text-sm font-medium">
-        {field.name} {field.required && <span className="text-red-500">*</span>}
-      </label>
-    )
-    const errorText = err ? <p className="text-xs text-red-600">{err}</p> : null
-    const helpText = field.help_text ? <p className="text-xs text-gray-500">{field.help_text}</p> : null
-
-    const wrap = (input: React.ReactNode) => (
-      <div className="space-y-1">
-        {label}
-        {input}
-        {errorText}
-        {helpText}
-      </div>
-    )
-
-    // Employee field: pick from the employee master list (Settings → Employees).
-    if (field.field_type === 'employee') {
-      const emps = employees || []
-      const isCustom = v === CUSTOM_ASSIGNEE || (!!v && !emps.some((e) => e.name === v))
-      if (!isCustom) {
-        return wrap(
-          <SearchableSelect
-            options={[
-              ...emps.map((e) => {
-                const bus = (e.business_units || [])
-                const buTag = bus.length ? bus.slice(0, 2).join(' / ') + (bus.length > 2 ? '…' : '') : null
-                return { value: e.name, label: buTag ? `${e.name} · ${buTag}` : e.name }
-              }),
-              { value: CUSTOM_ASSIGNEE, label: 'Other (type manually)…' },
-            ]}
-            value={v ?? ''}
-            onChange={(val) => setValue(field.slug, val)}
-            placeholder={field.required ? 'Select employee…' : 'Select employee or leave empty'}
-          />
-        )
-      }
-      return wrap(
-        <div className="space-y-1">
-          <Input
-            type="text"
-            value={v === CUSTOM_ASSIGNEE ? '' : (v ?? '')}
-            onChange={(e) => setValue(field.slug, e.target.value)}
-            placeholder="Team / external name"
-          />
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => setValue(field.slug, '')}>
-            ← back to employee list
-          </button>
-        </div>
-      )
-    }
-
-    // Business unit field: pick from the business unit master list (Settings → Employees).
-    if (field.field_type === 'business_unit') {
-      const bus = (businessUnits || []).map((b) => ({ value: b.name, label: b.name }))
-      const isCustom = v === CUSTOM_BU || (!!v && !bus.some((b) => b.value === v))
-      if (!isCustom) {
-        return wrap(
-          <SearchableSelect
-            options={[
-              ...bus,
-              { value: CUSTOM_BU, label: 'Other (type manually)…' },
-            ]}
-            value={v ?? ''}
-            onChange={(val) => setValue(field.slug, val)}
-            placeholder={field.required ? 'Select business unit…' : 'Select business unit or leave empty'}
-          />
-        )
-      }
-      return wrap(
-        <div className="space-y-1">
-          <Input
-            type="text"
-            value={v === CUSTOM_BU ? '' : (v ?? '')}
-            onChange={(e) => setValue(field.slug, e.target.value)}
-            placeholder="Business unit name"
-          />
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => setValue(field.slug, '')}>
-            ← back to business unit list
-          </button>
-        </div>
-      )
-    }
-
-    switch (field.field_type) {
-      case 'secret':
-        return wrap(<div className="space-y-1"><Input type="password" autoComplete="new-password" value={v ?? ''} onChange={e => setValue(field.slug, e.target.value)} placeholder={record ? 'Leave blank to keep protected value' : 'Protected value'} /><p className="text-xs text-gray-500">Encrypted and masked. Not searchable or included in reminders/exports.</p></div>)
-      case 'long_text':
-        return wrap(
-          <textarea
-            className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            value={v ?? ''}
-            onChange={(e) => setValue(field.slug, e.target.value)}
-          />
-        )
-      case 'boolean':        return wrap(
-          <div className="flex w-fit rounded-md border border-input overflow-hidden" role="group" aria-label={field.name}>
-            {[
-              { label: 'No', value: false },
-              { label: 'Yes', value: true },
-            ].map((opt) => {
-              const active = v === opt.value || (v == null && opt.value === false)
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => setValue(field.slug, opt.value)}
-                  className={cn(
-                    'px-4 py-2 text-sm font-medium transition-colors',
-                    active
-                      ? opt.value
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-gray-400 text-white'
-                      : 'bg-white text-gray-500 hover:bg-gray-50',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        )
-      case 'select':
-        return wrap(
-          <SearchableSelect
-            options={(field.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
-            value={v ?? ''}
-            onChange={(val) => setValue(field.slug, val as string)}
-            placeholder="Select..."
-          />
-        )
-      case 'multi_select':
-        return wrap(
-          <SearchableSelect
-            multiple
-            options={(field.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
-            value={Array.isArray(v) ? v : []}
-            onChange={(val) => setValue(field.slug, val as string[])}
-            placeholder="Select one or more..."
-          />
-        )
-      case 'integer':
-      case 'decimal':
-      case 'currency':
-      case 'percentage':
-        return wrap(
-          <Input
-            type="number"
-            step={field.field_type === 'integer' ? 1 : 'any'}
-            value={v ?? ''}
-            onChange={(e) => setValue(field.slug, e.target.value === '' ? null : Number(e.target.value))}
-          />
-        )
-      case 'date':
-        return wrap(<Input type="date" value={v ?? ''} onChange={(e) => setValue(field.slug, e.target.value)} />)
-      case 'datetime':
-        return wrap(<Input type="datetime-local" value={v ?? ''} onChange={(e) => setValue(field.slug, e.target.value)} />)
-      case 'email':
-        return wrap(<Input type="email" value={v ?? ''} onChange={(e) => setValue(field.slug, e.target.value)} />)
-      case 'url':
-        return wrap(<Input type="url" value={v ?? ''} onChange={(e) => setValue(field.slug, e.target.value)} placeholder="https://" />)
-      case 'phone':
-        return wrap(<Input type="tel" value={v ?? ''} onChange={(e) => setValue(field.slug, e.target.value)} />)
-      default:
-        return wrap(<Input type="text" value={v ?? ''} onChange={(e) => setValue(field.slug, e.target.value)} />)
-    }
-  }
+  const renderField = (field: RecordField) => (
+    <RecordFieldInput field={field} value={values[field.slug]} error={fieldErrors[field.slug]} editing={!!record}
+      onChange={(v) => setValue(field.slug, v)} employees={employees} businessUnits={businessUnits} />
+  )
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onClick={onClose}>
@@ -422,4 +257,183 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
       </Card>
     </div>
   )
+}
+
+/** The right input for a record field, with its label, help and error. */
+export function RecordFieldInput({ field, value: v, onChange, error: err, employees, businessUnits, editing, bare }: {
+  field: RecordField; value: any; onChange: (v: any) => void; error?: string
+  employees?: Employee[]; businessUnits?: { id: number; name: string; active: boolean }[]
+  /** An existing record: a blank secret keeps the stored one. */
+  editing?: boolean
+  /** Only the control, for table rows that have a column heading. */
+  bare?: boolean
+}) {
+  const label = (
+    <label className="text-sm font-medium">
+      {field.name} {field.required && <span className="text-red-500">*</span>}
+    </label>
+  )
+  const errorText = err ? <p className="text-xs text-red-600">{err}</p> : null
+  const helpText = field.help_text ? <p className="text-xs text-gray-500">{field.help_text}</p> : null
+
+  const wrap = (input: React.ReactNode) => bare ? <>{input}{errorText}</> : (
+    <div className="space-y-1">
+      {label}
+      {input}
+      {errorText}
+      {helpText}
+    </div>
+  )
+
+  // Employee field: pick from the employee master list (Settings → Employees).
+  if (field.field_type === 'employee') {
+    const emps = employees || []
+    const isCustom = v === CUSTOM_ASSIGNEE || (!!v && !emps.some((e) => e.name === v))
+    if (!isCustom) {
+      return wrap(
+        <SearchableSelect
+          options={[
+            ...emps.map((e) => {
+              const bus = (e.business_units || [])
+              const buTag = bus.length ? bus.slice(0, 2).join(' / ') + (bus.length > 2 ? '…' : '') : null
+              return { value: e.name, label: buTag ? `${e.name} · ${buTag}` : e.name }
+            }),
+            { value: CUSTOM_ASSIGNEE, label: 'Other (type manually)…' },
+          ]}
+          value={v ?? ''}
+          onChange={(val) => onChange(val)}
+          placeholder={field.required ? 'Select employee…' : 'Select employee or leave empty'}
+        />
+      )
+    }
+    return wrap(
+      <div className="space-y-1">
+        <Input
+          type="text"
+          value={v === CUSTOM_ASSIGNEE ? '' : (v ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Team / external name"
+        />
+        <button type="button" className="text-xs text-primary hover:underline" onClick={() => onChange('')}>
+          ← back to employee list
+        </button>
+      </div>
+    )
+  }
+
+  // Business unit field: pick from the business unit master list (Settings → Employees).
+  if (field.field_type === 'business_unit') {
+    const bus = (businessUnits || []).map((b) => ({ value: b.name, label: b.name }))
+    const isCustom = v === CUSTOM_BU || (!!v && !bus.some((b) => b.value === v))
+    if (!isCustom) {
+      return wrap(
+        <SearchableSelect
+          options={[
+            ...bus,
+            { value: CUSTOM_BU, label: 'Other (type manually)…' },
+          ]}
+          value={v ?? ''}
+          onChange={(val) => onChange(val)}
+          placeholder={field.required ? 'Select business unit…' : 'Select business unit or leave empty'}
+        />
+      )
+    }
+    return wrap(
+      <div className="space-y-1">
+        <Input
+          type="text"
+          value={v === CUSTOM_BU ? '' : (v ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Business unit name"
+        />
+        <button type="button" className="text-xs text-primary hover:underline" onClick={() => onChange('')}>
+          ← back to business unit list
+        </button>
+      </div>
+    )
+  }
+
+  switch (field.field_type) {
+    case 'secret':
+      return wrap(<div className="space-y-1"><Input type="password" autoComplete="new-password" value={v ?? ''} onChange={e => onChange(e.target.value)} placeholder={editing ? 'Leave blank to keep protected value' : 'Protected value'} /><p className="text-xs text-gray-500">Encrypted and masked. Not searchable or included in reminders/exports.</p></div>)
+    case 'long_text':
+      return wrap(
+        <textarea
+          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          value={v ?? ''}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )
+    case 'boolean':
+      return wrap(
+        <div className="flex w-fit rounded-md border border-input overflow-hidden" role="group" aria-label={field.name}>
+          {[
+            { label: 'No', value: false },
+            { label: 'Yes', value: true },
+          ].map((opt) => {
+            const active = v === opt.value || (v == null && opt.value === false)
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => onChange(opt.value)}
+                className={cn(
+                  'px-4 py-2 text-sm font-medium transition-colors',
+                  active
+                    ? opt.value
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-gray-400 text-white'
+                    : 'bg-white text-gray-500 hover:bg-gray-50',
+                )}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
+      )
+    case 'select':
+      return wrap(
+        <SearchableSelect
+          options={(field.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
+          value={v ?? ''}
+          onChange={(val) => onChange(val as string)}
+          placeholder="Select..."
+        />
+      )
+    case 'multi_select':
+      return wrap(
+        <SearchableSelect
+          multiple
+          options={(field.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
+          value={Array.isArray(v) ? v : []}
+          onChange={(val) => onChange(val as string[])}
+          placeholder="Select one or more..."
+        />
+      )
+    case 'integer':
+    case 'decimal':
+    case 'currency':
+    case 'percentage':
+      return wrap(
+        <Input
+          type="number"
+          step={field.field_type === 'integer' ? 1 : 'any'}
+          value={v ?? ''}
+          onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+        />
+      )
+    case 'date':
+      return wrap(<Input type="date" value={v ?? ''} onChange={(e) => onChange(e.target.value)} />)
+    case 'datetime':
+      return wrap(<Input type="datetime-local" value={v ?? ''} onChange={(e) => onChange(e.target.value)} />)
+    case 'email':
+      return wrap(<Input type="email" value={v ?? ''} onChange={(e) => onChange(e.target.value)} />)
+    case 'url':
+      return wrap(<Input type="url" value={v ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="https://" />)
+    case 'phone':
+      return wrap(<Input type="tel" value={v ?? ''} onChange={(e) => onChange(e.target.value)} />)
+    default:
+      return wrap(<Input type="text" value={v ?? ''} onChange={(e) => onChange(e.target.value)} />)
+  }
 }

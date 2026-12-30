@@ -10,9 +10,10 @@ Keepit tracks IT assets (laptops, monitors, phones…), the people who hold them
 ## Highlights
 
 * **Assets:** assignment history, repairs (they set the asset to *In Repair*), maintenance checklists, borrows with overdue tracking, QR labels, CSV import, bulk actions, auto product numbers, trash and restore.
-* **Renewals:** custom record types with 16 field types, renewals and forecasts, auto-renewal, license-seat ownership, Telegram reminders, saved views, reports.
+* **Renewals:** custom record types with 16 field types, one-by-one or batch adding with each licence paired to its holder, renewals and forecasts, auto-renewal, license-seat ownership, Telegram reminders, saved views, reports.
 * **People:** one employee directory. *Employee 360* shows everything a person holds. *Offboarding* returns their assets, closes borrows, releases seats and deactivates them in one step.
-* **Documents:** invoices, warranties and contracts linked to assets, people or records, with expiry dates.
+* **Documents:** invoices, warranties and contracts linked to assets, people or records, with expiry dates. Upload several at once from the asset, employee or record itself.
+* **Working together:** comments with `@mentions`, and tasks for a person or a team, on assets, employees, records and documents, plus a Tasks page. [docs/collaboration.md](docs/collaboration.md)
 * **Ask Keepit:** a simple chat for quick answers about assets and renewals. It works without AI; AI is optional.
 * **Run it as a service (SaaS):** every company gets its own **workspace**, isolated by PostgreSQL row-level security. One email can belong to several workspaces. Companies sign up themselves, invite their people by email and choose a **Free** or yearly **Pro** plan, paid by mobile wallet or bank transfer and checked by Keepit staff. Pro adds AI, API tokens, Sign in with Microsoft 365, branding, exports, Telegram reminders and email from your own domain.
 * **Your data, your call:** the workspace owner can export everything (CSV, JSON and every uploaded file in one ZIP) or close the workspace from Settings › Your data. A closed workspace can be reopened for 30 days, then it is deleted for good. [docs/your-data.md](docs/your-data.md)

@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import type { Api } from './api'
 import type { QueryParams } from './transport'
-import type { HistoryEntity } from './types'
+import type { CollabEntity, HistoryEntity } from './types'
 
 const ApiContext = createContext<Api | null>(null)
 
@@ -118,6 +118,43 @@ export function useAssetMutation<V, R>(fn: (api: Api, vars: V) => Promise<R>) {
   const api = useApi()
   const invalidate = useInvalidateAssets()
   return useMutation({ mutationFn: (vars: V) => fn(api, vars), onSuccess: () => { void invalidate() } })
+}
+
+/** Comments and tasks on one item. */
+export function useDiscussion(entity: CollabEntity, id: number) {
+  const api = useApi()
+  return useQuery({ queryKey: ['discussion', entity, id], queryFn: () => api.collab.discussion(entity, id), enabled: id > 0 })
+}
+
+/** Who can be mentioned or given a task; pass an item to learn who can open it. */
+export function useMentionDirectory(entity?: CollabEntity, id?: number, enabled = true) {
+  const api = useApi()
+  return useQuery({ queryKey: ['mention-directory', entity ?? '', id ?? 0], queryFn: () => api.collab.directory(entity, id), staleTime: 60_000, enabled })
+}
+
+export function useTeams() {
+  const api = useApi()
+  return useQuery({ queryKey: ['teams'], queryFn: api.teams.list })
+}
+
+export function useTasks(params: QueryParams) {
+  const api = useApi()
+  return useQuery({ queryKey: ['tasks', params], queryFn: () => api.tasks.list(params), placeholderData: keepPreviousData })
+}
+
+export function useTaskCounts(enabled = true) {
+  const api = useApi()
+  return useQuery({ queryKey: ['tasks', 'counts'], queryFn: api.tasks.counts, refetchInterval: 60_000, enabled })
+}
+
+/** Mutation that refreshes comments, tasks and teams on success. */
+export function useCollabMutation<V, R>(fn: (api: Api, vars: V) => Promise<R>) {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: V) => fn(api, vars),
+    onSuccess: () => { for (const k of ['discussion', 'tasks', 'teams', 'mention-directory']) void qc.invalidateQueries({ queryKey: [k] }) },
+  })
 }
 
 /** Activity history of one asset, record or employee; pages are appended for "load more". */

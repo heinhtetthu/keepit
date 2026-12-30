@@ -1,7 +1,7 @@
 import { bookValue, lifecycleStage } from '@/lib/lifecycle'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Pencil, QrCode } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, FileUp, MessageSquare, Pencil, QrCode } from 'lucide-react'
 import { errorMessage, formatDate, formatMoney, specLabel, daysUntil, useAsset, useAssetMutation, type Borrow, type Maintenance, type Repair } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,20 +11,26 @@ import { pushRecent } from '@/store/recent'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import QrDialog from '@/components/assets/QrDialog'
 import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog } from '@/components/assets/ActionDialogs'
-import { BorrowLog, MaintenanceLog, RepairLog } from '@/components/assets/AssetLogs'
+import { AssignmentLog, BorrowLog, MaintenanceLog, RepairLog } from '@/components/assets/AssetLogs'
 import { AssignmentBadge, ConditionBadge, EmptyState, Tabs, useCan, useConfirm } from '@/components/assets/shared'
-import { LinkedDocuments } from '@/components/documents/DocumentDialogs'
+import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
+import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
 
-type Tab = 'assignments' | 'repairs' | 'maintenance' | 'borrows' | 'documents' | 'activity'
+const TABS = ['assignments', 'repairs', 'maintenance', 'borrows', 'documents', 'discussion', 'activity'] as const
+type Tab = typeof TABS[number]
 
 export default function AssetDetail() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const can = useCan()
   const { data: a, isLoading, error } = useAsset(id)
-  const [tab, setTab] = useState<Tab>('assignments')
-  const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'repair' | 'maintenance' | 'borrow' | 'qr'>(null)
+  // Links can open a tab directly, e.g. /assets/12?tab=discussion from the bell.
+  const [params, setParams] = useSearchParams()
+  const tab = TABS.find((t) => t === params.get('tab')) ?? 'assignments'
+  const setTab = (t: Tab) => setParams((p) => { p.set('tab', t); return p }, { replace: true })
+  const talk = useDiscussionCount({ entity_type: 'asset', entity_id: id })
+  const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'repair' | 'maintenance' | 'borrow' | 'qr' | 'upload'>(null)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [maint, setMaint] = useState<Maintenance | null>(null)
   const [returning, setReturning] = useState<Borrow | null>(null)
@@ -60,6 +66,8 @@ export default function AssetDetail() {
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setDialog('qr')}><QrCode className="mr-1.5 h-4 w-4" />QR</Button>
+          {!deleted && can('document.upload') && <Button variant="outline" size="sm" onClick={() => setDialog('upload')}><FileUp className="h-4 w-4" />Upload</Button>}
+          {!deleted && <Button variant="outline" size="sm" onClick={() => setTab('discussion')}><MessageSquare className="h-4 w-4" />Discuss</Button>}
           {deleted ? can('asset.delete') && <Button size="sm" onClick={() => restore.mutate(undefined, { onSuccess: () => toast.success('Restored'), onError: (e) => toast.error(errorMessage(e)) })}>Restore</Button> : <>
             {can('asset.edit') && <Button variant="outline" size="sm" onClick={() => setDialog('edit')}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>}
             {can('asset.edit') && !writtenOff && a.assignment_status !== 'Borrowed' && <Button size="sm" onClick={() => setDialog('assign')}>{a.employee ? 'Reassign' : 'Assign'}</Button>}
@@ -102,16 +110,14 @@ export default function AssetDetail() {
         { key: 'assignments', label: 'Assignments', count: a.assignments.length }, { key: 'repairs', label: 'Repairs', count: a.repairs.length },
         { key: 'maintenance', label: 'Maintenance', count: a.maintenance.length }, { key: 'borrows', label: 'Borrows', count: a.borrows.length },
         ...(can('document.view') ? [{ key: 'documents' as const, label: 'Documents' }] : []),
+        ...(deleted ? [] : [{ key: 'discussion' as const, label: 'Discussion', count: talk }]),
         { key: 'activity' as const, label: 'History' },
       ]} />
 
-      {tab === 'assignments' && (a.assignments.length === 0 ? <EmptyState title="Never assigned" /> : (
-        <List rows={a.assignments.map((h) => ({
-          key: h.id, main: h.employee_id ? <Link className="hover:underline" to={`/employees/${h.employee_id}`}>{h.employee_name}</Link> : h.employee_name,
-          sub: `${formatDate(h.assigned_from)} → ${h.assigned_to ? formatDate(h.assigned_to) : 'now'}${h.remark ? ` · ${h.remark}` : ''}`,
-          menu: h.assigned_to && can('asset.edit') ? [{ label: 'Delete history entry', danger: true, onSelect: () => confirm('Delete history entry', 'Remove this past assignment from the history?', () => delAssignment.mutateAsync(h.id), 'Delete') }] : undefined,
-        }))} />
-      ))}
+      {tab === 'assignments' && (
+        <AssignmentLog rows={a.assignments} by="asset" onDelete={can('asset.edit')
+          ? (h) => confirm('Delete history entry', 'Remove this past assignment from the history?', () => delAssignment.mutateAsync(h.id), 'Delete') : undefined} />
+      )}
       {tab === 'repairs' && (
         <RepairLog repairs={a.repairs} canManage={can('itlog.manage') && !deleted}
           onAdd={() => { setRepair(null); setDialog('repair') }} onEdit={(r) => { setRepair(r); setDialog('repair') }}
@@ -126,7 +132,8 @@ export default function AssetDetail() {
         <BorrowLog borrows={a.borrows} canManage={can('itlog.manage') && !deleted} canLend={a.assignment_status === 'Unassigned' && !writtenOff}
           onLend={() => setDialog('borrow')} onReturn={setReturning} />
       )}
-      {tab === 'documents' && <LinkedDocuments link={{ entity_type: 'asset', entity_id: a.id }} />}
+      {tab === 'documents' && <LinkedDocuments link={{ entity_type: 'asset', entity_id: a.id }} label={a.display_name} />}
+      {tab === 'discussion' && !deleted && <Discussion item={{ entity_type: 'asset', entity_id: a.id }} />}
       {tab === 'activity' && <EntityHistory entity="asset" id={a.id} />}
 
       {dialog === 'edit' && <AssetFormDialog asset={a} onClose={() => setDialog(null)} />}
@@ -135,6 +142,7 @@ export default function AssetDetail() {
       {dialog === 'maintenance' && <MaintenanceDialog asset={a} entry={maint ?? undefined} onClose={() => setDialog(null)} />}
       {dialog === 'borrow' && <BorrowDialog asset={a} onClose={() => setDialog(null)} />}
       {returning && <ReturnDialog borrow={returning} onClose={() => setReturning(null)} />}
+      {dialog === 'upload' && <UploadDialog link={{ entity_type: 'asset', entity_id: a.id }} linkLabel={a.display_name} onClose={() => setDialog(null)} onUploaded={() => setTab('documents')} />}
       {dialog === 'qr' && <QrDialog id={a.id} label={a.display_name} onClose={() => setDialog(null)} />}
       {confirmDialog}
     </div>
@@ -143,18 +151,4 @@ export default function AssetDetail() {
 
 function Info({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><p className="text-xs text-gray-500">{label}</p><div className="text-gray-900">{children}</div></div>
-}
-
-function List({ rows }: { rows: { key: number; main: React.ReactNode; sub: string; badge?: React.ReactNode; menu?: { label: string; onSelect: () => void; danger?: boolean }[] }[] }) {
-  return (
-    <ul className="divide-y rounded-lg border bg-white">
-      {rows.map((r) => (
-        <li key={r.key} className="flex items-center gap-3 px-4 py-2.5">
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-gray-900">{r.main}</p><p className="truncate text-xs text-gray-500">{r.sub}</p></div>
-          {r.badge}
-          {r.menu && <RowMenu items={r.menu} />}
-        </li>
-      ))}
-    </ul>
-  )
 }

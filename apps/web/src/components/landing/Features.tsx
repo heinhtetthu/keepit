@@ -113,7 +113,7 @@ export function Features() {
         <BarsDemo />
         <p className="mt-3 text-xs text-gray-500">On screen for everyone; CSV, Excel and PDF exports on Pro.</p>
       </Card></Reveal>
-      <Reveal className="lg:col-span-2" delay={160}><Card className="h-full" icon={FileText} title="Documents where they belong" text="Invoices, warranties and contracts linked to the asset, person or renewal they belong to.">
+      <Reveal className="lg:col-span-2" delay={160}><Card className="h-full" icon={FileText} title="Documents where they belong" text="Upload invoices, warranties and contracts from the asset, person or renewal they belong to. Drop several at once.">
         <div className="mt-5 space-y-2">
           {[{ f: 'Dell invoice.pdf', to: 'Dell Latitude 3540' }, { f: 'M365 agreement.pdf', to: 'Expires Jan 14' }, { f: 'Warranty card.jpg', to: 'HP LaserJet M404' }].map((d) => (
             <div key={d.f} className="flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2 text-sm">

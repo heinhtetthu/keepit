@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1 import help
 from app.api.v1 import history
+from app.api.v1 import collab
 from app.api.v1 import inbox
 from app.api.v1 import sso
 from app.api.v1 import signup
@@ -52,6 +53,7 @@ api_router.include_router(reference.router)
 api_router.include_router(workspace.router)
 api_router.include_router(history.router)
 api_router.include_router(inbox.router)
+api_router.include_router(collab.router)
 api_router.include_router(sso.router)
 api_router.include_router(signup.router)
 api_router.include_router(memberships.router)

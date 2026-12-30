@@ -2,8 +2,9 @@ import { Suspense, useEffect, useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Database, RefreshCw, FileBarChart, Bell, Settings, ScrollText, BookOpen,
-  Laptop, Wrench, Zap, FileText, Users, PanelLeftClose, PanelLeftOpen, X, Plus, Menu, Search, Shapes,
+  Laptop, Wrench, Zap, FileText, Users, PanelLeftClose, PanelLeftOpen, X, Plus, Menu, Search, Shapes, ListTodo,
 } from 'lucide-react'
+import { useTaskCounts } from '@workspace/core'
 import { BrandLogo, useBrandName } from '@/lib/branding'
 import { useAuthStore } from '../store/auth'
 import { pushRecent } from '../store/recent'
@@ -24,9 +25,10 @@ import NotificationBell from './NotificationBell'
 import { Toaster } from './ui/toaster'
 import { cn } from '@/lib/utils'
 
-type NavItem = { to: string; icon: typeof LayoutDashboard; label: string; permission: string | string[] }
+type NavItem = { to: string; icon: typeof LayoutDashboard; label: string; permission: string | string[] | null }
 const navGroups: { label: string | null; items: NavItem[] }[] = [
-  { label: null, items: [{ to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', permission: ['record.view', 'asset.view'] }] },
+  { label: null, items: [{ to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', permission: ['record.view', 'asset.view'] },
+    { to: '/tasks', icon: ListTodo, label: 'Tasks', permission: null }] },
   { label: 'Assets', items: [
     { to: '/assets', icon: Laptop, label: 'Assets', permission: 'asset.view' },
     { to: '/it-logs', icon: Wrench, label: 'IT Logs', permission: 'itlog.view' },
@@ -52,7 +54,7 @@ const PAGES: { prefix: string; label: string }[] = [
   { prefix: '/notifications', label: 'Notifications' }, { prefix: '/record-types', label: 'Record Types' }, { prefix: '/audit-logs', label: 'Activity' },
   { prefix: '/settings', label: 'Settings' }, { prefix: '/system-guide', label: 'Guide' }, { prefix: '/records', label: 'Records' },
   { prefix: '/assets', label: 'Assets' }, { prefix: '/it-logs', label: 'IT Logs' }, { prefix: '/quick-actions', label: 'Quick Actions' },
-  { prefix: '/documents', label: 'Documents' },
+  { prefix: '/documents', label: 'Documents' }, { prefix: '/tasks', label: 'Tasks' },
   { prefix: '/employees', label: 'Employees' },
   { prefix: '/platform', label: 'Platform' },
 ]
@@ -66,14 +68,15 @@ export default function Layout() {
   const openCreate = useCreateMenu((s) => s.setOpen)
   const brand = useBrandName()
   const lock = useWorkspaceLock()
+  const { data: tasks } = useTaskCounts(!lock)
 
   useEffect(() => { try { localStorage.setItem('sidebar-collapsed', collapsed ? '1' : '0') } catch { /* ignore */ } }, [collapsed])
   useEffect(() => { setDrawer(false); setMobileSearch(false) }, [location.pathname])
   useEffect(() => { document.title = `${PAGES.find((m) => location.pathname.startsWith(m.prefix))?.label ?? brand} · ${brand}` }, [location.pathname, brand])
 
-  const allowed = (p: string | string[]) => (Array.isArray(p) ? p.some(hasPermission) : hasPermission(p))
+  const allowed = (p: string | string[] | null) => p === null || (Array.isArray(p) ? p.some(hasPermission) : hasPermission(p))
   const groups = navGroups.map((g) => ({ ...g, items: g.items.filter((i) => allowed(i.permission)) })).filter((g) => g.items.length)
-  const canCreate = !lock && ['record.create', 'asset.create', 'itlog.manage', 'employee.manage', 'document.upload'].some(hasPermission)
+  const canCreate = !lock && ['record.view', 'asset.view', 'employee.view', 'document.view', 'record.create', 'asset.create', 'itlog.manage', 'employee.manage', 'document.upload'].some(hasPermission)
 
   useEffect(() => {
     const path = location.pathname
@@ -93,6 +96,9 @@ export default function Layout() {
         <span className={cn('absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary transition-all duration-300', isActive ? 'opacity-100' : 'h-0 opacity-0')} />
         <item.icon className={cn('h-[18px] w-[18px] shrink-0 transition-colors', isActive ? 'text-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />
         {!rail && <span className="truncate">{item.label}</span>}
+        {item.to === '/tasks' && !!tasks?.mine && (rail
+          ? <span aria-label={`${tasks.mine} open`} className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-primary" />
+          : <span title={tasks.overdue ? `${tasks.overdue} overdue` : undefined} className={cn('ml-auto rounded-full px-1.5 text-[11px] font-semibold tabular-nums', tasks.overdue ? 'bg-red-50 text-red-700' : 'bg-primary/10 text-primary')}>{tasks.mine}</span>)}
       </>)}
     </NavLink>
   )

@@ -474,6 +474,7 @@ async def main(workspace_id: int | None = None, email_domain: str = "example.com
 
         ctx = await _fill(call, local, email_domain)
         await _accounts(call, email_domain)
+        await _discussions(call)
     await _retire(seeder_id)
     await _finish(ws_id, seeder_id, ctx)
     print("done")
@@ -506,8 +507,11 @@ async def _fill(call, local: str, email_domain: str) -> dict:
     print(f"{len(employees)} employees ({len(resigned)} resigned)")
 
     # ---- lists, spec templates, spec values and auto numbers
+    # New workspaces start with some asset types: give those their useful life, add the rest.
+    known = {i["name"]: i["id"] for i in (await call("GET", "/reference")).get("asset_type", [])}
     for t in MODELS:
-        await call("POST", "/reference/asset_type", json={"name": t, "meta": {"useful_life_months": USEFUL_LIFE[t]}})
+        body = {"name": t, "meta": {"useful_life_months": USEFUL_LIFE[t]}}
+        await (call("PUT", f"/reference/asset_type/{known[t]}", json=body) if t in known else call("POST", "/reference/asset_type", json=body))
     await call("POST", "/reference/brand/bulk", json={"names": BRANDS})
     await call("POST", "/reference/location/bulk", json={"names": LOCATIONS})
     await call("POST", "/reference/region/bulk", json={"names": list(REGIONS)})
@@ -899,6 +903,35 @@ async def _accounts(call, email_domain: str) -> None:
             await call("POST", "/users", json={"email": f"{uname}@{email_domain}", "name": name, "username": uname, "role_id": roles.get(role)})
 
 
+async def _discussions(call) -> None:
+    """Two teams, and comments and tasks on a few assets and employees."""
+    everyone = (await call("GET", "/users", params={"page_size": 100}))["items"]
+    users = {u["username"]: u["id"] for u in everyone}
+    # The accounts above have not accepted their invitation, and a team needs someone who can sign in to be given work.
+    admins = [u["id"] for u in everyone if u["is_superuser"]]
+    teams = {}
+    for name, desc, members in [("IT support", "Laptops, accounts and repairs", ["thiri.it", "kyaw.assets"]),
+                                ("Purchasing", "Quotes, orders and invoices", ["may.records", "aye.finance"])]:
+        teams[name] = (await call("POST", "/teams", json={"name": name, "description": desc, "member_ids": admins + [users[m] for m in members if m in users]}))["id"]
+    it, buying = f"@[IT support](team:{teams['IT support']})", f"@[Purchasing](team:{teams['Purchasing']})"
+    assets = (await call("GET", "/assets", params={"page_size": 12}))["items"]
+    people = (await call("GET", "/employees"))[:3]
+    soon = lambda days: (TODAY + timedelta(days=days)).isoformat()  # noqa: E731
+    for i, a in enumerate(assets[:8]):
+        await call("POST", "/comments", json={"entity_type": "asset", "entity_id": a["id"], "body": [
+            f"The battery drains in under two hours. {it} please check it before the next hand-over.",
+            f"{buying} do we still have the invoice for this one? The warranty claim needs it.",
+            "Charger and carry bag are in the store room, second shelf."][i % 3]})
+        title, action, team, days = [("Replace the battery", "update", "IT support", 5), ("Add the purchase invoice", "add", "Purchasing", 3),
+                                     ("Check the serial number on the label", "review", "IT support", 9)][i % 3]
+        await call("POST", "/tasks", json={"title": title, "action": action, "entity_type": "asset", "entity_id": a["id"],
+                                           "assignee_team_id": teams[team], "due_date": soon(days + i)})
+    for e in people:
+        await call("POST", "/tasks", json={"title": "Confirm the phone number and business unit", "action": "update", "entity_type": "employee",
+                                           "entity_id": e["id"], "assignee_team_id": teams["IT support"], "due_date": soon(14)})
+    print("teams, comments and tasks done")
+
+
 async def _retire(seeder_id: int) -> None:
     """The helper account stays as an ordinary Assets editor and loses its session."""
     async with AsyncSessionLocal() as db:
@@ -978,6 +1011,7 @@ async def reset(workspace_id: int) -> None:
     async with AsyncSessionLocal() as db:
         await use_workspace(db, workspace_id)
         for stmt in [
+            "DELETE FROM comments", "DELETE FROM tasks", "DELETE FROM teams",
             "DELETE FROM user_notifications", "DELETE FROM saved_views", "DELETE FROM report_jobs",
             "DELETE FROM reminder_deliveries", "DELETE FROM reminder_logs",
             "DELETE FROM records", "DELETE FROM asset_borrows", "DELETE FROM assets", "DELETE FROM employees",

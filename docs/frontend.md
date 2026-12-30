@@ -17,6 +17,8 @@ apps/web/
 ├── src/
 │   ├── components/    # UI components
 │   │   ├── ui/        # Base UI primitives
+│   │   ├── collab/    # Comments, mentions and tasks
+│   │   ├── AddRecords.tsx # One record, or several at once
 │   │   ├── DynamicForm.tsx
 │   │   ├── DynamicTable.tsx
 │   │   └── Layout.tsx

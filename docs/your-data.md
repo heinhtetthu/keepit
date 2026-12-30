@@ -19,6 +19,7 @@ The latest export shows its progress (Requested, Building the ZIP, Ready to down
    | `record_types.json`, `records.json`, `records/<type>.csv` | Record types with their fields; every record with its values; one spreadsheet per type |
    | `record_renewals.*`, `record_assignments.*` | Renewal and seat history |
    | `documents.*`, `documents/<id>-<file name>` | Document details and links, and every uploaded file |
+   | `teams.*`, `comments.*`, `tasks.*` | Teams, and the comments and tasks on your items |
    | `users.*` | Who can sign in (no secrets) |
 
    `*` means both `.csv` (spreadsheets; text that looks like a formula is prefixed with `'`) and `.json` (exact values). Passwords, MFA and passkey secrets, API tokens, Telegram bot tokens and the values of **Secret** fields are left out.

@@ -22,6 +22,7 @@ from app.models.settings import SavedView, SystemSetting
 from app.models.reference import ReferenceItem
 from app.models.asset import Asset, AssetAssignment, AssetRepair, AssetMaintenance, AssetBorrow, AssetTypeTemplate, AssetSerialSetting
 from app.models.document import Document, DocumentLink
+from app.models.collab import Comment, Task, Team, team_members
 from app.models.credentials import WebAuthnCredential, WebAuthnChallenge, PasswordResetToken, ApiToken
 
 __all__ = [
@@ -41,5 +42,6 @@ __all__ = [
     "ReferenceItem",
     "Asset", "AssetAssignment", "AssetRepair", "AssetMaintenance", "AssetBorrow", "AssetTypeTemplate", "AssetSerialSetting",
     "Document", "DocumentLink",
+    "Team", "team_members", "Comment", "Task",
     "WebAuthnCredential", "WebAuthnChallenge", "PasswordResetToken", "ApiToken",
 ]

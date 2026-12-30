@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.services.audit import log_audit
 from datetime import timedelta
 from app.schemas.common import PaginatedResponse
-from app.schemas.record import RecordCreate, RecordUpdate, RecordResponse, RecordListResponse, RecordRenewalOptionsUpdate, BulkArchiveRequest, BulkStatusRequest, BulkDeleteRequest
+from app.schemas.record import BulkRecordCreate, BulkRecordResult, RecordCreate, RecordUpdate, RecordResponse, RecordListResponse, RecordRenewalOptionsUpdate, BulkArchiveRequest, BulkStatusRequest, BulkDeleteRequest
 from app.schemas.renewal import AutoRenewalLogEntry, RenewalCreate, RenewalUpdate, RenewalResponse
 from app.services import record as record_service
 from app.services import access as access_service
@@ -54,6 +54,8 @@ async def purge_record(record_id: int, data: Verify, db: AsyncSession = Depends(
     except (ValueError, TypeError):
         raise ValidationException('A restore-verified encrypted backup from the last two days is required before permanent deletion')
     await log_audit(db, 'record.purge', 'record', record.id, record.name, user_id=user.id)
+    from app.services.collab import forget
+    await forget(db, 'record', [record.id])
     await db.delete(record)
 
 
@@ -155,6 +157,16 @@ async def create_record(record_type_id: int, data: RecordCreate, db: AsyncSessio
     from app.services.plans import ensure_room
     await ensure_room(db, user.workspace_id, "records")
     return await record_service.create_record(db, record_type_id, data, user.id)
+
+
+@router.post("/by-type/{record_type_id}/bulk", response_model=BulkRecordResult, status_code=201)
+async def bulk_create_records(record_type_id: int, data: BulkRecordCreate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("record.create"))):
+    """Add up to 200 records that share most values, e.g. 20 licence seats with a holder each. All or nothing."""
+    await access_service.ensure_type_access(db, user, record_type_id, write=True)
+    from app.services.plans import ensure_room
+    await ensure_room(db, user.workspace_id, "records", adding=len(data.rows))
+    from app.services.record_bulk import bulk_create
+    return await bulk_create(db, record_type_id, data, user.id)
 
 
 @router.get("/{record_id}", response_model=RecordResponse)

@@ -177,6 +177,7 @@ as JSON (exact values, for moving to another system).
   record_renewals.*        Renewal history; record_assignments.* the seat history
   documents.*              Document details and what each is linked to
   documents/               The uploaded files themselves, named <id>-<file name>
+  comments.*, tasks.*      Comments and tasks; teams.* the groups they can be given to
   reference_items.*        Your lists (asset types, brands, locations, vendors...)
   users.*                  People who can sign in (no passwords or security keys)
 
@@ -189,6 +190,7 @@ async def _collect(db: AsyncSession, ws: Workspace) -> list[tuple[str, bytes]]:
     from app.models.asset import Asset, AssetAssignment, AssetBorrow, AssetMaintenance, AssetRepair
     from app.models.assignment import RecordAssignment
     from app.models.business_unit import BusinessUnit
+    from app.models.collab import Comment, Task, Team
     from app.models.department import Department
     from app.models.document import Document, DocumentLink
     from app.models.employee import Employee
@@ -213,8 +215,11 @@ async def _collect(db: AsyncSession, ws: Workspace) -> list[tuple[str, bytes]]:
                         ("asset_maintenance", AssetMaintenance), ("asset_borrows", AssetBorrow),
                         ("employees", Employee), ("departments", Department), ("business_units", BusinessUnit),
                         ("reference_items", ReferenceItem), ("record_renewals", RecordRenewal),
-                        ("record_assignments", RecordAssignment)):
+                        ("record_assignments", RecordAssignment), ("comments", Comment), ("tasks", Task)):
         await table(name, model)
+    teams = [{**_row(t), "members": [m.name for m in t.members]} for t in
+             (await db.execute(select(Team).order_by(Team.id))).scalars()]
+    files += [("teams.csv", _csv(teams)), ("teams.json", _json(teams))]
 
     user_cols = {"id", "name", "email", "username", "is_active", "is_superuser", "is_owner", "invitation_pending",
                  "last_login", "created_at", "updated_at"}

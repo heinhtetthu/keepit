@@ -65,6 +65,12 @@ async def _items_for(db: AsyncSession, user: User, d0) -> list[dict[str, Any]]:
         for a in rows:
             out.append({"kind": "warranty", "title": f"Warranty ends soon: {a.display_name}", "body": f"Ends on {a.warranty_end_date}",
                         "link": f"/assets/{a.id}", "key": f"warranty:{a.id}:{a.warranty_end_date}"})
+    from app.services.collab import due_tasks
+    for t in await due_tasks(db, user, d0):
+        late = t.due_date < d0
+        out.append({"kind": "task", "title": f"Task {'overdue' if late else 'due today'}: {t.title}",
+                    "body": " · ".join(x for x in (t.entity_label, f"due {t.due_date}") if x),
+                    "link": "/tasks", "key": f"task:{t.id}:{t.due_date}:{'late' if late else 'today'}"})
     return out
 
 

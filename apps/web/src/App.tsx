@@ -31,6 +31,7 @@ const Notifications = lazyPage(() => import('./pages/Notifications'))
 const RecordTypes = lazyPage(() => import('./pages/RecordTypes'))
 const AuditLogs = lazyPage(() => import('./pages/AuditLogs'))
 const Settings = lazyPage(() => import('./pages/Settings'))
+const Tasks = lazyPage(() => import('./pages/Tasks'))
 const NotFound = lazyPage(() => import('./pages/NotFound'))
 const LegalPage = lazyPage(() => import('./pages/legal/LegalPage'))
 const SystemGuide = lazyPage(() => import('./pages/SystemGuide'))
@@ -72,7 +73,7 @@ function AppShell() {
 
 /** First part of every address the app answers (the routes below). Keep in step when adding a page. */
 const APP_SECTIONS = new Set(['dashboard', 'assets', 'it-logs', 'quick-actions', 'documents', 'employees', 'asset-settings', 'records',
-  'renewals', 'auto-renewals', 'reports', 'notifications', 'record-types', 'users', 'audit-logs', 'settings', 'system-guide', 'platform', 'trash'])
+  'renewals', 'auto-renewals', 'reports', 'notifications', 'record-types', 'users', 'audit-logs', 'settings', 'system-guide', 'platform', 'trash', 'tasks'])
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -174,6 +175,7 @@ export default function App() {
           <Route path="it-logs" element={<RequirePermission permission="itlog.view"><ITLogs /></RequirePermission>} />
           <Route path="quick-actions" element={<RequirePermission permission={['asset.edit', 'record.edit', 'employee.manage']}><QuickActions /></RequirePermission>} />
           <Route path="documents" element={<RequirePermission permission="document.view"><Documents /></RequirePermission>} />
+          <Route path="tasks" element={<Tasks />} />
           <Route path="employees" element={<RequirePermission permission={['employee.view', 'record.view']}><EmployeesPage /></RequirePermission>} />
           <Route path="employees/:id" element={<RequirePermission permission={['employee.view', 'record.view']}><EmployeeDetail /></RequirePermission>} />
           <Route path="asset-settings" element={<Navigate to="/settings/asset-lists" replace />} />

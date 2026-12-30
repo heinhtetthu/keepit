@@ -79,6 +79,30 @@ export function createApi(t: Transport) {
       overview: (id: number) => get<T.EmployeeOverview>(`/employees/${id}`),
       offboard: (id: number, body: T.OffboardRequest) => post<T.OffboardResult>(`/employees/${id}/offboard`, body),
     },
+    records: {
+      bulkCreate: (typeId: number, body: T.BulkRecordCreate) => post<T.BulkRecordResult>(`/records/by-type/${typeId}/bulk`, body),
+    },
+    teams: {
+      list: () => get<T.Team[]>('/teams'),
+      create: (body: T.TeamInput) => post<T.Team>('/teams', body),
+      update: (id: number, body: T.TeamInput) => put<T.Team>(`/teams/${id}`, body),
+      remove: (id: number) => del(`/teams/${id}`),
+    },
+    collab: {
+      /** People and teams you can mention or give a task to; with an item, who can open it. */
+      directory: (entity_type?: T.CollabEntity, entity_id?: number) => get<T.MentionDirectory>('/people', { entity_type, entity_id }),
+      discussion: (entity: T.CollabEntity, id: number) => get<T.Discussion>(`/discussion/${entity}/${id}`),
+      comment: (entity_type: T.CollabEntity, entity_id: number, body: string) => post<T.Comment>('/comments', { entity_type, entity_id, body }),
+      editComment: (id: number, body: string) => patch<T.Comment>(`/comments/${id}`, { body }),
+      removeComment: (id: number) => del(`/comments/${id}`),
+    },
+    tasks: {
+      list: (params: QueryParams = {}) => get<T.Page<T.Task>>('/tasks', params),
+      counts: () => get<T.TaskCounts>('/tasks/counts'),
+      create: (body: Partial<T.TaskCreate> & { title: string }) => post<T.Task>('/tasks', body),
+      update: (id: number, body: T.TaskPatch) => patch<T.Task>(`/tasks/${id}`, body),
+      remove: (id: number) => del(`/tasks/${id}`),
+    },
     dashboard: { assets: () => get<T.AssetSummary>('/dashboard/assets') },
     history: {
       list: (entity: T.HistoryEntity, id: number, params: QueryParams = {}) => get<T.HistoryPage>(`/history/${entity}/${id}`, params),

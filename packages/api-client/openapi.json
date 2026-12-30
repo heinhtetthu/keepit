@@ -2984,6 +2984,141 @@
     "title": "BulkIn",
     "type": "object"
    },
+   "BulkRecordCreate": {
+    "properties": {
+     "base_name": {
+      "anyOf": [
+       {
+        "maxLength": 400,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Used to name records that have no name of their own",
+      "title": "Base Name"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/BulkRecordRow"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Rows",
+      "type": "array"
+     },
+     "status": {
+      "default": "active",
+      "title": "Status",
+      "type": "string"
+     },
+     "values": {
+      "default": [],
+      "description": "Shared by every record",
+      "items": {
+       "$ref": "#/components/schemas/RecordValueInput"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rows"
+    ],
+    "title": "BulkRecordCreate",
+    "type": "object"
+   },
+   "BulkRecordItem": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "BulkRecordItem",
+    "type": "object"
+   },
+   "BulkRecordResult": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BulkRecordItem"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "created",
+     "items"
+    ],
+    "title": "BulkRecordResult",
+    "type": "object"
+   },
+   "BulkRecordRow": {
+    "description": "One record of a bulk add: who holds it, and any value that differs from the shared ones.",
+    "properties": {
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "holder": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A holder who is not in the employee list",
+      "title": "Holder"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "values": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/RecordValueInput"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "title": "BulkRecordRow",
+    "type": "object"
+   },
    "BulkStatusRequest": {
     "properties": {
      "ids": {
@@ -3255,6 +3390,140 @@
     "title": "ClosureOut",
     "type": "object"
    },
+   "CommentIn": {
+    "properties": {
+     "body": {
+      "description": "Mentions are written @[Name](user:5) or @[Name](team:3)",
+      "maxLength": 5000,
+      "minLength": 1,
+      "title": "Body",
+      "type": "string"
+     },
+     "entity_id": {
+      "title": "Entity Id",
+      "type": "integer"
+     },
+     "entity_type": {
+      "enum": [
+       "asset",
+       "employee",
+       "record",
+       "document"
+      ],
+      "title": "Entity Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity_type",
+     "entity_id",
+     "body"
+    ],
+    "title": "CommentIn",
+    "type": "object"
+   },
+   "CommentOut": {
+    "properties": {
+     "author_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author Id"
+     },
+     "author_name": {
+      "title": "Author Name",
+      "type": "string"
+     },
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "can_delete": {
+      "default": false,
+      "title": "Can Delete",
+      "type": "boolean"
+     },
+     "can_edit": {
+      "default": false,
+      "title": "Can Edit",
+      "type": "boolean"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "edited_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Edited At"
+     },
+     "entity_id": {
+      "title": "Entity Id",
+      "type": "integer"
+     },
+     "entity_type": {
+      "enum": [
+       "asset",
+       "employee",
+       "record",
+       "document"
+      ],
+      "title": "Entity Type",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "not_notified": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Not Notified",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "entity_type",
+     "entity_id",
+     "body",
+     "author_id",
+     "author_name",
+     "created_at"
+    ],
+    "title": "CommentOut",
+    "type": "object"
+   },
+   "CommentUpdate": {
+    "properties": {
+     "body": {
+      "maxLength": 5000,
+      "minLength": 1,
+      "title": "Body",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "title": "CommentUpdate",
+    "type": "object"
+   },
    "ComponentStatus": {
     "properties": {
      "component": {
@@ -3520,6 +3789,35 @@
      }
     },
     "title": "DepartmentUpdate",
+    "type": "object"
+   },
+   "DiscussionOut": {
+    "properties": {
+     "comments": {
+      "items": {
+       "$ref": "#/components/schemas/CommentOut"
+      },
+      "title": "Comments",
+      "type": "array"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/TaskOut"
+      },
+      "title": "Tasks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "label",
+     "comments",
+     "tasks"
+    ],
+    "title": "DiscussionOut",
     "type": "object"
    },
    "DocumentLinkIn": {
@@ -6237,6 +6535,30 @@
     "title": "PasswordChangeRequest",
     "type": "object"
    },
+   "PeopleOut": {
+    "properties": {
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/PersonOut"
+      },
+      "title": "People",
+      "type": "array"
+     },
+     "teams": {
+      "items": {
+       "$ref": "#/components/schemas/TeamOut"
+      },
+      "title": "Teams",
+      "type": "array"
+     }
+    },
+    "required": [
+     "people",
+     "teams"
+    ],
+    "title": "PeopleOut",
+    "type": "object"
+   },
    "PermissionResponse": {
     "properties": {
      "description": {
@@ -6265,6 +6587,29 @@
      "description"
     ],
     "title": "PermissionResponse",
+    "type": "object"
+   },
+   "PersonOut": {
+    "properties": {
+     "can_open": {
+      "default": true,
+      "title": "Can Open",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "PersonOut",
     "type": "object"
    },
    "PlanChange": {
@@ -9481,6 +9826,591 @@
     "title": "SwitchIn",
     "type": "object"
    },
+   "TaskCounts": {
+    "properties": {
+     "all": {
+      "title": "All",
+      "type": "integer"
+     },
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "mine": {
+      "title": "Mine",
+      "type": "integer"
+     },
+     "overdue": {
+      "title": "Overdue",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "mine",
+     "overdue",
+     "created",
+     "all",
+     "done"
+    ],
+    "title": "TaskCounts",
+    "type": "object"
+   },
+   "TaskIn": {
+    "properties": {
+     "action": {
+      "default": "update",
+      "enum": [
+       "update",
+       "add",
+       "delete",
+       "review",
+       "other"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "assignee_team_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Team Id"
+     },
+     "assignee_user_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee User Id"
+     },
+     "details": {
+      "anyOf": [
+       {
+        "maxLength": 5000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "entity_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "asset",
+         "employee",
+         "record",
+         "document"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Type"
+     },
+     "title": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "title": "TaskIn",
+    "type": "object"
+   },
+   "TaskOut": {
+    "properties": {
+     "action": {
+      "enum": [
+       "update",
+       "add",
+       "delete",
+       "review",
+       "other"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "assignee_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Name"
+     },
+     "assignee_team_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Team Id"
+     },
+     "assignee_user_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee User Id"
+     },
+     "can_edit": {
+      "default": false,
+      "title": "Can Edit",
+      "type": "boolean"
+     },
+     "can_progress": {
+      "default": false,
+      "title": "Can Progress",
+      "type": "boolean"
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     },
+     "completed_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed By Name"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "created_by_name": {
+      "title": "Created By Name",
+      "type": "string"
+     },
+     "details": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Label"
+     },
+     "entity_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "asset",
+         "employee",
+         "record",
+         "document"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Type"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Link"
+     },
+     "mine": {
+      "default": false,
+      "title": "Mine",
+      "type": "boolean"
+     },
+     "not_notified": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Not Notified",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "open",
+       "in_progress",
+       "done"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "details",
+     "action",
+     "entity_type",
+     "entity_id",
+     "entity_label",
+     "assignee_user_id",
+     "assignee_team_id",
+     "assignee_name",
+     "due_date",
+     "status",
+     "created_by",
+     "created_by_name",
+     "created_at",
+     "completed_at",
+     "completed_by_name"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "TaskPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TaskOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "total_pages": {
+      "title": "Total Pages",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "page",
+     "page_size",
+     "total",
+     "total_pages"
+    ],
+    "title": "TaskPage",
+    "type": "object"
+   },
+   "TaskUpdate": {
+    "properties": {
+     "action": {
+      "anyOf": [
+       {
+        "enum": [
+         "update",
+         "add",
+         "delete",
+         "review",
+         "other"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Action"
+     },
+     "assignee_team_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Team Id"
+     },
+     "assignee_user_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee User Id"
+     },
+     "details": {
+      "anyOf": [
+       {
+        "maxLength": 5000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "enum": [
+         "open",
+         "in_progress",
+         "done"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "TaskUpdate",
+    "type": "object"
+   },
+   "TeamIn": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "member_ids": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "title": "Member Ids",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "TeamIn",
+    "type": "object"
+   },
+   "TeamMemberOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "TeamMemberOut",
+    "type": "object"
+   },
+   "TeamOut": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "members": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/TeamMemberOut"
+      },
+      "title": "Members",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "TeamOut",
+    "type": "object"
+   },
    "TelegramBotCreate": {
     "properties": {
      "active": {
@@ -10118,7 +11048,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.13.0"
+  "version": "3.15.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -14709,6 +15639,147 @@
     ]
    }
   },
+  "/api/v1/comments": {
+   "post": {
+    "operationId": "add_comment_api_v1_comments_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Comment",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/comments/{comment_id}": {
+   "delete": {
+    "operationId": "delete_comment_api_v1_comments__comment_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "comment_id",
+      "required": true,
+      "schema": {
+       "title": "Comment Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Comment",
+    "tags": [
+     "comments and tasks"
+    ]
+   },
+   "patch": {
+    "operationId": "edit_comment_api_v1_comments__comment_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "comment_id",
+      "required": true,
+      "schema": {
+       "title": "Comment Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Edit Comment",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
   "/api/v1/dashboard": {
    "get": {
     "operationId": "dashboard_stats_api_v1_dashboard_get",
@@ -14925,6 +15996,69 @@
     "summary": "Update Department",
     "tags": [
      "departments"
+    ]
+   }
+  },
+  "/api/v1/discussion/{entity_type}/{entity_id}": {
+   "get": {
+    "description": "The comments (oldest first) and tasks on one item.",
+    "operationId": "discussion_api_v1_discussion__entity_type___entity_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "entity_type",
+      "required": true,
+      "schema": {
+       "enum": [
+        "asset",
+        "employee",
+        "record",
+        "document"
+       ],
+       "title": "Entity Type",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "entity_id",
+      "required": true,
+      "schema": {
+       "title": "Entity Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DiscussionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Discussion",
+    "tags": [
+     "comments and tasks"
     ]
    }
   },
@@ -17005,6 +18139,83 @@
     "summary": "Delete Passkey",
     "tags": [
      "account"
+    ]
+   }
+  },
+  "/api/v1/people": {
+   "get": {
+    "description": "Who can be mentioned or given a task. With an item, `can_open` says who can see it.",
+    "operationId": "people_api_v1_people_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "entity_type",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "asset",
+          "employee",
+          "record",
+          "document"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Type"
+      }
+     },
+     {
+      "in": "query",
+      "name": "entity_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeopleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "People",
+    "tags": [
+     "comments and tasks"
     ]
    }
   },
@@ -19394,6 +20605,64 @@
      }
     ],
     "summary": "Create Record",
+    "tags": [
+     "records"
+    ]
+   }
+  },
+  "/api/v1/records/by-type/{record_type_id}/bulk": {
+   "post": {
+    "description": "Add up to 200 records that share most values, e.g. 20 licence seats with a holder each. All or nothing.",
+    "operationId": "bulk_create_records_api_v1_records_by_type__record_type_id__bulk_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "record_type_id",
+      "required": true,
+      "schema": {
+       "title": "Record Type Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkRecordCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkRecordResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Bulk Create Records",
     "tags": [
      "records"
     ]
@@ -24516,6 +25785,442 @@
     "summary": "Timezones",
     "tags": [
      "settings"
+    ]
+   }
+  },
+  "/api/v1/tasks": {
+   "get": {
+    "description": "Tasks given to you or your teams (mine), that you created, or on anything you can open (all).",
+    "operationId": "tasks_api_v1_tasks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "scope",
+      "required": false,
+      "schema": {
+       "default": "mine",
+       "pattern": "^(mine|created|all)$",
+       "title": "Scope",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "default": "open",
+       "pattern": "^(open|done|all)$",
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "maximum": 100000,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Tasks",
+    "tags": [
+     "comments and tasks"
+    ]
+   },
+   "post": {
+    "operationId": "create_task_api_v1_tasks_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Task",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/tasks/counts": {
+   "get": {
+    "operationId": "task_counts_api_v1_tasks_counts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskCounts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Task Counts",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/tasks/{task_id}": {
+   "delete": {
+    "operationId": "delete_task_api_v1_tasks__task_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Task",
+    "tags": [
+     "comments and tasks"
+    ]
+   },
+   "patch": {
+    "operationId": "update_task_api_v1_tasks__task_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Task",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/teams": {
+   "get": {
+    "operationId": "teams_api_v1_teams_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TeamOut"
+         },
+         "title": "Response Teams Api V1 Teams Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Teams",
+    "tags": [
+     "comments and tasks"
+    ]
+   },
+   "post": {
+    "operationId": "create_team_api_v1_teams_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TeamIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Team",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/teams/{team_id}": {
+   "delete": {
+    "operationId": "delete_team_api_v1_teams__team_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "team_id",
+      "required": true,
+      "schema": {
+       "title": "Team Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Team",
+    "tags": [
+     "comments and tasks"
+    ]
+   },
+   "put": {
+    "operationId": "update_team_api_v1_teams__team_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "team_id",
+      "required": true,
+      "schema": {
+       "title": "Team Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TeamIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Team",
+    "tags": [
+     "comments and tasks"
     ]
    }
   },
