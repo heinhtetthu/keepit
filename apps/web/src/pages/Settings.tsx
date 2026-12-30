@@ -150,7 +150,7 @@ export default function Settings() {
         {locked(current) && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary-soft p-3 text-sm">
             <Lock className="h-4 w-4 text-primary" />
-            <span className="flex-1">{plan?.feature_labels[current.feature!]} is part of Keepit Pro. You can look around, but saving needs Pro.</span>
+            <span className="min-w-0 flex-1 max-sm:basis-[70%]">{plan?.feature_labels[current.feature!]} is part of Keepit Pro. You can look around, but saving needs Pro.</span>
             <Button size="sm" onClick={() => openUpgrade(`${plan?.feature_labels[current.feature!]} is part of Keepit Pro.`)}>Upgrade</Button>
           </div>
         )}

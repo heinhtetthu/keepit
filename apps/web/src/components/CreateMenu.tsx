@@ -68,7 +68,7 @@ export default function CreateMenu({ enabled = true }: { enabled?: boolean }) {
   return (
     <>
       {open && (
-        <Modal size="xl" title="Create" subtitle={<>Pick what you want to add.<span className="hidden sm:inline"> Tip: press <kbd className="rounded border px-1 text-[11px]">C</kbd> anywhere.</span></>} onClose={close}>
+        <Modal size="xl" title="Create" subtitle={<>Pick what you want to add.<span className="max-sm:sr-only"> Tip: press <kbd className="rounded border px-1 text-[11px]">C</kbd> anywhere.</span></>} onClose={close}>
           <div className="relative mb-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: laptop, license, repair…"

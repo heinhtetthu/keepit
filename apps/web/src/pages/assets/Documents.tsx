@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { FileText, MessageSquare, Pencil, Trash2, Upload } from 'lucide-react'
-import { DOCUMENT_CATEGORIES, errorMessage, formatBytes, formatDate, daysUntil, useApi, useAssetMutation, useDocuments, type Document } from '@workspace/core'
+import { DOCUMENT_CATEGORIES, errorMessage, formatBytes, formatDate, daysUntil, dropFrom, useApi, useAssetMutation, useDocuments, type Document } from '@workspace/core'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,7 @@ import RowMenu from '@/components/ui/menu'
 import Modal from '@/components/ui/modal'
 import { toast } from '@/components/ui/toaster'
 import { Field, useCan, useConfirm } from '@/components/assets/shared'
+import LinkPicker, { type LinkItem } from '@/components/documents/LinkPicker'
 import { DownloadButton, PreviewDialog, UploadDialog } from '@/components/documents/DocumentDialogs'
 import {
   DataTable, EmptyRows, MoreMenu, TableTabs, TableToolbar, TitleCell, csv, filterField, range,
@@ -75,8 +76,8 @@ export default function Documents() {
   const [preview, setPreview] = useState<Document | null>(null)
   const [edit, setEdit] = useState<Document | null>(null)
   const [talk, setTalk] = useState<{ id: number; label?: string } | null>(null)
-  const del = useAssetMutation((a, id: number) => a.documents.remove(id))
-  const restore = useAssetMutation((a, id: number) => a.documents.restore(id))
+  const del = useAssetMutation((a, id: number) => a.documents.remove(id), dropFrom((id: number) => id, 'documents'))
+  const restore = useAssetMutation((a, id: number) => a.documents.restore(id), dropFrom((id: number) => id, 'documents'))
   const { confirm, dialog } = useConfirm()
   const items = data?.items ?? []
   const filtered = !!t.search || Object.keys(t.filters).length > 0 || tab.id !== 'all'
@@ -104,9 +105,7 @@ export default function Documents() {
     { id: 'title', label: 'Title', sort: 'title', locked: true, render: (d) => (
       <TitleCell title={d.title} sub={[d.file_name, d.reference_number && `#${d.reference_number}`].filter(Boolean).join(' · ')} />) },
     { id: 'category', label: 'Category', sort: 'category', render: (d) => <Badge variant="outline">{d.category}</Badge> },
-    { id: 'linked', label: 'Linked to', render: (d) => d.links.length
-      ? <span className="text-gray-700">{[...new Set(d.links.map((l) => LINK_LABEL[l.entity_type] ?? l.entity_type))].join(', ')}{d.links.length > 1 && <span className="text-gray-400"> ({d.links.length})</span>}</span>
-      : <span className="text-gray-400">Not linked</span> },
+    { id: 'linked', label: 'Linked to', render: (d) => <LinkedTo links={d.links} /> },
     { id: 'expiry', label: 'Expires', sort: 'expiry_date', render: (d) => {
       if (!d.expiry_date) return dash
       const left = daysUntil(d.expiry_date)
@@ -146,7 +145,7 @@ export default function Documents() {
         </div>
         <div className="flex items-center gap-2">
           {trash && <Button variant="outline" size="sm" onClick={() => t.setExtra('trash', false)}>Back to documents</Button>}
-          {can('document.upload') && !trash && <Button size="sm" onClick={() => setUpload(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Upload</span></Button>}
+          {can('document.upload') && !trash && <Button size="sm" onClick={() => setUpload(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Upload</span></Button>}
         </div>
       </div>
 
@@ -174,27 +173,40 @@ export default function Documents() {
 
 function EditDialog({ doc, onClose }: { doc: Document; onClose: () => void }) {
   const [f, setF] = useState({ title: doc.title, category: doc.category, reference_number: doc.reference_number ?? '', expiry_date: doc.expiry_date ?? '', tags: doc.tags.join(', ') })
-  const [links, setLinks] = useState(doc.links)
-  const save = useAssetMutation((a, _: void) => a.documents.update(doc.id, { ...f, reference_number: f.reference_number || null, expiry_date: f.expiry_date || null, tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean) }))
-  const unlink = useAssetMutation((a, id: number) => a.documents.removeLink(doc.id, id))
+  const [links, setLinks] = useState<LinkItem[]>(doc.links)
+  const save = useAssetMutation((a, _: void) => a.documents.update(doc.id, {
+    ...f, reference_number: f.reference_number || null, expiry_date: f.expiry_date || null, tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean),
+    links: links.map(({ entity_type, entity_id }) => ({ entity_type, entity_id })),
+  }))
   return (
     <Modal title="Edit document" subtitle={doc.file_name} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => { toast.success('Saved'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Save</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <Button disabled={!f.title.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => { toast.success('Saved'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Save</Button></>}>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Field label="Title" className="sm:col-span-2"><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{DOCUMENT_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
         <Field label="Reference no."><Input value={f.reference_number} onChange={(e) => setF({ ...f, reference_number: e.target.value })} /></Field>
         <Field label="Expiry date"><Input type="date" value={f.expiry_date} onChange={(e) => setF({ ...f, expiry_date: e.target.value })} /></Field>
         <Field label="Tags"><Input value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
       </div>
-      <p className="mt-4 text-xs font-medium text-gray-600">Linked to</p>
-      {links.length ? <ul className="mt-1 divide-y rounded border text-sm">{links.map((l) => (
-        <li key={l.id} className="flex items-center gap-2 px-3 py-1.5">
-          <span className="text-xs uppercase text-gray-400">{l.entity_type}</span>
-          {LINK_PATH[l.entity_type] ? <Link className="flex-1 hover:underline" to={LINK_PATH[l.entity_type](l.entity_id)}>{l.label ?? `#${l.entity_id}`}</Link> : <span className="flex-1">{l.label ?? `#${l.entity_id}`}</span>}
-          <button className="text-xs text-red-600 hover:underline" onClick={() => unlink.mutate(l.id, { onSuccess: () => setLinks(links.filter((x) => x.id !== l.id)) })}>Unlink</button>
-        </li>
-      ))}</ul> : <p className="mt-1 text-sm text-gray-500">Not linked. Upload from an asset or employee page to link automatically.</p>}
+      <LinkPicker value={links} onChange={setLinks} />
     </Modal>
+  )
+}
+
+/** Names of what a document is linked to: the first two as links to their pages, then how many more. */
+function LinkedTo({ links }: { links: Document['links'] }) {
+  if (!links.length) return <span className="text-gray-400">Not linked</span>
+  const name = (l: Document['links'][number]) => l.label ?? LINK_LABEL[l.entity_type] ?? l.entity_type
+  return (
+    <span className="inline-flex max-w-[22rem] items-center gap-1 text-gray-700" title={links.map(name).join('\n')}>
+      {links.slice(0, 2).map((l, i) => (
+        <span key={l.id} className="min-w-0 truncate">
+          {LINK_PATH[l.entity_type] && l.label
+            ? <Link to={LINK_PATH[l.entity_type](l.entity_id)} onClick={(e) => e.stopPropagation()} className="hover:text-primary hover:underline">{name(l)}</Link> : name(l)}
+          {i < Math.min(links.length, 2) - 1 && ','}
+        </span>
+      ))}
+      {links.length > 2 && <span className="shrink-0 text-gray-400">+{links.length - 2}</span>}
+    </span>
   )
 }

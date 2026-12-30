@@ -1,3 +1,4 @@
+import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { formatDate } from '@workspace/core'
@@ -30,13 +31,15 @@ function suggest(expiry: string, cycle: string | null) {
 
 /** Quick renewal from the Reminders page. The full form with payment details lives on the record. */
 export default function RenewDialog({ item, onClose, onDone }: { item: UpcomingItem; onClose: () => void; onDone: () => void }) {
+  const defaultCurrency = useDefaultCurrency()
+  const currency = item.currency || defaultCurrency
   const [newDate, setNewDate] = useState(() => suggest(item.expiry_date, item.cycle))
   const [cost, setCost] = useState(item.cost == null ? '' : String(item.cost))
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
   const save = useMutation({
     mutationFn: async () => api.post(`/records/${item.id}/renew`, {
-      new_date: newDate, cost: cost === '' ? null : Number(cost), currency: item.currency || null, notes: notes.trim() || null,
+      new_date: newDate, cost: cost === '' ? null : Number(cost), currency: (cost === '' ? item.currency : currency) || null, notes: notes.trim() || null,
     }),
     onSuccess: () => { toast.success(`${item.name} renewed until ${formatDate(newDate)}`); onDone(); onClose() },
     onError: (err) => setError(apiError(err, 'Could not renew this record')),
@@ -69,7 +72,7 @@ export default function RenewDialog({ item, onClose, onDone }: { item: UpcomingI
           {newDate && newDate <= item.expiry_date && <p className="text-xs text-red-600">Pick a date after the current expiry.</p>}
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="renew-cost" className="text-sm font-medium">Cost{item.currency ? ` (${item.currency})` : ''}</label>
+          <label htmlFor="renew-cost" className="text-sm font-medium">Cost{currency ? ` (${currency})` : ''}</label>
           <Input id="renew-cost" type="number" step="any" min={0} value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Optional" />
         </div>
         <div className="space-y-1.5">

@@ -28,6 +28,9 @@ class RecordType(WorkspaceMixin, Base, TimestampMixin):
     # allocation report covers this type.
     track_ownership: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
 
+    # Offer "Several at once" when adding records of this type (needs a holder field to pair each one with).
+    bulk_add: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+
     fields: Mapped[list["RecordField"]] = relationship(
         back_populates="record_type", cascade="all, delete-orphan", order_by="RecordField.display_order",
         foreign_keys="[RecordField.record_type_id]",

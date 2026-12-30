@@ -71,7 +71,7 @@ function BrandingCard() {
       <Row label={label} hint={hint}>
         <div className="flex flex-wrap items-center gap-4">
           <div className={cn('flex shrink-0 items-center justify-center rounded-xl border bg-gray-50', kind === 'logo' ? 'h-16 w-16' : 'h-12 w-12')}>
-            {url ? <img src={url} alt="" className="max-h-[80%] max-w-[80%] object-contain" /> : kind === 'logo' ? <BrandLogo className="h-10 w-10" /> : <img src="/favicon.svg" alt="" className="h-6 w-6" />}
+            {url ? <img loading="lazy" decoding="async" src={url} alt="" className="max-h-[80%] max-w-[80%] object-contain" /> : kind === 'logo' ? <BrandLogo className="h-10 w-10" /> : <img loading="lazy" decoding="async" src="/favicon.svg" alt="" className="h-6 w-6" />}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" loading={upload.isPending} onClick={() => ref.current?.click()}><Upload className="h-4 w-4" />Upload</Button>

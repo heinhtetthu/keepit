@@ -31,7 +31,7 @@ field ownership, activity, required values, numeric/date types, and options.
 
 ## Request limits
 
-nginx rate-limits every API call per visitor address, with a stricter limit for sign-in, sign-up, password reset, passkeys and invitations; see [deployment.md](deployment.md#rate-limits). The API's own per-account limits stay in place behind it.
+nginx rate-limits every API call per visitor address, with a stricter limit for sign-in, sign-up, password reset, passkeys and invitations; see [deployment.md](deployment.md#rate-limits). The API's own per-account limits stay in place behind it. They take the visitor's address from `X-Real-IP`, which nginx sets itself (`app/core/client_ip.py`), never from `X-Forwarded-For`.
 
 ## Reminder delivery
 

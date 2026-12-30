@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.client_ip import client_ip
 from app.core.config import get_settings
 from app.api.deps import platform_db
 from app.services import sso
@@ -32,8 +33,7 @@ async def status(db: AsyncSession = DB):
 
 @router.get("/microsoft/start")
 async def microsoft_start(request: Request, email: str | None = None, workspace: str | None = None, db: AsyncSession = DB):
-    ip = request.headers.get("x-real-ip") if get_settings().TRUST_PROXY_HEADERS else request.client.host
-    await limit(db, f"sso-ip:{ip}", maximum=60)
+    await limit(db, f"sso-ip:{client_ip(request)}", maximum=60)
     try:
         if not (email or workspace):
             raise sso.SsoError("Enter your work email first, then choose Sign in with Microsoft.")
@@ -53,8 +53,7 @@ async def microsoft_callback(request: Request, code: str | None = None, state: s
     from app.api.v1.auth import _set_refresh_cookie
     from app.services import auth as auth_service
     from app.services.audit import log_audit
-    ip = request.headers.get("x-real-ip") if get_settings().TRUST_PROXY_HEADERS else request.client.host
-    await limit(db, f"sso-ip:{ip}", maximum=60)
+    await limit(db, f"sso-ip:{client_ip(request)}", maximum=60)
     if error:
         return _login_page("Sign-in was cancelled." if error == "access_denied" else "Microsoft could not sign you in.")
     try:
@@ -63,7 +62,7 @@ async def microsoft_callback(request: Request, code: str | None = None, state: s
         await log_audit(db, "login_failed", "auth", None, None, details=f"Microsoft sign-in refused: {e}"[:500])
         await db.commit()
         return _login_page(str(e))
-    tokens = await auth_service.start_session(db, user, method="Microsoft 365")
+    tokens = await auth_service.start_session(db, user, method="Microsoft 365", proof="sso")
     await db.commit()
     r = _login_page(done=True)
     _set_refresh_cookie(r, tokens["refresh_token"])

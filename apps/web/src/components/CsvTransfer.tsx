@@ -61,8 +61,8 @@ export default function CsvTransfer({ base, noun, columns, example, canImport = 
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={download} title={`Export ${noun} as CSV`}><Download className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Export</span></Button>
-      {canImport && <Button variant="outline" size="sm" onClick={() => setOpen(true)} title={`Import ${noun} from CSV`}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Import</span></Button>}
+      <Button variant="outline" size="sm" onClick={download} title={`Export ${noun} as CSV`}><Download className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Export</span></Button>
+      {canImport && <Button variant="outline" size="sm" onClick={() => setOpen(true)} title={`Import ${noun} from CSV`}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span></Button>}
       {open && (
         <Modal title={`Import ${noun}`} onClose={close} footer={<>
           <Button variant="outline" onClick={close}>Cancel</Button>

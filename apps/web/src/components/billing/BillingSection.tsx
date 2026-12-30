@@ -33,7 +33,7 @@ function MethodCard({ m }: { m: PaymentMethod }) {
       </div>
       {m.has_qr && (
         qr.data
-          ? <button type="button" onClick={() => setZoom(true)} className="press shrink-0 rounded-md transition-shadow hover:shadow-md" title="Show the QR code larger"><img src={qr.data} alt={`${m.label} QR code`} className="h-28 w-28 rounded-md border bg-white object-contain p-1" /></button>
+          ? <button type="button" onClick={() => setZoom(true)} className="press shrink-0 rounded-md transition-shadow hover:shadow-md" title="Show the QR code larger"><img loading="lazy" decoding="async" src={qr.data} alt={`${m.label} QR code`} className="h-28 w-28 rounded-md border bg-white object-contain p-1" /></button>
           : <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-md border text-gray-300"><QrCode className="h-8 w-8" /></div>
       )}
     </div>
@@ -84,7 +84,7 @@ export default function BillingSection({ headline = 'Pay for Keepit Pro' }: { he
       {pending ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           <FileCheck2 className="h-5 w-5 shrink-0" />
-          <p className="min-w-0 flex-1">Your {money(pending.amount, pending.currency)} payment by {pending.method_label}, sent {day(pending.created_at)}, is waiting for review. We will email you once it is checked.</p>
+          <p className="min-w-0 flex-1 max-sm:basis-[70%]">Your {money(pending.amount, pending.currency)} payment by {pending.method_label}, sent {day(pending.created_at)}, is waiting for review. We will email you once it is checked.</p>
           {data.can_pay && <Button size="sm" variant="outline" onClick={() => cancel(pending.id)}>Cancel it</Button>}
         </div>
       ) : data.can_pay ? (

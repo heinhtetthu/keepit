@@ -70,10 +70,32 @@ async def list_employees(db: AsyncSession, include_inactive: bool = False) -> li
     return [_serialize(e) for e in rows]
 
 
-async def _upsert(db: AsyncSession, data: EmployeeCreate) -> tuple[Employee, bool]:
-    existing = (await db.execute(
-        select(Employee).where(func_lower_name(data.name))
-    )).scalar_one_or_none()
+class _Import:
+    """People and departments already on file, loaded once, for an import that looks each row up by name."""
+
+    def __init__(self) -> None:
+        self.people: dict[str, Employee] = {}
+        self.departments: dict[str, str] = {}
+
+    @classmethod
+    async def load(cls, db: AsyncSession) -> "_Import":
+        from app.models.department import Department
+        out = cls()
+        for e in (await db.execute(select(Employee))).scalars():
+            out.people.setdefault((e.name or "").strip().lower(), e)
+        out.departments = {n.lower(): n for n in (await db.execute(select(Department.name))).scalars()}
+        return out
+
+    async def department(self, db: AsyncSession, name: str | None) -> str | None:
+        key = (name or "").strip().lower()
+        if key and key not in self.departments:
+            self.departments[key] = await _department_name(db, name) or ""
+        return self.departments.get(key) or None
+
+
+async def _upsert(db: AsyncSession, data: EmployeeCreate, known: _Import) -> tuple[Employee, bool]:
+    key = data.name.strip().lower()
+    existing = known.people.get(key)
     if existing:
         existing.email = data.email
         existing.business_units = data.resolved_business_units()
@@ -84,7 +106,7 @@ async def _upsert(db: AsyncSession, data: EmployeeCreate) -> tuple[Employee, boo
         if data.join_date:
             existing.join_date = data.join_date
         if _clean(data.department):
-            existing.department = await _department_name(db, data.department)
+            existing.department = await known.department(db, data.department)
         if _clean(data.country):
             existing.country = _clean(data.country)
         return existing, True
@@ -96,10 +118,11 @@ async def _upsert(db: AsyncSession, data: EmployeeCreate) -> tuple[Employee, boo
         active=data.active,
         phone=data.phone,
         join_date=data.join_date,
-        department=await _department_name(db, data.department),
+        department=await known.department(db, data.department),
         country=_clean(data.country),
     )
     db.add(employee)
+    known.people[key] = employee
     return employee, False
 
 
@@ -110,8 +133,9 @@ def func_lower_name(name: str):
 
 async def import_employees(db: AsyncSession, data: EmployeeImportRequest, user_id: int) -> dict[str, int]:
     created = updated = 0
+    known = await _Import.load(db)
     for item in data.items:
-        _, was_existing = await _upsert(db, item)
+        _, was_existing = await _upsert(db, item, known)
         if was_existing:
             updated += 1
         else:
@@ -294,6 +318,7 @@ async def import_employee_file(
         }
     created = updated = skipped = 0
     errors: list[str] = []
+    known = await _Import.load(db)
     for n, row in enumerate(rows, start=2):  # row 1 = header
         try:
             item = row_to_item(row)
@@ -305,7 +330,7 @@ async def import_employee_file(
                 skipped += 1
                 errors.append(f"Row {n}: invalid email '{item.email}' - skipped")
                 continue
-            _, was_existing = await _upsert(db, item)
+            _, was_existing = await _upsert(db, item, known)
             if was_existing:
                 updated += 1
             else:

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import platform_db
 from app.api.v1.auth import _check_origin, _set_refresh_cookie
-from app.core.config import get_settings
+from app.core.client_ip import client_ip
 from app.db.session import get_db
 from app.schemas.auth import TokenResponse
 from app.services import auth as auth_service
@@ -30,10 +30,6 @@ class ConfirmIn(BaseModel):
     token: str = Field(min_length=20, max_length=200)
 
 
-def _ip(request: Request) -> str:
-    return (request.headers.get("x-real-ip") if get_settings().TRUST_PROXY_HEADERS else None) or (request.client.host if request.client else "unknown")
-
-
 @router.post("")
 async def signup(data: SignupIn, request: Request, db: AsyncSession = DB):
     """Start a sign-up: checks the email and sends the confirmation link."""
@@ -44,7 +40,7 @@ async def signup(data: SignupIn, request: Request, db: AsyncSession = DB):
         raise ValidationException("Please accept the terms to create an account.")
     if data.terms_version and data.terms_version != LEGAL_VERSION:
         raise ValidationException("Our terms were updated since this page opened. Reload the page, read them, and try again.")
-    await limit(db, f"signup-ip:{_ip(request)}", maximum=10, seconds=3600)
+    await limit(db, f"signup-ip:{client_ip(request)}", maximum=10, seconds=3600)
     await limit(db, f"signup-email:{data.email.lower()}", maximum=3, seconds=3600)
     await signup_service.start_signup(db, email=data.email, name=data.name, company_name=data.company_name, password=data.password,
                                       terms_version=LEGAL_VERSION)
@@ -55,7 +51,7 @@ async def signup(data: SignupIn, request: Request, db: AsyncSession = DB):
 async def confirm(data: ConfirmIn, request: Request, response: Response, db: AsyncSession = DB):
     """Open the emailed link: creates the workspace and signs its owner in."""
     _check_origin(request)
-    await limit(db, f"signup-confirm-ip:{_ip(request)}", maximum=30)
+    await limit(db, f"signup-confirm-ip:{client_ip(request)}", maximum=30)
     user = await signup_service.confirm_signup(db, data.token)
     tokens = await auth_service.start_session(db, user, "sign-up")
     _set_refresh_cookie(response, tokens["refresh_token"])

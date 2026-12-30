@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, Pencil, Plus, Search, Trash2, UsersRound } from 'lucide-react'
-import { errorMessage, useCollabMutation, useMentionDirectory, useTeams, type Team } from '@workspace/core'
+import { dropFrom, errorMessage, useCollabMutation, useMentionDirectory, useTeams, type Team } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import RowMenu from '@/components/ui/menu'
 import Avatar from '@/components/ui/avatar'
@@ -17,7 +17,7 @@ export default function TeamsSettings() {
   const manage = useCan()('user.edit')
   const [editing, setEditing] = useState<Team | 'new' | null>(null)
   const { confirm, dialog } = useConfirm()
-  const remove = useCollabMutation((api, id: number) => api.teams.remove(id))
+  const remove = useCollabMutation((api, id: number) => api.teams.remove(id), dropFrom((id: number) => id, 'teams'))
   return (
     <Panel icon={UsersRound} title="Teams" description="Mention a team in a comment or give it a task and everyone in it is told. Being in a team does not change what someone can see or edit."
       actions={manage && <Button size="sm" onClick={() => setEditing('new')}><Plus className="h-4 w-4" />Add team</Button>}>

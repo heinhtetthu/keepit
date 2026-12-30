@@ -13,12 +13,14 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictException, NotFoundException, ValidationException
+from app.db.session import current_workspace_id
 from app.models.asset import (
     Asset, AssetAssignment, AssetBorrow, AssetMaintenance, AssetRepair, AssetSerialSetting, AssetTypeTemplate,
 )
 from app.models.employee import Employee
 from app.schemas import asset as s
-from app.services.audit import log_audit
+from app.services.audit import AuditBatch, log_audit
+from app.services.plans import ensure_room
 from app.services.serial_format import format_serial_number, validate_serial_format
 
 SORTABLE = {"created_at": Asset.created_at, "updated_at": Asset.updated_at, "asset_type": Asset.asset_type,
@@ -69,6 +71,13 @@ async def get_asset(db: AsyncSession, asset_id: int, include_deleted: bool = Fal
     if asset is None or (asset.deleted_at is not None and not include_deleted):
         raise NotFoundException("Asset not found")
     return asset
+
+
+async def _warm(db: AsyncSession, model, ids) -> list[Any]:
+    """Load rows a bulk job is about to look up one by one: db.get then answers from the session,
+    without a query each. Keep the returned list for as long as the job runs."""
+    ids = {i for i in ids if i is not None}
+    return list((await db.execute(select(model).where(model.id.in_(ids)))).unique().scalars()) if ids else []
 
 
 async def _employee(db: AsyncSession, employee_id: int) -> Employee:
@@ -176,7 +185,8 @@ async def spec_values(db: AsyncSession) -> dict[str, list[str]]:
     from sqlalchemy import text as sql
     rows = (await db.execute(sql(
         "SELECT s.key, s.value, count(*) AS n FROM assets a, jsonb_each_text(a.specs) AS s(key, value) "
-        "WHERE a.deleted_at IS NULL AND btrim(s.value) <> '' GROUP BY s.key, s.value ORDER BY s.key, n DESC, s.value"))).all()
+        "WHERE a.deleted_at IS NULL AND (CAST(:ws AS int) IS NULL OR a.workspace_id = :ws) AND btrim(s.value) <> '' "
+        "GROUP BY s.key, s.value ORDER BY s.key, n DESC, s.value"), {"ws": current_workspace_id(db)})).all()
     out: dict[str, list[str]] = {}
     for key, value, _ in rows:
         out.setdefault(key, []).append(value.strip())
@@ -276,7 +286,6 @@ def _not_null(changes: dict[str, Any], *fields: str) -> None:
 # ---------------------------------------------------------------- serials
 async def _by_type(db: AsyncSession, model, asset_type: str, lock: bool = False):
     """The workspace's row for an asset type (serial setting or spec template)."""
-    from app.db.session import current_workspace_id
     q = select(model).where(model.workspace_id == current_workspace_id(db), model.asset_type == asset_type)
     return (await db.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
 
@@ -299,13 +308,15 @@ async def generate_serial(db: AsyncSession, asset_type: str) -> str:
         raise ValidationException("Auto product numbers are not enabled for this asset type")
     if setting.reserved_number is None:
         n = setting.next_number
-        # Skip numbers already used by an existing asset (manual entries).
-        for _ in range(1000):
-            candidate = format_serial_number(setting.format, n, _today(), asset_type)
-            taken = (await db.execute(select(Asset.id).where(Asset.serial_number == candidate).limit(1))).first()
-            if not taken:
+        # Skip numbers already used by an existing asset (manual entries), 100 at a time.
+        for _ in range(10):
+            batch = {n + i: format_serial_number(setting.format, n + i, _today(), asset_type) for i in range(100)}
+            taken = set((await db.execute(select(Asset.serial_number).where(Asset.serial_number.in_(batch.values())))).scalars())
+            free = next((k for k, serial in batch.items() if serial not in taken), None)
+            if free is not None:
+                n = free
                 break
-            n += 1
+            n += 100
         setting.reserved_number = n
     return format_serial_number(setting.format, setting.reserved_number, _today(), asset_type)
 
@@ -376,7 +387,7 @@ async def _check_serial_unique(db: AsyncSession, serial: str | None, exclude_id:
         raise ConflictException(f"An asset with serial/product number '{serial}' already exists")
 
 
-async def create_asset(db: AsyncSession, data: s.AssetCreate, user_id: int, audit: bool = True) -> Asset:
+async def create_asset(db: AsyncSession, data: s.AssetCreate, user_id: int) -> Asset:
     await _check_serial_unique(db, data.serial_number)
     fields = data.model_dump(exclude={"employee_id", "assigned_from"})
     asset = Asset(**fields, created_by=user_id)
@@ -385,13 +396,14 @@ async def create_asset(db: AsyncSession, data: s.AssetCreate, user_id: int, audi
     await _consume_serial(db, data.asset_type, data.serial_number)
     if data.employee_id:
         await _open_assignment(db, asset, await _employee(db, data.employee_id), data.assigned_from or _today(), None, user_id)
-    if audit:
-        await log_audit(db, "asset.create", "asset", asset.id, asset.display_name, new_values=_snapshot(asset), user_id=user_id)
+    await log_audit(db, "asset.create", "asset", asset.id, asset.display_name, new_values=_snapshot(asset), user_id=user_id)
     await db.refresh(asset)
     return asset
 
 
-async def update_asset(db: AsyncSession, asset_id: int, data: s.AssetUpdate, user_id: int) -> Asset:
+async def update_asset(db: AsyncSession, asset_id: int, data: s.AssetUpdate, user_id: int,
+                       currents: dict[int, AssetAssignment] | None = None, audits: AuditBatch | None = None) -> Asset:
+    """`currents` and `audits`: one of many, so the caller loads the open assignments and writes the entries together."""
     asset = await get_asset(db, asset_id)
     old = _snapshot(asset)
     changes = data.model_dump(exclude_unset=True)
@@ -400,10 +412,14 @@ async def update_asset(db: AsyncSession, asset_id: int, data: s.AssetUpdate, use
     for k, v in changes.items():
         setattr(asset, k, v)
     if changes.get("condition_status") == "Written-Off" and asset.employee_id:
-        await _close_assignment(db, asset, _today(), user_id)
+        await _close_assignment(db, asset, _today(), user_id, currents)
     if asset.assignment_status in ("Assigned", "Borrowed"):
         asset.location = None  # with its holder or borrower
-    await db.flush()
+    if currents is None:
+        await db.flush()
+    if audits is not None:
+        audits.add("asset.update", "asset", asset.id, asset.display_name, old_values=old, new_values=_snapshot(asset), user_id=user_id)
+        return asset
     if "serial_number" in changes:
         await _consume_serial(db, asset.asset_type, asset.serial_number)
     await log_audit(db, "asset.update", "asset", asset.id, asset.display_name, old_values=old, new_values=_snapshot(asset), user_id=user_id)
@@ -412,16 +428,33 @@ async def update_asset(db: AsyncSession, asset_id: int, data: s.AssetUpdate, use
 
 
 async def import_assets(db: AsyncSession, data: s.AssetImportRequest, user_id: int) -> dict[str, int]:
-    created = skipped = 0
+    skipped = 0
+    serials = {i.serial_number.lower() for i in data.items if i.serial_number}
+    taken = set((await db.execute(select(func.lower(Asset.serial_number)).where(
+        func.lower(Asset.serial_number).in_(serials), Asset.deleted_at.is_(None)))).scalars()) if serials else set()
+    people = {e.id: e for e in await _warm(db, Employee, {i.employee_id for i in data.items})}
+    new: list[tuple[Asset, s.AssetCreate]] = []
     for item in data.items:
         if item.serial_number:
-            exists = (await db.execute(select(Asset.id).where(func.lower(Asset.serial_number) == item.serial_number.lower(),
-                                                              Asset.deleted_at.is_(None)).limit(1))).first()
-            if exists:
+            if item.serial_number.lower() in taken:
                 skipped += 1
                 continue
-        await create_asset(db, item, user_id, audit=False)
-        created += 1
+            taken.add(item.serial_number.lower())
+        if item.employee_id and item.employee_id not in people:
+            raise NotFoundException("Employee not found")
+        new.append((Asset(**item.model_dump(exclude={"employee_id", "assigned_from"}), created_by=user_id), item))
+    db.add_all([a for a, _ in new])
+    await db.flush()
+    for asset, item in new:
+        if item.employee_id:
+            await _open_assignment(db, asset, people[item.employee_id], item.assigned_from or _today(), None, user_id)
+    # Only types that generate numbers can have one waiting to be used up.
+    numbered = set((await db.execute(select(AssetSerialSetting.asset_type).where(AssetSerialSetting.enabled.is_(True)))).scalars())
+    for asset, _ in new:
+        if asset.asset_type in numbered:
+            await _consume_serial(db, asset.asset_type, asset.serial_number)
+    await db.flush()
+    created = len(new)
     await log_audit(db, "asset.import", "asset", None, None, user_id=user_id, details=f"Imported {created} assets, skipped {skipped} duplicates")
     return {"created": created, "skipped": skipped}
 
@@ -432,8 +465,16 @@ async def _current_assignment(db: AsyncSession, asset_id: int) -> AssetAssignmen
                              .order_by(AssetAssignment.assigned_from.desc(), AssetAssignment.id.desc()).limit(1))).scalar_one_or_none()
 
 
-async def _close_assignment(db: AsyncSession, asset: Asset, on: date, user_id: int) -> None:
-    current = await _current_assignment(db, asset.id)
+async def _current_assignments(db: AsyncSession, asset_ids) -> dict[int, AssetAssignment]:
+    """The open entry of each asset in one query, for jobs that change many assets."""
+    rows = (await db.execute(select(AssetAssignment).where(AssetAssignment.asset_id.in_(set(asset_ids)), AssetAssignment.assigned_to.is_(None))
+                             .order_by(AssetAssignment.assigned_from, AssetAssignment.id))).scalars()
+    return {r.asset_id: r for r in rows}
+
+
+async def _close_assignment(db: AsyncSession, asset: Asset, on: date, user_id: int,
+                            currents: dict[int, AssetAssignment] | None = None) -> None:
+    current = await _current_assignment(db, asset.id) if currents is None else currents.get(asset.id)
     if current:
         current.assigned_to = max(on, current.assigned_from)
     asset.employee_id = None
@@ -449,7 +490,9 @@ async def _open_assignment(db: AsyncSession, asset: Asset, emp: Employee, on: da
     asset.location = None  # an assigned asset is with its holder, not at a location
 
 
-async def assign_asset(db: AsyncSession, asset_id: int, data: s.AssignRequest, user_id: int, audit: bool = True) -> Asset:
+async def assign_asset(db: AsyncSession, asset_id: int, data: s.AssignRequest, user_id: int,
+                       currents: dict[int, AssetAssignment] | None = None) -> Asset:
+    """`currents`: one of many (see _current_assignments), so the caller writes one audit entry and nobody reads the asset back."""
     asset = await get_asset(db, asset_id)
     on = data.effective_date or _today()
     if data.employee_id is not None:
@@ -461,7 +504,7 @@ async def assign_asset(db: AsyncSession, asset_id: int, data: s.AssignRequest, u
             raise ValidationException("The asset is already assigned to this employee")
     old_holder = asset.employee.name if asset.employee else None
     if asset.employee_id:
-        await _close_assignment(db, asset, on, user_id)
+        await _close_assignment(db, asset, on, user_id, currents)
     new_holder = None
     if data.employee_id is not None:
         emp = await _employee(db, data.employee_id)
@@ -471,11 +514,12 @@ async def assign_asset(db: AsyncSession, asset_id: int, data: s.AssignRequest, u
         new_holder = emp.name
     if data.location is not None and not new_holder:
         asset.location = data.location or None  # where an unassigned asset is kept now
+    if currents is not None:
+        return asset  # saved together with the others
     await db.flush()
-    if audit:
-        action = "asset.assign" if new_holder else "asset.unassign"
-        await log_audit(db, action, "asset", asset.id, asset.display_name, old_values={"employee": old_holder},
-                        new_values={"employee": new_holder, "effective_date": on.isoformat()}, user_id=user_id)
+    action = "asset.assign" if new_holder else "asset.unassign"
+    await log_audit(db, action, "asset", asset.id, asset.display_name, old_values={"employee": old_holder},
+                    new_values={"employee": new_holder, "effective_date": on.isoformat()}, user_id=user_id)
     await db.refresh(asset)
     return asset
 
@@ -485,12 +529,14 @@ async def bulk_assign(db: AsyncSession, data: s.BulkAssignRequest, user_id: int)
     if len(set(ids)) != len(ids):
         raise ValidationException("Each asset can appear only once")
     changed = 0
+    warm = await _warm(db, Asset, ids) + await _warm(db, Employee, {i.employee_id for i in data.items})  # noqa: F841
+    currents = await _current_assignments(db, ids)
     for item in sorted(data.items, key=lambda i: i.asset_id):
         asset = await get_asset(db, item.asset_id)
         if asset.employee_id == item.employee_id:
             continue
         await assign_asset(db, item.asset_id, s.AssignRequest(employee_id=item.employee_id, effective_date=data.effective_date,
-                                                               remark=data.remark), user_id, audit=False)
+                                                               remark=data.remark), user_id, currents)
         changed += 1
     await log_audit(db, "asset.bulk_assign", "asset", None, None, user_id=user_id, details=f"Changed holder of {changed} asset(s)")
     return {"updated": changed}
@@ -510,6 +556,7 @@ async def delete_assignment(db: AsyncSession, asset_id: int, assignment_id: int,
 
 async def import_assignment_history(db: AsyncSession, items: list[s.AssignmentHistoryImportItem], user_id: int) -> dict[str, int]:
     created = 0
+    warm = await _warm(db, Asset, {i.asset_id for i in items}) + await _warm(db, Employee, {i.employee_id for i in items})  # noqa: F841
     for item in items:
         await get_asset(db, item.asset_id)
         emp = await _employee(db, item.employee_id)
@@ -541,6 +588,7 @@ async def restore(db: AsyncSession, asset_id: int, user_id: int) -> Asset:
     asset = await get_asset(db, asset_id, include_deleted=True)
     if asset.deleted_at is None:
         return asset
+    await ensure_room(db, asset.workspace_id, "assets")
     await _check_serial_unique(db, asset.serial_number, asset.id)
     asset.deleted_at = None
     asset.deleted_by = None
@@ -555,15 +603,21 @@ async def bulk_update(db: AsyncSession, data: s.BulkUpdateRequest, user_id: int)
     if not values:
         raise ValidationException("Nothing to update")
     n = 0
+    warm = await _warm(db, Asset, data.ids)  # noqa: F841
+    currents, audits = await _current_assignments(db, data.ids), AuditBatch()
     for asset_id in sorted(set(data.ids)):
-        await update_asset(db, asset_id, s.AssetUpdate(**values), user_id)
+        await update_asset(db, asset_id, s.AssetUpdate(**values), user_id, currents, audits)
         n += 1
+    await audits.write(db)
     return {"updated": n}
 
 
 async def bulk_retire(db: AsyncSession, ids: list[int], user_id: int) -> dict[str, int]:
+    warm = await _warm(db, Asset, ids)  # noqa: F841
+    currents, audits = await _current_assignments(db, ids), AuditBatch()
     for asset_id in sorted(set(ids)):
-        await retire_asset(db, asset_id, user_id)
+        await update_asset(db, asset_id, s.AssetUpdate(condition_status="Written-Off"), user_id, currents, audits)
+    await audits.write(db)
     return {"updated": len(set(ids))}
 
 
@@ -576,14 +630,13 @@ async def _sync_repair_condition(db: AsyncSession, asset: Asset) -> None:
     asset.condition_status = "In Repair" if open_count else "Operational"
 
 
-async def add_repair(db: AsyncSession, asset_id: int, data: s.RepairCreate, user_id: int, audit: bool = True) -> AssetRepair:
+async def add_repair(db: AsyncSession, asset_id: int, data: s.RepairCreate, user_id: int) -> AssetRepair:
     asset = await get_asset(db, asset_id)
     row = AssetRepair(asset_id=asset.id, **data.model_dump(), created_by=user_id)
     db.add(row)
     await db.flush()
     await _sync_repair_condition(db, asset)
-    if audit:
-        await log_audit(db, "asset_repair.create", "asset", asset.id, asset.display_name, new_values=data.model_dump(mode="json"), user_id=user_id)
+    await log_audit(db, "asset_repair.create", "asset", asset.id, asset.display_name, new_values=data.model_dump(mode="json"), user_id=user_id)
     return row
 
 
@@ -621,18 +674,37 @@ async def delete_repair(db: AsyncSession, asset_id: int, repair_id: int, user_id
     await log_audit(db, "asset_repair.delete", "asset", asset.id, asset.display_name, old_values={"issue": row.issue, "repair_date": str(row.repair_date)}, user_id=user_id)
 
 
+async def add_repairs(db: AsyncSession, rows: list[tuple[int, s.RepairCreate]], user_id: int) -> None:
+    """Many repairs at once (imports): the assets' condition is worked out once at the end."""
+    assets = {a.id: a for a in await _warm(db, Asset, {aid for aid, _ in rows})}
+    if any(aid not in assets or assets[aid].deleted_at is not None for aid, _ in rows):
+        raise NotFoundException("Asset not found")
+    db.add_all([AssetRepair(asset_id=aid, **data.model_dump(), created_by=user_id) for aid, data in rows])
+    await db.flush()
+    in_repair = set((await db.execute(select(AssetRepair.asset_id).where(
+        AssetRepair.asset_id.in_(assets), AssetRepair.status == "In Progress"))).scalars())
+    for a in assets.values():
+        if a.condition_status != "Written-Off":
+            a.condition_status = "In Repair" if a.id in in_repair else "Operational"
+    await db.flush()
+
+
 async def import_repairs(db: AsyncSession, items: list[s.RepairImportItem], user_id: int) -> dict[str, int]:
-    for item in items:
-        await add_repair(db, item.asset_id, s.RepairCreate(**item.model_dump(exclude={"asset_id"})), user_id, audit=False)
+    await add_repairs(db, [(i.asset_id, s.RepairCreate(**i.model_dump(exclude={"asset_id"}))) for i in items], user_id)
     await log_audit(db, "asset_repair.import", "asset", None, None, user_id=user_id, details=f"Imported {len(items)} repairs")
     return {"created": len(items)}
 
 
 # ---------------------------------------------------------------- maintenance
-async def add_maintenance(db: AsyncSession, asset_id: int, data: s.MaintenanceCreate, user_id: int) -> AssetMaintenance:
+async def add_maintenance(db: AsyncSession, asset_id: int, data: s.MaintenanceCreate, user_id: int,
+                          audits: AuditBatch | None = None) -> AssetMaintenance:
+    """`audits`: one of many (imports), so the caller saves the rows and their entries together."""
     asset = await get_asset(db, asset_id)
     row = AssetMaintenance(asset_id=asset.id, **data.model_dump(mode="json") | {"maintenance_date": data.maintenance_date}, created_by=user_id)
     db.add(row)
+    if audits is not None:
+        audits.add("asset_maintenance.create", "asset", asset.id, asset.display_name, new_values=data.model_dump(mode="json"), user_id=user_id)
+        return row
     await db.flush()
     await log_audit(db, "asset_maintenance.create", "asset", asset.id, asset.display_name, new_values=data.model_dump(mode="json"), user_id=user_id)
     return row
@@ -971,8 +1043,9 @@ async def offboard_assets(db: AsyncSession, employee: Employee, on: date, return
     returned = closed = 0
     if return_assets:
         held = (await db.execute(select(Asset).where(Asset.employee_id == employee.id, Asset.deleted_at.is_(None)))).unique().scalars().all()
+        currents = await _current_assignments(db, [a.id for a in held])
         for asset in held:
-            await _close_assignment(db, asset, on, user_id)
+            await _close_assignment(db, asset, on, user_id, currents)
             returned += 1
     if close_borrows:
         open_rows = (await db.execute(select(AssetBorrow).where(AssetBorrow.employee_id == employee.id,

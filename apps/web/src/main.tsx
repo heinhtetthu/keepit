@@ -27,6 +27,12 @@ const queryClient = new QueryClient({
   },
 })
 
+// Lists that rarely change are kept for a while instead of being asked for on every page.
+// Changing one in this tab still reloads it at once (invalidateQueries).
+const RARELY_CHANGES = ['record-types', 'business-units', 'departments', 'teams', 'roles', 'telegram-bots', 'exchange-rates', 'app-settings', 'access-catalog', 'system-guide']
+for (const key of RARELY_CHANGES) queryClient.setQueryDefaults([key], { staleTime: 5 * 60_000 })
+queryClient.setQueryDefaults(['timezones'], { staleTime: Infinity })
+
 // After a deploy, an open tab may ask for page code that no longer exists. Reload once to get the
 // new build instead of failing; the session flag stops a reload loop if the files are truly missing.
 window.addEventListener('vite:preloadError', (event) => {

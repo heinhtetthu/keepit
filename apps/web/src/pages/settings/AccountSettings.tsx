@@ -40,7 +40,7 @@ export function ProfileSettings() {
         {msg && <div className="pb-4"><Notice ok={msg.ok}>{msg.text}</Notice></div>}
         <Row label="Photo" hint="PNG, JPEG or WebP, up to 512 KB.">
           <div className="flex items-center gap-4">
-            {avatar.data ? <img src={avatar.data} alt="" className="h-16 w-16 rounded-full border object-cover" />
+            {avatar.data ? <img loading="lazy" decoding="async" src={avatar.data} alt="" className="h-16 w-16 rounded-full border object-cover" />
               : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-gradient text-xl font-semibold text-primary-foreground">{(me?.name || '?').charAt(0).toUpperCase()}</div>}
             <div className="flex gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Camera className="h-4 w-4" />Change</Button>

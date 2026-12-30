@@ -19,7 +19,7 @@ from app.core.exceptions import ValidationException
 from app.models.asset import Asset, AssetMaintenance, AssetRepair, AssetTypeTemplate
 from app.schemas import asset as s
 from app.services import asset as svc
-from app.services.audit import log_audit
+from app.services.audit import AuditBatch, log_audit
 
 REPAIR_COLUMNS = ["asset_serial", "asset_id", "asset_name", "repair_date", "issue", "status", "cost", "currency", "vendor", "warranty", "notes"]
 MAINTENANCE_COLUMNS = ["asset_serial", "asset_id", "asset_name", "maintenance_date", "body_condition", "operating_system", "asset_status",
@@ -129,8 +129,7 @@ async def import_repairs(db: AsyncSession, content: bytes, user_id: int, dry_run
         except (ValueError, ValidationError) as e:
             errors.append({"row": n, "message": _problem(e)})
     if not dry_run and not errors:
-        for aid, data in good:
-            await svc.add_repair(db, aid, data, user_id, audit=False)
+        await svc.add_repairs(db, good, user_id)
         await log_audit(db, "asset_repair.import", "asset", None, None, user_id=user_id, details=f"Imported {len(good)} repairs from CSV")
     return {"rows": len(good) + len(errors), "valid": len(good), "errors": errors, "imported": 0 if dry_run or errors else len(good)}
 
@@ -175,8 +174,11 @@ async def import_maintenance(db: AsyncSession, content: bytes, user_id: int, dry
         except (ValueError, ValidationError) as e:
             errors.append({"row": n, "message": _problem(e)})
     if not dry_run and not errors:
+        warm = await svc._warm(db, Asset, {aid for aid, _ in good})  # noqa: F841 (keeps them in the session)
+        audits = AuditBatch()
         for aid, data in good:
-            await svc.add_maintenance(db, aid, data, user_id)
+            await svc.add_maintenance(db, aid, data, user_id, audits)
+        await audits.write(db)
     return {"rows": len(good) + len(errors), "valid": len(good), "errors": errors, "imported": 0 if dry_run or errors else len(good)}
 
 

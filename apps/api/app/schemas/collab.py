@@ -132,6 +132,34 @@ class TaskCounts(BaseModel):
     created: int
     all: int
     done: int
+    mentions: int = Field(default=0, description="Unread mentions of you or your teams")
+
+
+class MentionOut(BaseModel):
+    """A comment that mentions you or one of your teams."""
+    id: int
+    entity_type: CollabEntity
+    entity_id: int
+    entity_label: str
+    link: str | None
+    body: str
+    author_name: str
+    created_at: datetime
+    unread: bool
+    # Mentioned by name; otherwise through a team.
+    to_me: bool
+
+
+class MentionPage(BaseModel):
+    items: list[MentionOut]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+
+
+class MentionsRead(BaseModel):
+    ids: list[int] | None = Field(default=None, max_length=500, description="Comment ids; leave out to mark all as read")
 
 
 class DiscussionOut(BaseModel):

@@ -58,7 +58,7 @@ export default function ListEditor({ kind, noun, inUse, renderExtra, maxHeight =
             const text = e.clipboardData.getData('text')
             if (text.includes('\n')) { e.preventDefault(); void addMany(text.split(/\r?\n/)) }
           }} />
-        <Button type="submit" variant="outline" disabled={!name.trim()}><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add</span></Button>
+        <Button type="submit" variant="outline" disabled={!name.trim()}><Plus className="h-4 w-4 sm:mr-1" /><span className="max-sm:sr-only">Add</span></Button>
       </form>
       {items.length > 8 && (
         <div className="relative">

@@ -100,6 +100,8 @@
   /* Shared interaction feel: soft press + smooth colour transitions. */
   .press { @apply transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.98]; }
   .card-hover { @apply transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-lift; }
+  /* A scrolling dialog cuts off anything that moves up or casts a shadow at its edge, so cards there tint instead of lifting. */
+  [role="dialog"] .card-hover:hover { transform: none; box-shadow: none; background-color: hsl(var(--primary) / 0.05); }
   .skeleton { @apply relative overflow-hidden rounded-md bg-gray-100; }
   .skeleton::after { content: ""; @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/50 to-transparent; animation: shimmer 1.4s infinite; }
   .page-enter { @apply animate-page-in; }
@@ -118,3 +120,11 @@
 @keyframes progress-shine { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
 @keyframes progress-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
 @keyframes landing-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+
+/* iOS zooms the whole page when a focused field's text is under 16px. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea {
+    font-size: 16px !important;
+  }
+}

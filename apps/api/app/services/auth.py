@@ -27,7 +27,8 @@ async def _candidates(db: AsyncSession, identifier: str) -> list[User]:
     if "@" not in ident:
         return []
     result = await db.execute(
-        select(User).where(func.lower(User.email) == ident, User.invitation_pending.is_(False))
+        select(User).where(func.lower(User.email) == ident, User.invitation_pending.is_(False),
+                           User.support_for_id.is_(None))
         .order_by(User.last_login.desc().nulls_last(), User.id)
         .with_for_update().options(selectinload(User.roles).selectinload(Role.permissions))
     )
@@ -55,8 +56,8 @@ async def authenticate_user(db: AsyncSession, data: LoginRequest) -> User:
     if not user.is_active:
         raise ForbiddenException("User account is deactivated")
     if user.mfa_secret:
-        from app.services.mfa import verify
-        verify(user, data.otp)
+        from app.services.mfa import verify_limited
+        await verify_limited(db, user, data.otp)
         # A used recovery code or time step is used up on the person's other rows too.
         from app.services.identity import sync_identity
         await sync_identity(db, user, old_hash=user.hashed_password)
@@ -70,8 +71,11 @@ async def login(db: AsyncSession, data: LoginRequest) -> dict:
     return await start_session(db, user, "password")
 
 
-async def start_session(db: AsyncSession, user: User, method: str = "password", lifetime: timedelta | None = None) -> dict:
-    """Issue a new refresh session + token pair (password, passkey, ...)."""
+async def start_session(db: AsyncSession, user: User, method: str = "password", lifetime: timedelta | None = None,
+                        *, proof: str = "password") -> dict:
+    """Issue a new refresh session + token pair. ``method`` is the wording for the activity log;
+    ``proof`` is kept on the session: password or passkey (the person's own), sso (their company's
+    Microsoft tenant vouched for them) or support (a Keepit support visit)."""
     # From here on the request works inside the user's workspace (set first: switching
     # workspace signs into a row the current scope cannot write).
     from app.db.session import set_rls_context
@@ -80,7 +84,7 @@ async def start_session(db: AsyncSession, user: User, method: str = "password", 
     await db.flush()
     await log_audit(db, "login", "auth", user.id, user.email, user_id=user.id, details=f"User logged in ({method})")
     session = AuthSession(
-        id=token_urlsafe(32), user_id=user.id, version=user.session_version,
+        id=token_urlsafe(32), user_id=user.id, version=user.session_version, method=proof,
         expires_at=datetime.now(timezone.utc) + (lifetime or timedelta(days=get_settings().REFRESH_TOKEN_EXPIRE_DAYS)),
     )
     tokens = _session_tokens(user, session)

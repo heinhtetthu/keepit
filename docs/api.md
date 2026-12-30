@@ -39,7 +39,7 @@ Authorization: Bearer <access_token>
 ### Records
 - `GET /api/v1/records/by-type/{type_id}` - List records
 - `POST /api/v1/records/by-type/{type_id}` - Create record
-- `POST /api/v1/records/by-type/{type_id}/bulk` - Create up to 200 records at once: shared `values`, plus one row per record with its holder (all or nothing)
+- `POST /api/v1/records/by-type/{type_id}/bulk` - Create up to 200 records at once: shared `values`, plus one row per record with its holder (all or nothing). The type needs `bulk_add` on
 - `GET /api/v1/records/{id}` - Get record
 - `PUT /api/v1/records/{id}` - Update record
 - `POST /api/v1/records/{id}/archive` - Archive record
@@ -49,6 +49,7 @@ Authorization: Bearer <access_token>
 - `GET /api/v1/people?entity_type=&entity_id=` - People and teams to mention, and who can open the item
 - `GET /api/v1/discussion/{type}/{id}` - Comments and tasks on an `asset`, `employee`, `record` or `document`
 - `POST /api/v1/comments`, `PATCH|DELETE /api/v1/comments/{id}` - Write, edit, delete a comment
+- `GET /api/v1/mentions` (`unread`, `q`), `POST /api/v1/mentions/read` - Comments that mention you or your teams
 - `GET|POST /api/v1/tasks`, `GET /api/v1/tasks/counts`, `PATCH|DELETE /api/v1/tasks/{id}` - Tasks
 - `GET|POST /api/v1/teams`, `PUT|DELETE /api/v1/teams/{id}` - Teams (writes need `user.edit`)
 

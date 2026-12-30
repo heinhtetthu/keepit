@@ -1,5 +1,26 @@
-import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CSSProperties, ReactNode, RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import BottomSheet, { useIsPhone } from './sheet'
+
+/** Slides an open panel sideways when it would run off a narrow screen. */
+export function useKeepOnScreen(panel: RefObject<HTMLElement>, open: boolean) {
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const el = panel.current
+      const host = el?.offsetParent
+      if (!el || !host) return
+      // offsetLeft ignores the opening animation, unlike the panel's own rectangle.
+      const left = host.getBoundingClientRect().left + el.offsetLeft
+      const over = left + el.offsetWidth - (document.documentElement.clientWidth - 8)
+      const shift = left < 8 ? 8 - left : over > 0 ? -Math.min(over, left - 8) : 0
+      el.style.translate = shift ? `${shift}px 0` : ''
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [panel, open])
+}
 
 interface PopoverProps {
   trigger: ReactNode
@@ -7,11 +28,17 @@ interface PopoverProps {
   align?: 'left' | 'right'
   panelClassName?: string
   className?: string
+  /** Heading when it opens as a bottom sheet on phones. */
+  title?: string
 }
 
-export default function Popover({ trigger, children, align = 'left', panelClassName, className }: PopoverProps) {
+/** A panel next to its button; on phones it comes up from the bottom. */
+export default function Popover({ trigger, children, align = 'left', panelClassName, className, title }: PopoverProps) {
   const [open, setOpen] = useState(false)
+  const phone = useIsPhone()
   const rootRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  useKeepOnScreen(panelRef, open)
   // Room left below the trigger, so tall panels can cap their height and keep their buttons on screen.
   const [room, setRoom] = useState<number>()
   useLayoutEffect(() => {
@@ -28,7 +55,7 @@ export default function Popover({ trigger, children, align = 'left', panelClassN
   }, [open])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || phone) return
     const onClick = (e: MouseEvent) => {
       const target = e.target as Element
       // Dropdowns render their lists in a portal; clicks there belong to this popover.
@@ -46,14 +73,16 @@ export default function Popover({ trigger, children, align = 'left', panelClassN
       document.removeEventListener('mousedown', onClick, true)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, phone])
 
+  const content = typeof children === 'function' ? children(() => setOpen(false)) : children
   return (
     <div ref={rootRef} className={cn('relative', className)}>
       <div onClick={() => setOpen((o) => !o)} className="cursor-pointer">{trigger}</div>
-      {open && (
-        <div style={room ? ({ '--popover-room': `${room}px` } as CSSProperties) : undefined} className={cn('absolute z-40 mt-1.5 animate-pop-in rounded-xl border bg-white shadow-pop', align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left', panelClassName)}>
-          {typeof children === 'function' ? children(() => setOpen(false)) : children}
+      {open && phone && <BottomSheet title={title} onClose={() => setOpen(false)}><div className={cn(panelClassName, 'max-h-none w-full max-w-none overflow-visible')}>{content}</div></BottomSheet>}
+      {open && !phone && (
+        <div ref={panelRef} style={room ? ({ '--popover-room': `${room}px` } as CSSProperties) : undefined} className={cn('absolute z-40 mt-1.5 animate-pop-in rounded-xl border bg-white shadow-pop', align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left', panelClassName)}>
+          {content}
         </div>
       )}
     </div>

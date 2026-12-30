@@ -2,6 +2,7 @@ import { ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import BottomSheet, { useIsPhone } from './sheet'
 
 export interface MenuItem {
   label: string
@@ -12,16 +13,18 @@ export interface MenuItem {
   divider?: boolean
 }
 
-/** "⋯" row menu rendered in a portal so table scroll containers never clip it. */
+/** "⋯" row menu rendered in a portal so table scroll containers never clip it.
+    On phones it comes up from the bottom. */
 export default function RowMenu({ items, label = 'Actions' }: { items: MenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false)
+  const phone = useIsPhone()
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const visible = items.filter((i) => !i.hidden)
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open || phone) return
     const place = () => {
       if (!btn.current) return
       const r = btn.current.getBoundingClientRect()
@@ -45,9 +48,25 @@ export default function RowMenu({ items, label = 'Actions' }: { items: MenuItem[
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, phone])
 
   if (!visible.length) return null
+  const list = visible.map((item) => (
+            <div key={item.label}>
+              {item.divider && <div className="my-1 h-px bg-gray-100" />}
+              <button
+                role="menuitem"
+                onClick={() => { setOpen(false); item.onSelect() }}
+                className={cn(
+                  'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors max-sm:py-3 max-sm:text-[15px]',
+                  item.danger ? 'text-red-600 hover:bg-red-50' : 'text-gray-700 hover:bg-gray-100',
+                )}
+              >
+                <span className="h-4 w-4 shrink-0 [&>svg]:h-4 [&>svg]:w-4">{item.icon}</span>
+                {item.label}
+              </button>
+            </div>
+          ))
   return (
     <>
       <button
@@ -60,7 +79,8 @@ export default function RowMenu({ items, label = 'Actions' }: { items: MenuItem[
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
-      {open && createPortal(
+      {open && phone && <BottomSheet label={label} onClose={() => setOpen(false)}><div role="menu">{list}</div></BottomSheet>}
+      {open && !phone && createPortal(
         <div
           ref={panel}
           role="menu"
@@ -68,22 +88,7 @@ export default function RowMenu({ items, label = 'Actions' }: { items: MenuItem[
           style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden' }}
           onClick={(e) => e.stopPropagation()}
         >
-          {visible.map((item) => (
-            <div key={item.label}>
-              {item.divider && <div className="my-1 h-px bg-gray-100" />}
-              <button
-                role="menuitem"
-                onClick={() => { setOpen(false); item.onSelect() }}
-                className={cn(
-                  'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-left transition-colors',
-                  item.danger ? 'text-red-600 hover:bg-red-50' : 'text-gray-700 hover:bg-gray-100',
-                )}
-              >
-                <span className="h-4 w-4 shrink-0 [&>svg]:h-4 [&>svg]:w-4">{item.icon}</span>
-                {item.label}
-              </button>
-            </div>
-          ))}
+          {list}
         </div>,
         document.body,
       )}

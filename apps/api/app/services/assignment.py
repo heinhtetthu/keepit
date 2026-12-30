@@ -14,7 +14,8 @@ from app.models.employee import Employee
 from app.models.record import Record, RecordValue
 from app.models.record_type import RecordType, RecordField
 from app.schemas.assignment import AssignmentCreate, AssignmentUpdate, BulkAssignRequest, SwapRequest, ReleaseRequest
-from app.services.audit import log_audit
+from app.services.audit import AuditBatch, log_audit
+from app.services.validation import COST_NAMES
 
 UNASSIGNED = "Unassigned"
 
@@ -22,7 +23,6 @@ UNASSIGNED = "Unassigned"
 # when it predates the dedicated employee / business_unit field types.
 ASSIGNEE_NAMES = {"Assigned To", "Assignee", "Holder", "User"}
 BU_NAMES = {"Business Unit", "BU"}
-COST_NAMES = {"Cost", "Seat Cost", "Seat Cost (Monthly)"}
 CURRENCY_NAMES = {"Currency"}
 PRODUCT_NAMES = {"Product Name", "Product", "License Plan", "Plan"}
 
@@ -73,6 +73,18 @@ async def _get_record(db: AsyncSession, record_id: int) -> Record:
     return row
 
 
+async def _get_records(db: AsyncSession, record_ids: list[int]) -> dict[int, Record]:
+    """Several records at once, locked in id order so two bulk changes cannot deadlock."""
+    ids = sorted(set(record_ids))
+    rows = {r.id: r for r in (await db.execute(
+        select(Record).where(Record.id.in_(ids), Record.deleted_at.is_(None)).order_by(Record.id)
+        .with_for_update().execution_options(populate_existing=True).options(selectinload(Record.values))
+    )).scalars()}
+    if len(rows) != len(ids):
+        raise NotFoundException("Record not found")
+    return rows
+
+
 async def _get_type(db: AsyncSession, type_id: int) -> RecordType:
     return (await db.execute(
         select(RecordType).where(RecordType.id == type_id)
@@ -90,18 +102,16 @@ def _values_by_field(record: Record, record_type: RecordType | None = None) -> d
     return out
 
 
-async def _set_field(db: AsyncSession, record_id: int, field: RecordField, value: Any) -> None:
-    """Store `value` in the record's cell for `field`; None clears the cell."""
-    rv = (await db.execute(
-        select(RecordValue).where(RecordValue.record_id == record_id, RecordValue.field_id == field.id)
-    )).scalar_one_or_none()
+def _set_field(record: Record, field: RecordField, value: Any) -> None:
+    """Store `value` in the record's cell for `field`; None clears the cell. The record's values are loaded with it."""
+    rv = next((v for v in record.values if v.field_id == field.id), None)
     if value in (None, ""):
         if rv is not None:
-            await db.delete(rv)
+            record.values.remove(rv)  # delete-orphan
     elif rv is not None:
         rv.value = {"value": value}
     else:
-        db.add(RecordValue(record_id=record_id, field_id=field.id, value={"value": value}))
+        record.values.append(RecordValue(field_id=field.id, value={"value": value}))
 
 
 def _to_float(raw: Any) -> float | None:
@@ -163,6 +173,16 @@ def _baseline_entry(record, record_type):
     )
 
 
+async def _latest_for(db: AsyncSession, records: list[Record], types: dict[int, RecordType]) -> dict[int, RecordAssignment]:
+    """Current holder entry of each record, adding the first entry where there is none."""
+    latest = await _latest_many(db, [r.id for r in records])
+    new = [_baseline_entry(r, types[r.record_type_id]) for r in records if r.id not in latest]
+    if new:
+        db.add_all(new)
+        await db.flush()
+    return latest | {e.record_id: e for e in new}
+
+
 async def ensure_baselines_for_type(db: AsyncSession, record_type: RecordType) -> int:
     created = cursor = 0
     while True:
@@ -188,6 +208,17 @@ async def _latest(db: AsyncSession, record_id: int) -> RecordAssignment | None:
     )).scalar_one_or_none()
 
 
+async def _latest_many(db: AsyncSession, record_ids: list[int]) -> dict[int, RecordAssignment]:
+    """The newest entry of each record, in one query."""
+    if not record_ids:
+        return {}
+    rows = (await db.execute(
+        select(RecordAssignment).where(RecordAssignment.record_id.in_(record_ids)).distinct(RecordAssignment.record_id)
+        .order_by(RecordAssignment.record_id, RecordAssignment.effective_date.desc(), RecordAssignment.id.desc())
+    )).scalars()
+    return {e.record_id: e for e in rows}
+
+
 async def list_assignments(db: AsyncSession, record_id: int) -> list[dict[str, Any]]:
     record = await _get_record(db, record_id)
     record_type = await _get_type(db, record.record_type_id)
@@ -200,21 +231,40 @@ async def list_assignments(db: AsyncSession, record_id: int) -> list[dict[str, A
     return [_serialize(ea) for ea in rows]
 
 
-async def _follow_name(db: AsyncSession, record: Record, record_type: RecordType, holder: str | None) -> None:
+async def _names_in(db: AsyncSession, type_ids, leave_out: list[int] | None = None) -> dict[int, set[str]]:
+    """Record names per type (Trash included, they are unique too), for jobs that rename many seats."""
+    out: dict[int, set[str]] = {tid: set() for tid in type_ids}
+    q = select(Record.record_type_id, Record.name).where(Record.record_type_id.in_(out))
+    if leave_out:
+        q = q.where(Record.id.not_in(leave_out))
+    for tid, name in (await db.execute(q)).all():
+        out[tid].add(name)
+    return out
+
+
+async def _follow_name(db: AsyncSession, record: Record, record_type: RecordType, holder: str | None,
+                       names: set[str] | None = None) -> None:
     """Keep '{Product} - {Holder}' names current; custom names are left alone.
 
     Record names are unique per type, so a clash (two unassigned seats of the
-    same product) gets the record id appended.
+    same product) gets the record id appended. `names`: the type's names when many
+    seats change together (see _names_in).
     """
     product_f = _find_field(PRODUCT_NAMES, record_type)
     product = _values_by_field(record, record_type).get(product_f.slug) if product_f else None
     if not product or not record.name.startswith(f"{product} - "):
         return
     base = f"{product} - {holder or UNASSIGNED}"[:480]
-    taken = (await db.execute(select(Record.id).where(
-        Record.record_type_id == record.record_type_id, Record.name == base, Record.id != record.id,
-    ).limit(1))).scalar_one_or_none()
+    if names is None:
+        taken = (await db.execute(select(Record.id).where(
+            Record.record_type_id == record.record_type_id, Record.name == base, Record.id != record.id,
+        ).limit(1))).scalar_one_or_none() is not None
+    else:
+        names.discard(record.name)
+        taken = base in names
     record.name = f"{base} #{record.id}" if taken else base
+    if names is not None:
+        names.add(record.name)
 
 
 async def _employee_for(db: AsyncSession, employee_id: int | None, name: str | None) -> Employee | None:
@@ -234,12 +284,13 @@ async def _assign(
     db: AsyncSession, record: Record, record_type: RecordType, *,
     employee: Employee | None, holder: str | None, business_unit: str | None,
     effective: date, reason: str | None, notes: str | None, user_id: int | None,
-    cost: float | None = None, currency: str | None = None,
+    cost: float | None = None, currency: str | None = None, names: set[str] | None = None,
 ) -> RecordAssignment:
     """Move a seat to `holder` (None = unassigned) and append a history entry.
 
     The record's current-state fields (assignee, email, BU, cost) follow the
-    change so lists, filters and exports stay correct.
+    change so lists, filters and exports stay correct. With `names` (one of many,
+    see _names_in) the caller saves everything together.
     """
     vals = _values_by_field(record, record_type)
     assignee_f = _assignee_field(record_type)
@@ -254,16 +305,16 @@ async def _assign(
         business_unit = str(vals.get(bu_f.slug))  # seat stays charged to its unit
 
     if assignee_f is not None:
-        await _set_field(db, record.id, assignee_f, holder)
+        _set_field(record, assignee_f, holder)
     if email_f is not None:
-        await _set_field(db, record.id, email_f, employee.email if employee and employee.email else None)
+        _set_field(record, email_f, employee.email if employee and employee.email else None)
     if bu_f is not None and business_unit is not None:
-        await _set_field(db, record.id, bu_f, business_unit)
+        _set_field(record, bu_f, business_unit)
     if cost_f is not None and cost is not None:
-        await _set_field(db, record.id, cost_f, cost)
+        _set_field(record, cost_f, cost)
     if currency_f is not None and currency:
-        await _set_field(db, record.id, currency_f, currency)
-    await _follow_name(db, record, record_type, holder)
+        _set_field(record, currency_f, currency)
+    await _follow_name(db, record, record_type, holder, names)
 
     entry = RecordAssignment(
         record_id=record.id,
@@ -279,7 +330,8 @@ async def _assign(
     )
     record.updated_at = datetime.now(timezone.utc)
     db.add(entry)
-    await db.flush()
+    if names is None:
+        await db.flush()
     return entry
 
 
@@ -409,9 +461,10 @@ async def holdings_for_employee(db: AsyncSession, employee: Employee, allowed: l
         records = (await db.execute(select(Record).where(
             Record.id.in_(ids), Record.deleted_at.is_(None), Record.archived.is_(False),
         ).order_by(Record.name).options(selectinload(Record.values)))).scalars().all()
+        newest = await _latest_many(db, [r.id for r in records])
         for r in records:
             vals = _values_by_field(r, rt)
-            latest = await _latest(db, r.id)
+            latest = newest.get(r.id)
             out.append({
                 "record_id": r.id, "name": r.name, "record_type_id": rt.id,
                 "record_type_name": rt.name, "record_type_slug": rt.slug,
@@ -429,16 +482,17 @@ async def release_employee(db: AsyncSession, employee_id: int, data: ReleaseRequ
         raise NotFoundException("Employee not found")
     eff = datetime.strptime(data.effective_date, "%Y-%m-%d").date()
     released: list[int] = []
-    for holding in await holdings_for_employee(db, employee, allowed):
-        record = await _get_record(db, holding["record_id"])
-        record_type = await _get_type(db, record.record_type_id)
-        await ensure_baseline(db, record, record_type)
-        latest = await _latest(db, record.id)
+    records = await _get_records(db, [h["record_id"] for h in await holdings_for_employee(db, employee, allowed)])
+    types = {tid: await _get_type(db, tid) for tid in {r.record_type_id for r in records.values()}}
+    newest = await _latest_for(db, list(records.values()), types)
+    names = await _names_in(db, types)
+    for record in records.values():
+        record_type, latest = types[record.record_type_id], newest.get(record.id)
         # Never rewrite history: keep the later date when the seat moved after `eff`.
         effective = max(eff, latest.effective_date) if latest else eff
         await _assign(db, record, record_type, employee=None, holder=None, business_unit=None,
                       effective=effective, reason=data.reason, notes=f"Released from {employee.name}",
-                      user_id=user_id)
+                      user_id=user_id, names=names[record.record_type_id])
         released.append(record.id)
     if data.deactivate and employee.active:
         employee.active = False
@@ -461,22 +515,22 @@ async def bulk_assign(db: AsyncSession, data: BulkAssignRequest, user_id: int | 
     if len(set(ids)) != len(ids):
         raise ValidationException("Each seat can appear only once")
     eff = datetime.strptime(data.effective_date, "%Y-%m-%d").date()
-    records = {rid: await _get_record(db, rid) for rid in sorted(ids)}  # id order: no deadlocks
-    types: dict[int, RecordType] = {}
+    records = await _get_records(db, ids)
+    types = {tid: await _get_type(db, tid) for tid in {r.record_type_id for r in records.values()}}
+    for rt in types.values():
+        await ensure_tracked(db, rt)
+    newest = await _latest_for(db, list(records.values()), types)
+    wanted = {i.employee_id for i in data.items if i.employee_id is not None and not i.unassign}
+    people = {e.id: e for e in (await db.execute(select(Employee).where(Employee.id.in_(wanted)))).scalars()} if wanted else {}
     plan = []
     for item in data.items:
         record = records[item.record_id]
-        if record.record_type_id not in types:
-            types[record.record_type_id] = await _get_type(db, record.record_type_id)
-            await ensure_tracked(db, types[record.record_type_id])
-        rt = types[record.record_type_id]
-        await ensure_baseline(db, record, rt)
-        latest = await _latest(db, record.id)
+        rt, latest = types[record.record_type_id], newest.get(record.id)
         _check_date(eff, latest)
         if item.unassign:
             employee, holder = None, None
         else:
-            employee = await _employee_for(db, item.employee_id, item.employee_name)
+            employee = people.get(item.employee_id) or await _employee_for(db, item.employee_id, item.employee_name)
             holder = employee.name if employee else (item.employee_name or "").strip()
             if not holder or holder == UNASSIGNED:
                 raise ValidationException(f"Pick a person for {record.name}, or unassign it")
@@ -489,17 +543,18 @@ async def bulk_assign(db: AsyncSession, data: BulkAssignRequest, user_id: int | 
     for record, *_ in plan:
         record.name = f"{record.name[:480]}{suffix}"
     await db.flush()
-    changed = []
+    changed, audits = [], AuditBatch()
+    names = await _names_in(db, types, leave_out=[r.id for r, *_ in plan])  # these are being renamed
     for record, rt, employee, holder, bu in plan:
         await _assign(db, record, rt, employee=employee, holder=holder, business_unit=bu, effective=eff,
                       reason=data.reason or ("Unassigned" if holder is None else "Reassigned"),
-                      notes=data.notes, user_id=user_id)
+                      notes=data.notes, user_id=user_id, names=names[rt.id])
         changed.append(record)
     for record in changed:
         record.name = record.name.removesuffix(suffix)
-        await log_audit(db, "assignment.bulk", "record", record.id, record.name, user_id=user_id,
-                        details=f"Bulk change effective {eff.isoformat()}")
-    await db.flush()
+        audits.add("assignment.bulk", "record", record.id, record.name, user_id=user_id,
+                   details=f"Bulk change effective {eff.isoformat()}")
+    await audits.write(db)
     return {"changed": len(changed), "skipped": len(data.items) - len(changed)}
 
 
@@ -513,15 +568,15 @@ async def _resync_from_latest(db: AsyncSession, record: Record, record_type: Rec
     assignee_f, email_f, bu_f = _assignee_field(record_type), _email_field(record_type), _bu_field(record_type)
     cost_f, currency_f = _find_field(COST_NAMES, record_type), _find_field(CURRENCY_NAMES, record_type)
     if assignee_f is not None:
-        await _set_field(db, record.id, assignee_f, holder)
+        _set_field(record, assignee_f, holder)
     if email_f is not None and (employee is not None or holder is None):
-        await _set_field(db, record.id, email_f, employee.email if employee else None)
+        _set_field(record, email_f, employee.email if employee else None)
     if bu_f is not None and latest.business_unit is not None:
-        await _set_field(db, record.id, bu_f, latest.business_unit)
+        _set_field(record, bu_f, latest.business_unit)
     if cost_f is not None and latest.cost is not None:
-        await _set_field(db, record.id, cost_f, float(latest.cost))
+        _set_field(record, cost_f, float(latest.cost))
     if currency_f is not None and latest.currency:
-        await _set_field(db, record.id, currency_f, latest.currency)
+        _set_field(record, currency_f, latest.currency)
     await _follow_name(db, record, record_type, holder)
 
 

@@ -116,10 +116,17 @@ async def usage(db: AsyncSession, workspace_id: int) -> dict[str, int]:
     }
 
 
+async def lock_workspace(db: AsyncSession, workspace_id: int) -> None:
+    """One at a time per workspace until this transaction ends, so two requests sent together
+    cannot both pass a check that only one of them should."""
+    await db.execute(select(func.pg_advisory_xact_lock(7301, workspace_id)))
+
+
 async def ensure_room(db: AsyncSession, workspace_id: int, limit: str, adding: int = 1) -> None:
     """Refuse to add ``adding`` more of something when Free's limit would be passed."""
     if effective_plan(await workspace_of(db, workspace_id)) == PRO:
         return
+    await lock_workspace(db, workspace_id)
     cap = (await free_limits(db))[limit]
     used = (await usage(db, workspace_id))[limit]
     if used + adding > cap:
@@ -157,6 +164,7 @@ async def ensure_within(db: AsyncSession, workspace_id: int, limit: str) -> None
     if effective_plan(await workspace_of(db, workspace_id)) == PRO:
         return
     await db.flush()
+    await lock_workspace(db, workspace_id)
     cap = (await free_limits(db))[limit]
     used = (await usage(db, workspace_id))[limit]
     if used > cap:

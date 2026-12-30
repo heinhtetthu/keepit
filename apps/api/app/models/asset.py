@@ -17,6 +17,10 @@ class Asset(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "assets"
     __table_args__ = (
         legacy_unique("assets"),
+        # Lists start from (workspace, sort column); see _name_workspace in app/db/session.py.
+        Index("ix_assets_ws_created", "workspace_id", text("created_at DESC NULLS LAST"), text("id DESC")),
+        Index("ix_assets_ws_serial", "workspace_id", text("lower(serial_number)")),
+        Index("ix_assets_ws_trash", "workspace_id", "deleted_at", postgresql_where=text("deleted_at IS NOT NULL")),
         Index("ix_assets_live_type", "asset_type", "id", postgresql_where=text("deleted_at IS NULL")),
         Index("ix_assets_search_trgm", text("(coalesce(brand,'') || ' ' || coalesce(model,'') || ' ' || coalesce(serial_number,''))"
                                             " gin_trgm_ops"), postgresql_using="gin"),
@@ -72,7 +76,8 @@ class AssetAssignment(Base, _AssetChild):
 
 class AssetRepair(Base, _AssetChild):
     __tablename__ = "asset_repairs"
-    __table_args__ = (legacy_unique("asset_repairs"),)
+    __table_args__ = (legacy_unique("asset_repairs"),
+                      Index("ix_asset_repairs_ws_date", "workspace_id", text("repair_date DESC NULLS LAST"), text("id DESC")))
 
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True)
     repair_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
@@ -87,7 +92,8 @@ class AssetRepair(Base, _AssetChild):
 
 class AssetMaintenance(Base, _AssetChild):
     __tablename__ = "asset_maintenance"
-    __table_args__ = (legacy_unique("asset_maintenance"),)
+    __table_args__ = (legacy_unique("asset_maintenance"),
+                      Index("ix_asset_maintenance_ws_date", "workspace_id", text("maintenance_date DESC NULLS LAST"), text("id DESC")))
 
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True)
     maintenance_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
@@ -104,6 +110,7 @@ class AssetBorrow(Base, _AssetChild):
     __tablename__ = "asset_borrows"
     __table_args__ = (
         legacy_unique("asset_borrows"),
+        Index("ix_asset_borrows_ws_date", "workspace_id", text("borrowed_date DESC NULLS LAST"), text("id DESC")),
         Index("ix_asset_borrows_open", "expected_return_date", postgresql_where=text("returned_date IS NULL AND deleted_at IS NULL")),
     )
 

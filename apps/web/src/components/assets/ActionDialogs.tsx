@@ -1,3 +1,4 @@
+import CurrencyInput from '@/components/CurrencyInput'
 import { isRepairVendor } from '@/lib/vendors'
 import { useMemo, useState } from 'react'
 import {
@@ -44,7 +45,7 @@ export function RepairDialog({ asset, repair, onClose }: { asset: Pick<Asset, 'i
   const repairVendors = (ref?.vendor ?? []).filter(isRepairVendor)
   const [f, setF] = useState({
     repair_date: repair?.repair_date ?? todayISO(), issue: repair?.issue ?? '', status: repair?.status ?? 'In Progress',
-    cost: repair?.cost ?? '', currency: repair?.currency ?? '', vendor: repair?.vendor ?? '', warranty: repair?.warranty ?? '', notes: repair?.notes ?? '',
+    cost: repair?.cost ?? '', currency: (repair?.currency ?? null) as string | null, vendor: repair?.vendor ?? '', warranty: repair?.warranty ?? '', notes: repair?.notes ?? '',
   })
   const m = useAssetMutation((a, _: void) => {
     const body = { ...f, cost: f.cost || null, currency: f.currency || (f.cost ? cur?.default_currency : null), vendor: f.vendor || null,
@@ -74,7 +75,7 @@ export function RepairDialog({ asset, repair, onClose }: { asset: Pick<Asset, 'i
           <ListPicker kind="vendor" noun="repair shop" value={f.vendor} onChange={(v) => setF({ ...f, vendor: v ?? '' })} placeholder="Repair shop"
             filter={isRepairVendor} newMeta={{ roles: ['repair_shop'] }} />
         </Field>
-        <Field label="Cost"><div className="flex gap-2"><Input type="number" min="0" step="0.01" value={f.cost ?? ''} onChange={(e) => setF({ ...f, cost: e.target.value })} /><Input className="w-24" placeholder={cur?.default_currency} value={f.currency ?? ''} onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} /></div></Field>
+        <Field label="Cost"><div className="flex gap-2"><Input type="number" min="0" step="0.01" value={f.cost ?? ''} onChange={(e) => setF({ ...f, cost: e.target.value })} /><CurrencyInput value={f.currency} onChange={(v) => setF({ ...f, currency: v })} /></div></Field>
         <Field label="Repair warranty"><Input value={f.warranty ?? ''} onChange={(e) => setF({ ...f, warranty: e.target.value })} placeholder="e.g. 30 days" /></Field>
         <Field label="Notes"><Input value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       </div>

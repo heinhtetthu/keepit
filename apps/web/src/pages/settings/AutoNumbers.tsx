@@ -56,7 +56,7 @@ export default function AutoNumbers() {
                   </td>
                   <td className="hidden px-3 py-2.5 font-mono text-xs text-gray-500 sm:table-cell">{s?.format || ''}</td>
                   <td className="px-5 py-2.5 text-right">
-                    <Button size="sm" variant="outline" onClick={() => setEditing(t)}>{s ? <><Pencil className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Edit</span></> : 'Set up'}</Button>
+                    <Button size="sm" variant="outline" onClick={() => setEditing(t)}>{s ? <><Pencil className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Edit</span></> : 'Set up'}</Button>
                   </td>
                 </tr>
               )

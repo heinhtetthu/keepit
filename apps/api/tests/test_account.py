@@ -25,9 +25,12 @@ async def test_password_reset_flow(client, monkeypatch):
     assert bad.status_code == 400
     ok = await client.post("/api/v1/auth/password-reset/confirm", json={"token": token, "password": "new-password-123"})
     assert ok.status_code == 200
+    # the same form sent twice (double click) is not an error
+    twice = await client.post("/api/v1/auth/password-reset/confirm", json={"token": token, "password": "new-password-123"})
+    assert twice.status_code == 200 and twice.json()["message"].startswith("Password updated")
     # token is single use, old sessions are revoked, new password works
     again = await client.post("/api/v1/auth/password-reset/confirm", json={"token": token, "password": "other-password-123"})
-    assert again.status_code == 400
+    assert again.status_code == 400 and "already used" in again.text
     assert (await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {old}"})).status_code == 401
     assert (await _login(client, "new-password-123")).status_code == 200
 

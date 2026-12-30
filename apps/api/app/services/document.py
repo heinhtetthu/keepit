@@ -17,6 +17,7 @@ from app.models.record import Record
 from app.models.user import User
 from app.schemas.document import DocumentLinkIn, DocumentUpdate
 from app.services.audit import log_audit
+from app.services.plans import ensure_room
 from app.services.documents.storage import get_storage, new_key
 from app.services.documents.validation import INLINE_PREVIEWABLE, extension, validate_upload
 
@@ -36,11 +37,7 @@ def _clean_tags(tags: list[str] | None) -> list[str]:
     return out[:30]
 
 
-async def _entity_label(db: AsyncSession, entity_type: str, entity_id: int) -> str | None:
-    model = ENTITY_MODELS[entity_type]
-    obj = await db.get(model, entity_id)
-    if obj is None:
-        return None
+def _label(obj: Any) -> str:
     if isinstance(obj, Asset):
         return obj.display_name
     if isinstance(obj, AssetBorrow):
@@ -48,17 +45,33 @@ async def _entity_label(db: AsyncSession, entity_type: str, entity_id: int) -> s
     return obj.name
 
 
-async def serialize(db: AsyncSession, doc: Document, with_labels: bool = True) -> dict[str, Any]:
-    links = []
-    for link in doc.links:
-        label = await _entity_label(db, link.entity_type, link.entity_id) if with_labels else None
-        links.append({"id": link.id, "entity_type": link.entity_type, "entity_id": link.entity_id, "label": label})
-    uploader = await db.get(User, doc.uploaded_by) if doc.uploaded_by else None
-    return {**{c: getattr(doc, c) for c in ("id", "title", "description", "category", "tags", "reference_number",
-                                            "expiry_date", "file_name", "mime_type", "size_bytes", "uploaded_by",
-                                            "created_at", "updated_at")},
-            "uploaded_by_name": uploader.name if uploader else None,
-            "previewable": doc.mime_type in INLINE_PREVIEWABLE, "links": links}
+async def _link_labels(db: AsyncSession, docs: list[Document]) -> dict[tuple[str, int], str]:
+    """Names of everything the documents are linked to, one query per kind. Items the caller may not see have no name."""
+    ids: dict[str, set[int]] = {}
+    for link in (lk for d in docs for lk in d.links):
+        ids.setdefault(link.entity_type, set()).add(link.entity_id)
+    out: dict[tuple[str, int], str] = {}
+    for kind, wanted in ids.items():
+        model = ENTITY_MODELS[kind]
+        for obj in (await db.execute(select(model).where(model.id.in_(wanted)))).unique().scalars():
+            out[kind, obj.id] = _label(obj)
+    return out
+
+
+async def serialize_many(db: AsyncSession, docs: list[Document]) -> list[dict[str, Any]]:
+    labels = await _link_labels(db, docs)
+    uploader_ids = {d.uploaded_by for d in docs if d.uploaded_by}
+    uploaders = dict((await db.execute(select(User.id, User.name).where(User.id.in_(uploader_ids)))).tuples().all()) if uploader_ids else {}
+    return [{**{c: getattr(d, c) for c in ("id", "title", "description", "category", "tags", "reference_number",
+                                           "expiry_date", "file_name", "mime_type", "size_bytes", "uploaded_by",
+                                           "created_at", "updated_at")},
+             "uploaded_by_name": uploaders.get(d.uploaded_by), "previewable": d.mime_type in INLINE_PREVIEWABLE,
+             "links": [{"id": lk.id, "entity_type": lk.entity_type, "entity_id": lk.entity_id,
+                        "label": labels.get((lk.entity_type, lk.entity_id))} for lk in d.links]} for d in docs]
+
+
+async def serialize(db: AsyncSession, doc: Document) -> dict[str, Any]:
+    return (await serialize_many(db, [doc]))[0]
 
 
 async def get_document(db: AsyncSession, doc_id: int, include_deleted: bool = False) -> Document:
@@ -68,9 +81,16 @@ async def get_document(db: AsyncSession, doc_id: int, include_deleted: bool = Fa
     return doc
 
 
-async def _ensure_entity(db: AsyncSession, link: DocumentLinkIn) -> None:
-    if await db.get(ENTITY_MODELS[link.entity_type], link.entity_id) is None:
-        raise NotFoundException(f"{link.entity_type.capitalize()} {link.entity_id} not found")
+async def _ensure_entities(db: AsyncSession, links: list[DocumentLinkIn]) -> None:
+    """Everything a document is about to be linked to exists and is visible to the caller: one query per kind."""
+    ids: dict[str, set[int]] = {}
+    for link in links:
+        ids.setdefault(link.entity_type, set()).add(link.entity_id)
+    for kind, wanted in ids.items():
+        model = ENTITY_MODELS[kind]
+        missing = wanted - set((await db.execute(select(model.id).where(model.id.in_(wanted)))).scalars())
+        if missing:
+            raise NotFoundException(f"{kind.capitalize()} {min(missing)} not found")
 
 
 async def upload(db: AsyncSession, *, file_name: str, content_type: str | None, data: bytes, title: str | None,
@@ -81,8 +101,7 @@ async def upload(db: AsyncSession, *, file_name: str, content_type: str | None, 
     err, mime = validate_upload(file_name, content_type, data, get_settings().MAX_DOCUMENT_BYTES)
     if err:
         raise ValidationException(err)
-    for link in links:
-        await _ensure_entity(db, link)
+    await _ensure_entities(db, links)
     key = new_key(extension(file_name))
     await get_storage().put(key, data, mime)
     doc = Document(title=(title or file_name).strip()[:255], description=description, category=category,
@@ -183,7 +202,7 @@ async def list_documents(db: AsyncSession, *, q: str | None = None, category: st
     direction = col.asc().nulls_last() if order == "asc" else col.desc().nulls_last()
     rows = (await db.execute(stmt.order_by(direction, Document.id.desc())
                              .offset((page - 1) * page_size).limit(page_size))).scalars().all()
-    return {"items": [await serialize(db, d, with_labels=False) for d in rows], "page": page, "page_size": page_size,
+    return {"items": await serialize_many(db, list(rows)), "page": page, "page_size": page_size,
             "total": total, "total_pages": max(1, ceil(total / page_size))}
 
 
@@ -213,12 +232,23 @@ async def documents_for_entity(db: AsyncSession, entity_type: str, entity_id: in
 async def update(db: AsyncSession, doc_id: int, data: DocumentUpdate, user_id: int) -> Document:
     doc = await get_document(db, doc_id)
     changes = data.model_dump(exclude_unset=True)
+    links = changes.pop("links", None)
     if "category" in changes and changes["category"] not in DOCUMENT_CATEGORIES:
         raise ValidationException("Unknown category")
     if "tags" in changes:
         changes["tags"] = _clean_tags(changes["tags"])
     for k, v in changes.items():
         setattr(doc, k, v)
+    if links is not None:
+        # The whole set at once: keep what stays, check and add what is new, drop the rest.
+        wanted = {(lk["entity_type"], lk["entity_id"]) for lk in links}
+        have = {(lk.entity_type, lk.entity_id) for lk in doc.links}
+        new = sorted(wanted - have)
+        await _ensure_entities(db, [DocumentLinkIn(entity_type=kind, entity_id=eid) for kind, eid in new])
+        for kind, eid in new:
+            doc.links.append(DocumentLink(entity_type=kind, entity_id=eid))
+        for lk in [x for x in doc.links if (x.entity_type, x.entity_id) not in wanted]:
+            doc.links.remove(lk)
     await db.flush()
     await log_audit(db, "document.update", "document", doc.id, doc.title, new_values=data.model_dump(mode="json", exclude_unset=True), user_id=user_id)
     await db.refresh(doc)
@@ -227,7 +257,7 @@ async def update(db: AsyncSession, doc_id: int, data: DocumentUpdate, user_id: i
 
 async def add_link(db: AsyncSession, doc_id: int, link: DocumentLinkIn, user_id: int) -> Document:
     doc = await get_document(db, doc_id)
-    await _ensure_entity(db, link)
+    await _ensure_entities(db, [link])
     if any(lk.entity_type == link.entity_type and lk.entity_id == link.entity_id for lk in doc.links):
         raise ConflictException("Already linked")
     doc.links.append(DocumentLink(entity_type=link.entity_type, entity_id=link.entity_id))
@@ -256,8 +286,11 @@ async def soft_delete(db: AsyncSession, doc_id: int, user_id: int) -> None:
 
 async def restore(db: AsyncSession, doc_id: int, user_id: int) -> Document:
     doc = await get_document(db, doc_id, include_deleted=True)
+    if doc.deleted_at is not None:
+        await ensure_room(db, doc.workspace_id, "documents")
     doc.deleted_at = None
     await log_audit(db, "document.restore", "document", doc.id, doc.title, user_id=user_id)
+    await db.refresh(doc)  # updated_at is set by the database
     return doc
 
 

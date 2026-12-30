@@ -64,9 +64,10 @@ and paginated; no automatic audit purge is enabled.
 
 ## Recovery and report limits
 
-Delete moves records to Trash. Restore keeps their values and history. Archived
+Delete moves records, assets, documents and borrow entries to Trash (`GET /api/v1/trash`,
+shown under Audit log › Trash). Restore keeps their values and history; on Free it needs room under the plan's limit. Archived
 records remain in their type's Include archived view. A System Admin can
-delete a trashed record permanently right away (set `DELETED_RECORD_RETENTION_DAYS`
+delete a trashed record (records only) permanently right away (set `DELETED_RECORD_RETENTION_DAYS`
 to require a waiting period). It needs the record name, password, authenticator
 code if enabled, and a restore-verified backup from the last two days. It removes record values and history, retaining audit entries.
 

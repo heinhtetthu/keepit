@@ -13,6 +13,8 @@ from app.models.renewal import RecordRenewal
 class Record(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "records"
     __table_args__ = (UniqueConstraint("record_type_id", "name", name="uq_record_type_name"), legacy_unique("records"),
+        Index("ix_records_ws_created", "workspace_id", "created_at"),
+        Index("ix_records_ws_trash", "workspace_id", "deleted_at", postgresql_where=text("deleted_at IS NOT NULL")),
         Index("ix_records_live_type_name", "record_type_id", "name", "id", postgresql_where=text("deleted_at IS NULL AND archived = false")),
         Index("ix_records_live_name_trgm", "name", postgresql_using="gin", postgresql_ops={"name": "gin_trgm_ops"},
               postgresql_where=text("deleted_at IS NULL AND archived = false")),

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ListTodo, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react'
-import { errorMessage, useCollabMutation, useDiscussion, useMentionDirectory, type Comment } from '@workspace/core'
+import { dropInside, errorMessage, patchRows, useCollabMutation, useDiscussion, useMentionDirectory, type Comment } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import RowMenu from '@/components/ui/menu'
 import Avatar from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { useAuthStore } from '@/store/auth'
 import { toast } from '@/components/ui/toaster'
 import { useConfirm } from '@/components/assets/shared'
 import { MentionBox, MentionText, emptyDraft, fromDraft, toDraft, type Draft } from './mentions'
@@ -23,14 +24,20 @@ export default function Discussion({ item }: { item: ItemRef }) {
   const { data: directory } = useMentionDirectory(item.entity_type, item.entity_id)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [adding, setAdding] = useState(false)
+  const me = useAuthStore((s) => s.user)
   const [showDone, setShowDone] = useState(false)
-  const add = useCollabMutation((api, body: string) => api.collab.comment(item.entity_type, item.entity_id, body))
+  const add = useCollabMutation((api, body: string) => api.collab.comment(item.entity_type, item.entity_id, body), [
+    { key: ['discussion', item.entity_type, item.entity_id], update: (old, body) => ({ ...old, comments: [...old.comments,
+      { id: -Date.now(), body, author_name: me?.name ?? 'You', created_at: new Date().toISOString(), edited_at: null, can_edit: false, can_delete: false }] }) },
+  ])
   const send = () => {
     const body = fromDraft(draft)
     if (!body || add.isPending) return
+    const typed = draft
+    setDraft(emptyDraft)  // the comment is already in the list below; the text comes back if it could not be sent
     add.mutate(body, {
-      onSuccess: (c) => { setDraft(emptyDraft); warnMissed(c) },
-      onError: (e) => toast.error(errorMessage(e)),
+      onSuccess: warnMissed,
+      onError: (e) => { setDraft((now) => (now.text ? now : typed)); toast.error(errorMessage(e)) },
     })
   }
   if (isLoading) return <p className="py-8 text-center text-sm text-gray-400">Loading…</p>
@@ -44,8 +51,8 @@ export default function Discussion({ item }: { item: ItemRef }) {
         <div className="space-y-2">
           <MentionBox label="Write a comment" value={draft} onChange={setDraft} directory={directory} onSubmit={send} placeholder="Write a comment. Type @ to mention a person or team." />
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-gray-400">People you mention see it under the bell.</p>
-            <Button size="sm" disabled={!draft.text.trim()} loading={add.isPending} onClick={send}>Comment</Button>
+            <p className="text-xs text-gray-400">People you mention see it in their Inbox.</p>
+            <Button size="sm" disabled={!draft.text.trim()} onClick={send}>Comment</Button>
           </div>
         </div>
         {data.comments.length === 0 ? <p className="rounded-xl border border-dashed py-6 text-center text-sm text-gray-400">No comments yet.</p> : (
@@ -77,11 +84,14 @@ function CommentRow({ comment: c, item }: { comment: Comment; item: ItemRef }) {
   const { data: directory } = useMentionDirectory(item.entity_type, item.entity_id)
   const [draft, setDraft] = useState<Draft | null>(null)
   const { confirm, dialog } = useConfirm()
-  const edit = useCollabMutation((api, body: string) => api.collab.editComment(c.id, body))
-  const remove = useCollabMutation((api, _: void) => api.collab.removeComment(c.id))
+  const edit = useCollabMutation((api, body: string) => api.collab.editComment(c.id, body), [{ key: ['discussion', item.entity_type, item.entity_id], update: (old, body) => ({ ...old, comments: patchRows(old.comments, [c.id], (r) => ({ ...r, body })) }) }])
+  const remove = useCollabMutation((api, _: void) => api.collab.removeComment(c.id), [{ key: ['discussion', item.entity_type, item.entity_id], update: (old) => dropInside(old, 'comments', c.id) }])
   const save = () => {
     const body = draft && fromDraft(draft)
-    if (body) edit.mutate(body, { onSuccess: (x) => { setDraft(null); warnMissed(x) }, onError: (e) => toast.error(errorMessage(e)) })
+    if (!body) return
+    const typed = draft
+    setDraft(null)
+    edit.mutate(body, { onSuccess: warnMissed, onError: (e) => { setDraft(typed); toast.error(errorMessage(e)) } })
   }
   return (
     <li className="flex gap-3">
@@ -97,7 +107,7 @@ function CommentRow({ comment: c, item }: { comment: Comment; item: ItemRef }) {
         {draft ? (
           <div className="mt-1 space-y-2">
             <MentionBox label="Edit comment" value={draft} onChange={setDraft} directory={directory} onSubmit={save} autoFocus />
-            <div className="flex justify-end gap-2"><Button size="xs" variant="outline" onClick={() => setDraft(null)}>Cancel</Button><Button size="xs" loading={edit.isPending} disabled={!draft.text.trim()} onClick={save}>Save</Button></div>
+            <div className="flex justify-end gap-2"><Button size="xs" variant="outline" onClick={() => setDraft(null)}>Cancel</Button><Button size="xs" disabled={!draft.text.trim()} onClick={save}>Save</Button></div>
           </div>
         ) : <MentionText body={c.body} />}
       </div>

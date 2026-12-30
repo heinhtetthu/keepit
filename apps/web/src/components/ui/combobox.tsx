@@ -15,7 +15,7 @@ export interface ComboOption {
 
 /** Searchable single-select dropdown. The list renders in a portal so modals
     and scroll areas never clip it; arrow keys + Enter work while typing. */
-export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, customLabel, footer, className, autoOpen, disabled, hideSearch, compact }: {
+export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, customLabel, footer, className, autoOpen, disabled, hideSearch, compact, onSearch }: {
   options: ComboOption[]
   value: string | null
   onChange: (value: string | null, custom?: boolean) => void
@@ -35,6 +35,8 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
   hideSearch?: boolean
   /** Small inline picker (e.g. rows per page): no search, panel as wide as the button. */
   compact?: boolean
+  /** The options come from the server: called with the search text once typing pauses. */
+  onSearch?: (text: string) => void
 }) {
   const [open, setOpen] = useState(!!autoOpen)
   const [q, setQ] = useState('')
@@ -46,9 +48,17 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
 
   const selected = options.find((o) => o.value === value)
   const needle = q.trim().toLowerCase()
-  const shown = useMemo(() => (needle
+  const search = useRef(onSearch)
+  search.current = onSearch
+  useEffect(() => {
+    if (!search.current) return
+    const t = window.setTimeout(() => search.current?.(q.trim()), 200)
+    return () => window.clearTimeout(t)
+  }, [q])
+  const remote = !!onSearch
+  const shown = useMemo(() => (needle && !remote
     ? options.filter((o) => `${o.label} ${o.sublabel || ''} ${o.keywords || ''}`.toLowerCase().includes(needle))
-    : options).slice(0, 100), [options, needle])
+    : options).slice(0, 100), [options, needle, remote])
   const custom = allowCustom && needle && !options.some((o) => o.label.toLowerCase() === needle) ? q.trim() : null
   const rows = custom ? shown.length + 1 : shown.length
 

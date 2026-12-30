@@ -1,3 +1,4 @@
+import { useActiveTabInView } from '@/components/data-table/Toolbar'
 import { ReactNode, useState } from 'react'
 import { useEmployees, errorMessage } from '@workspace/core'
 import { Badge } from '@/components/ui/badge'
@@ -64,14 +65,14 @@ export function EmployeePicker({ value, onChange, includeInactive, placeholder =
 /** Small confirm dialog for destructive actions. */
 export function useConfirm() {
   const [state, setState] = useState<{ title: string; body: ReactNode; action: () => Promise<unknown>; label: string } | null>(null)
-  const [busy, setBusy] = useState(false)
   const dialog = state && (
     <Modal title={state.title} size="sm" onClose={() => setState(null)} footer={<>
       <Button variant="outline" onClick={() => setState(null)}>Cancel</Button>
-      <Button variant="destructive" disabled={busy} onClick={async () => {
-        setBusy(true)
-        try { await state.action(); setState(null) } catch (e) { toast.error(errorMessage(e)) } finally { setBusy(false) }
-      }}>{busy ? 'Working…' : state.label}</Button>
+      <Button variant="destructive" onClick={() => {
+        // Close now; the list already shows the change, and goes back with a message if the server refuses.
+        setState(null)
+        void state.action().catch((e) => toast.error(errorMessage(e)))
+      }}>{state.label}</Button>
     </>}>
       <div className="text-sm text-gray-600">{state.body}</div>
     </Modal>
@@ -90,8 +91,9 @@ export function EmptyState({ icon, title, children }: { icon?: ReactNode; title:
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void }) {
+  const row = useActiveTabInView(value)
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b">
+    <div ref={row} role="tablist" className="relative flex gap-1 overflow-x-auto border-b">
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}
           className={cn('whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors -mb-px',

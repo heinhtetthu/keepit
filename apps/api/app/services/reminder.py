@@ -98,6 +98,14 @@ def _serialize_recipient(recipient) -> dict:
     }
 
 
+async def _bots(db: AsyncSession, ids: list[int]) -> list[TelegramBot]:
+    found = {b.id: b for b in (await db.execute(select(TelegramBot).where(TelegramBot.id.in_(ids)))).scalars()} if ids else {}
+    for bot_id in ids:
+        if bot_id not in found:
+            raise NotFoundException(f"Telegram bot {bot_id} not found")
+    return list(found.values())
+
+
 async def _reload_recipient(db: AsyncSession, recipient_id: int) -> dict:
     result = await db.execute(
         select(NotificationRecipient)
@@ -120,12 +128,7 @@ async def create_recipient(db: AsyncSession, data: NotificationRecipientCreate) 
         await get_user(db, data.user_id)  # existence check → 404 for unknown users
     else:
         raise ValidationException("A Telegram recipient must belong to a user")
-    bots = []
-    for bot_id in data.telegram_bot_ids:
-        bot = await get_bot(db, bot_id)
-        if not bot:
-            raise NotFoundException(f"Telegram bot {bot_id} not found")
-        bots.append(bot)
+    bots = await _bots(db, data.telegram_bot_ids)
     recipient = NotificationRecipient(
         display_name=data.display_name,
         telegram_chat_id=data.telegram_chat_id,
@@ -147,13 +150,7 @@ async def update_recipient(db: AsyncSession, recipient_id: int, data: Notificati
     updates = data.model_dump(exclude_unset=True)
     bot_ids = updates.pop("telegram_bot_ids", None)
     if bot_ids is not None:
-        bots = []
-        for bot_id in bot_ids:
-            bot = await get_bot(db, bot_id)
-            if not bot:
-                raise NotFoundException(f"Telegram bot {bot_id} not found")
-            bots.append(bot)
-        recipient.bots = bots
+        recipient.bots = await _bots(db, bot_ids)
     if "user_id" in updates:
         if updates["user_id"] is None:
             raise ValidationException("A Telegram recipient must belong to a user")
@@ -379,6 +376,14 @@ async def _send_via_bots(recipient: NotificationRecipient, message: str) -> tupl
     return any_ok, ("; ".join(errors) if not any_ok else None)
 
 
+async def _already_logged(db: AsyncSession, rule_id: int, since) -> set[tuple[int, int, datetime]]:
+    """(record, recipient, day) of the reminders this rule has already produced since `since`."""
+    start = datetime.combine(since, datetime.min.time(), tzinfo=timezone.utc)
+    return {(a, b, c) for a, b, c in (await db.execute(
+        select(ReminderLog.record_id, ReminderLog.recipient_id, ReminderLog.scheduled_date)
+        .where(ReminderLog.reminder_rule_id == rule_id, ReminderLog.scheduled_date >= start))).all()}
+
+
 async def _retry_failed(db: AsyncSession, recipients_by_id: dict) -> dict:
     """Retry failed notifications up to WORKER_MAX_RETRIES."""
     settings = get_settings()
@@ -395,23 +400,29 @@ async def _retry_failed(db: AsyncSession, recipients_by_id: dict) -> dict:
 
     # Retries re-send using the same message template reconstructed from the
     # record/rule, so failure retries carry full content.
+    if not failed_logs:
+        return {"retried_sent": 0, "gave_up": 0}
+    rules = {r.id: r for r in (await db.execute(
+        select(ReminderRule).where(ReminderRule.id.in_({x.reminder_rule_id for x in failed_logs}))
+        .options(selectinload(ReminderRule.record_type).selectinload(RecordType.fields).selectinload(RecordField.options)))).scalars()}
+    records = {r.id: r for r in (await db.execute(
+        select(Record).where(Record.id.in_({x.record_id for x in failed_logs})).options(selectinload(Record.values)))).scalars()}
+    today = await app_today(db)
+    allowed: dict[int, list[int] | None] = {}
     for log in failed_logs:
         recipient = recipients_by_id.get(log.recipient_id)
         if recipient is None or not recipient.active:
             continue
-        rule = (await db.execute(select(ReminderRule).where(ReminderRule.id == log.reminder_rule_id)
-            .options(selectinload(ReminderRule.record_type).selectinload(RecordType.fields).selectinload(RecordField.options)))).scalar_one_or_none()
-        record = (await db.execute(
-            select(Record).where(Record.id == log.record_id)
-            .options(selectinload(Record.values))
-        )).scalar_one_or_none()
+        rule, record = rules.get(log.reminder_rule_id), records.get(log.record_id)
         if rule is None or record is None:
             log.retry_count = settings.WORKER_MAX_RETRIES
             log.error_message = "Gave up: record or rule no longer exists"
             continue
         owner = recipient.user
+        if owner and owner.id not in allowed:
+            allowed[owner.id] = await access_service.allowed_type_ids(db, owner)
         if (not owner or not owner.is_active or (not owner.is_superuser and "record.view" not in owner.permissions)
-                or not access_service.type_is_allowed(await access_service.allowed_type_ids(db, owner), record.record_type_id)):
+                or not access_service.type_is_allowed(allowed[owner.id], record.record_type_id)):
             log.retry_count = settings.WORKER_MAX_RETRIES
             log.error_message = "Recipient no longer has record access"
             continue
@@ -431,7 +442,6 @@ async def _retry_failed(db: AsyncSession, recipients_by_id: dict) -> dict:
             log.retry_count = settings.WORKER_MAX_RETRIES
             log.error_message = "Gave up: reminder date unreadable"
             continue
-        today = await app_today(db)
         days_remaining = (renewal_date - today).days
 
         message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule)
@@ -508,6 +518,7 @@ async def process_due_reminders(db: AsyncSession) -> dict:
             active_fields = {f.id: f for f in record_type.fields if f.active}
             has_auto_field = _find_field(AUTO_RENEW_FIELD_NAMES, record_type) is not None
 
+            logged = await _already_logged(db, rule.id, today - timedelta(days=settings.WORKER_CATCHUP_DAYS + 1))
             records = await db.stream_scalars(
                 select(Record).where(
                     Record.record_type_id == rule.record_type_id,
@@ -562,13 +573,7 @@ async def process_due_reminders(db: AsyncSession) -> dict:
                     message = append_notice(message, f"\n\n<i>Note: scheduled for {intended_date.isoformat()}, sent {overdue_days} {sent_} later (catch-up). Days remaining is current.</i>")
 
                 for recipient in rule_recipients:
-                    existing = await db.execute(select(ReminderLog).where(
-                        ReminderLog.record_id == record.id,
-                        ReminderLog.reminder_rule_id == rule.id,
-                        ReminderLog.recipient_id == recipient.id,
-                        ReminderLog.scheduled_date == scheduled_date,
-                    ))
-                    if existing.scalar_one_or_none():
+                    if (record.id, recipient.id, scheduled_date) in logged:
                         skipped += 1
                         continue
 
@@ -617,6 +622,7 @@ async def process_due_reminders(db: AsyncSession) -> dict:
             if not rule_recipients:
                 continue
 
+            logged = await _already_logged(db, rule.id, today - timedelta(days=settings.WORKER_CATCHUP_DAYS + 1))
             records = await db.stream_scalars(
                 select(Record).where(
                     Record.record_type_id == record_type.id,
@@ -665,13 +671,7 @@ async def process_due_reminders(db: AsyncSession) -> dict:
                 message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule)
 
                 for recipient in rule_recipients:
-                    existing = await db.execute(select(ReminderLog).where(
-                        ReminderLog.record_id == record.id,
-                        ReminderLog.reminder_rule_id == rule.id,
-                        ReminderLog.recipient_id == recipient.id,
-                        ReminderLog.scheduled_date == scheduled_date,
-                    ))
-                    if existing.scalar_one_or_none():
+                    if (record.id, recipient.id, scheduled_date) in logged:
                         skipped += 1
                         continue
                     log = ReminderLog(

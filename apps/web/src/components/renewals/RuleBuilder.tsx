@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { dropFrom, optimistic, patchRows } from '@workspace/core'
 import { AlertTriangle, BellPlus, Pencil, Plus, Send, Trash2 } from 'lucide-react'
 import { formatDate } from '@workspace/core'
 import api from '@/lib/api'
@@ -48,17 +49,14 @@ export default function RuleBuilder({ recordType, rules }: { recordType: RecordT
   })
   const toggle = useMutation({
     mutationFn: async (rule: ReminderRule) => api.put(`/reminders/rules/${rule.id}`, { active: !rule.active }),
-    onMutate: async (rule) => {
-      // Flip the switch straight away; the refetch confirms it.
-      qc.setQueriesData<ReminderRule[]>({ queryKey: ['reminder-rules'] }, (old) => old?.map((r) => (r.id === rule.id ? { ...r, active: !r.active } : r)))
-    },
-    onSettled: invalidate,
-    onError: (e) => toast.error(apiError(e, 'Could not update the reminder')),
+    ...optimistic<ReminderRule>(qc, [{ key: ['reminder-rules'], update: (old, rule) => patchRows(old, [rule.id], (r) => ({ ...r, active: !rule.active })) }],
+      (e) => toast.error(apiError(e, 'Could not update the reminder'))),
+    onSuccess: invalidate,
   })
   const remove = useMutation({
     mutationFn: async (id: number) => api.delete(`/reminders/rules/${id}`),
-    onSuccess: () => { invalidate(); setDeleting(null); toast.success('Reminder deleted') },
-    onError: (e) => toast.error(apiError(e, 'Could not delete the reminder')),
+    ...optimistic<number>(qc, dropFrom((id) => id, 'reminder-rules'), (e) => toast.error(apiError(e, 'Could not delete the reminder'))),
+    onSuccess: () => { invalidate(); toast.success('Reminder deleted') },
   })
 
   const fields = useMemo(() => [
@@ -106,7 +104,7 @@ export default function RuleBuilder({ recordType, rules }: { recordType: RecordT
       {/* Type header */}
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><TypeIcon icon={recordType.icon} className="h-5 w-5 text-gray-600" /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-[70%]">
           <h2 className="truncate text-base font-semibold text-gray-900">{recordType.name}</h2>
           <p className="truncate text-xs text-gray-500">
             {reminderField ? <>Counts down to <span className="font-medium text-gray-700">{reminderField}</span></> : 'No renewal/expiry field yet'}
@@ -114,7 +112,7 @@ export default function RuleBuilder({ recordType, rules }: { recordType: RecordT
           </p>
         </div>
         <Link to={`/records/${recordType.slug}`} className="text-xs font-medium text-primary hover:underline">View records</Link>
-        {canCreate && reminderField && <Button size="sm" onClick={() => setDialog({ rule: null })}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">New reminder</span></Button>}
+        {canCreate && reminderField && <Button size="sm" onClick={() => setDialog({ rule: null })}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">New reminder</span></Button>}
       </div>
 
       {!reminderField ? (

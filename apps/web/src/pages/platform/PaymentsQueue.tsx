@@ -45,9 +45,9 @@ export default function PaymentsQueue() {
   const [preview, setPreview] = useState<PreviewTarget | null>(null)
   return (
     <div className="space-y-4">
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
         {FILTERS.map((f) => (
-          <button key={f.id} onClick={() => setFilter(f.id)} className={cn('press rounded-full px-3 py-1 text-sm', filter === f.id ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200')}>{f.label}</button>
+          <button key={f.id} onClick={() => setFilter(f.id)} className={cn('press shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm', filter === f.id ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200')}>{f.label}</button>
         ))}
       </div>
       {isLoading ? <p className="text-sm text-gray-500">Loading…</p> : data.length === 0 ? (

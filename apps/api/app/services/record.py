@@ -14,8 +14,9 @@ from app.models.record_type import RecordType, RecordField
 from app.models.user import User
 from app.schemas.record import RecordCreate, RecordUpdate, RecordRenewalOptionsUpdate
 from app.schemas.renewal import RenewalCreate, RenewalUpdate
-from app.services.audit import log_audit
+from app.services.audit import AuditBatch, log_audit
 from app.services.clock import app_today
+from app.services.plans import ensure_room
 from app.services.validation import validate_values
 from app.services.date_query import dated_records
 from app.services.sensitive import pack, unpack
@@ -150,9 +151,10 @@ async def _load_type(db: AsyncSession, record_type_id: int) -> RecordType:
 async def get_records(
     db: AsyncSession, record_type_id: int, page: int = 1, page_size: int = 25,
     search: str | None = None, status: str | None = None, filters: dict | None = None,
-    sort: str | None = None, order: str = "asc", include_archived: bool = False,
+    sort: str | None = None, order: str = "asc", include_archived: bool = False, *,
+    record_type: RecordType | None = None, count_only: bool = False,
 ):
-    record_type = await _load_type(db, record_type_id)
+    record_type = record_type or await _load_type(db, record_type_id)
     fields = {f.slug: f for f in record_type.fields if f.active}
     fields_by_id = {f.id: f for f in record_type.fields if f.active}
 
@@ -286,6 +288,8 @@ async def get_records(
                 count_query = count_query.outerjoin(fv, join_cond).where(*conds)
 
     total = (await db.execute(count_query)).scalar() or 0
+    if count_only:
+        return [], total, record_type
 
     sort_slug = sort if sort in fields else "name"
     if sort_slug == "name":
@@ -324,9 +328,14 @@ async def get_record(db: AsyncSession, record_id: int) -> dict[str, Any]:
     return _serialize_detail(record, record_type, fields_by_id)
 
 
-async def create_record(db: AsyncSession, record_type_id: int, data: RecordCreate, user_id: int | None = None) -> dict[str, Any]:
+async def lock_type(db: AsyncSession, record_type_id: int) -> RecordType:
+    """The type with its fields, kept from changing until the new records are saved."""
     await db.execute(select(RecordField).where(RecordField.record_type_id == record_type_id).with_for_update(read=True))
-    record_type = await _load_type(db, record_type_id)
+    return await _load_type(db, record_type_id)
+
+
+def new_record(record_type: RecordType, data: RecordCreate, user_id: int | None) -> Record:
+    """A checked record that is not saved yet; `record_type` comes from lock_type."""
     validate_values(record_type, data.values)
     fields_by_id = {f.id: f for f in record_type.fields if f.active}
     required_ids = {f.id for f in record_type.fields if f.active and f.required}
@@ -336,28 +345,46 @@ async def create_record(db: AsyncSession, record_type_id: int, data: RecordCreat
         names = ", ".join(fields_by_id[f].name for f in missing)
         raise ConflictException(f"Missing required fields: {names}")
 
-    record = Record(record_type_id=record_type_id, name=data.name, status=data.status, created_by=user_id)
+    values = {v.field_id: v.value for v in data.values if v.field_id in fields_by_id}
+    return Record(record_type_id=record_type.id, name=data.name, status=data.status, created_by=user_id,
+                    values=[RecordValue(field_id=fid, value=pack(fields_by_id[fid], values[fid])) for fid in sorted(values)])
+
+
+async def create_record(db: AsyncSession, record_type_id: int, data: RecordCreate, user_id: int | None = None) -> dict[str, Any]:
+    record_type = await lock_type(db, record_type_id)
+    record = new_record(record_type, data, user_id)
     db.add(record)
     try:
         await db.flush()
     except IntegrityError:
         await db.rollback()
         raise ConflictException(f"A record named '{data.name}' already exists in this record type")
-    for val in data.values:
-        if val.field_id in fields_by_id:
-            db.add(RecordValue(record_id=record.id, field_id=val.field_id, value=pack(fields_by_id[val.field_id], val.value)))
-    await db.flush()
-    result = await db.execute(
-        select(Record).where(Record.id == record.id)
-        .options(selectinload(Record.values).selectinload(RecordValue.field))
-    )
-    record = result.scalar_one()
-    detail = _serialize_detail(record, record_type, fields_by_id)
-    from app.services.history import record_snapshot
-    await log_audit(db, "create", "record", record.id, record.name, user_id=user_id,
-                    new_values={"_snapshot": record_snapshot(detail, record_type.fields)},
-                    details=f"Created {record_type.name} record")
+    detail, entry = _created(record, record_type)
+    await log_audit(db, *entry[:4], new_values=entry[4], details=entry[5], user_id=user_id)
     return detail
+
+
+def _created(record: Record, record_type: RecordType) -> tuple[dict[str, Any], tuple]:
+    """The saved record as the API shows it, and its activity entry."""
+    from app.services.history import record_snapshot
+    detail = _serialize_detail(record, record_type, {f.id: f for f in record_type.fields if f.active})
+    return detail, ("create", "record", record.id, record.name, {"_snapshot": record_snapshot(detail, record_type.fields)},
+                    f"Created {record_type.name} record")
+
+
+async def save_records(db: AsyncSession, record_type: RecordType, records: list[Record], user_id: int | None) -> None:
+    """Save many new records together, with an activity entry each."""
+    db.add_all(records)
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictException("One of these names was just used by someone else. Nothing was saved; try again.")
+    audits = AuditBatch()
+    for record in records:
+        _, e = _created(record, record_type)
+        audits.add(*e[:4], new_values=e[4], details=e[5], user_id=user_id)
+    await audits.write(db)
 
 
 async def update_record(db: AsyncSession, record_id: int, data: RecordUpdate, user_id: int | None = None) -> dict[str, Any]:
@@ -525,6 +552,8 @@ async def restore_record(db: AsyncSession, record_id: int, user_id: int | None =
     record = result.scalar_one_or_none()
     if not record:
         raise NotFoundException("Record not found")
+    if record.deleted_at is not None:  # archived records already count
+        await ensure_room(db, record.workspace_id, "records")
     record.archived = False
     record.deleted_at = None
     record.deleted_by = None
@@ -667,7 +696,7 @@ async def type_summary(db: AsyncSession, record_type_id: int) -> dict[str, Any]:
     today = await app_today(db)
 
     async def count(filters: dict | None = None) -> int:
-        _, total, _ = await get_records(db, record_type_id, 1, 1, filters=filters)
+        _, total, _ = await get_records(db, record_type_id, filters=filters, record_type=record_type, count_only=True)
         return total
 
     reminder = next((f for f in record_type.fields if f.id == record_type.reminder_field_id and f.active), None)
@@ -684,6 +713,9 @@ async def type_summary(db: AsyncSession, record_type_id: int) -> dict[str, Any]:
     if auto_field is not None:
         out["auto_renew_off"] = await count({auto_field.slug: {"notTrue": True}})
     return out
+
+
+MAX_LEAD_DAYS = 366  # the longest "renew before" a record or type can have, plus one
 
 
 def effective_lead(record: Record, record_type: RecordType) -> int:
@@ -728,6 +760,12 @@ async def auto_renew_due_records(db: AsyncSession) -> dict[str, int]:
         if reminder_field is None or reminder_field.field_type not in {"date", "datetime"} or auto_field is None:
             continue
         type_lead = rt.renew_before_days or 0
+        # Renewals already on file for the records about to be looked at: {(record, old date): new date}.
+        due = dated_records(reminder_field.id, end=today + timedelta(days=MAX_LEAD_DAYS))
+        on_file = {(rid, old): new for rid, old, new in (await db.execute(
+            select(RecordRenewal.record_id, RecordRenewal.old_date, RecordRenewal.new_date)
+            .where(RecordRenewal.record_id.in_(due), RecordRenewal.old_date.is_not(None))
+            .order_by(RecordRenewal.id.desc()))).all()}
 
         records = await db.stream_scalars(
             select(Record).where(
@@ -764,11 +802,8 @@ async def auto_renew_due_records(db: AsyncSession) -> dict[str, int]:
             for _ in range(600):
                 if expiry_d > horizon:
                     break
-                existing = (await db.execute(select(RecordRenewal).where(
-                    RecordRenewal.record_id == record.id, RecordRenewal.old_date == expiry_d,
-                ).limit(1))).scalar_one_or_none()
-                if existing:
-                    expiry_d = existing.new_date
+                if (record.id, expiry_d) in on_file:
+                    expiry_d = on_file[record.id, expiry_d]
                     continue
                 next_d = _add_months(expiry_d, months)
                 db.add(RecordRenewal(
@@ -780,9 +815,7 @@ async def auto_renew_due_records(db: AsyncSession) -> dict[str, int]:
                 auto_renewed += 1
 
             record.updated_at = datetime.now(timezone.utc)
-            rv = (await db.execute(select(RecordValue).where(
-                RecordValue.record_id == record.id, RecordValue.field_id == reminder_field.id,
-            ))).scalar_one_or_none()
+            rv = next((x for x in record.values if x.field_id == reminder_field.id), None)
             if rv:
                 rv.value = {"value": expiry_d.isoformat()}
             else:

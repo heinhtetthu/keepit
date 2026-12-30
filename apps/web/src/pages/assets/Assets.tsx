@@ -1,10 +1,11 @@
+import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Archive, Download, FileUp, Laptop, MessageSquare, Pencil, Plus, Trash2, Upload, UserPlus } from 'lucide-react'
 import {
   ASSIGNMENT_STATUSES, CONDITION_STATUSES, DEFAULT_SPEC_KEYS, csvToObjects, errorMessage, formatDate, daysUntil, specLabel, useApi,
-  useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
+  dropFrom, patchRows, useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
 } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
@@ -167,11 +168,11 @@ export default function Assets() {
   })
   const items = data?.items ?? []
   const assignAsset = items.find((i) => i.id === assignId)
-  const remove = useAssetMutation((a, id: number) => a.assets.remove(id))
-  const restore = useAssetMutation((a, id: number) => a.assets.restore(id))
+  const remove = useAssetMutation((a, id: number) => a.assets.remove(id), dropFrom((id: number) => id, 'assets'))
+  const restore = useAssetMutation((a, id: number) => a.assets.restore(id), dropFrom((id: number) => id, 'assets'))
   const [uploadFor, setUploadFor] = useState<Asset | null>(null)
   const [talkOn, setTalkOn] = useState<Asset | null>(null)
-  const retire = useAssetMutation((a, ids: number[]) => a.assets.bulkRetire(ids))
+  const retire = useAssetMutation((a, ids: number[]) => a.assets.bulkRetire(ids), [{ key: ['assets'], update: (old, ids) => patchRows(old, ids, (r) => ({ ...r, condition_status: 'Written-Off', assignment_status: 'Unassigned', employee: null, employee_id: null })) }])
   const filtered = !!t.search || Object.keys(t.filters).length > 0 || tab.id !== 'all'
 
   const rowMenu = (a: Asset): ReactNode => (
@@ -198,8 +199,8 @@ export default function Assets() {
         </div>
         <div className="flex items-center gap-2">
           {trash && <Button variant="outline" size="sm" onClick={() => t.setExtra('trash', false)}>Back to assets</Button>}
-          {can('asset.create') && !trash && <Button variant="outline" size="sm" onClick={() => setDialog('import')}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Import</span></Button>}
-          {can('asset.create') && !trash && <Button size="sm" onClick={() => setDialog('add')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add asset</span></Button>}
+          {can('asset.create') && !trash && <Button variant="outline" size="sm" onClick={() => setDialog('import')}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span></Button>}
+          {can('asset.create') && !trash && <Button size="sm" onClick={() => setDialog('add')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add asset</span></Button>}
         </div>
       </div>
 
@@ -224,10 +225,10 @@ export default function Assets() {
       {selected.length > 0 && can('asset.edit') && !trash && (
         <div className="fixed bottom-20 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-sheet-up flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur lg:bottom-4">
           <span className="mr-1 text-sm font-semibold">{selected.length} selected</span>
-          <Button size="sm" onClick={() => navigate(`/quick-actions?tab=assign&assets=${selected.join(',')}`)}><UserPlus className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Assign…</span></Button>
-          <Button size="sm" variant="outline" onClick={() => setDialog('bulk')}><Pencil className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Bulk edit</span></Button>
+          <Button size="sm" onClick={() => navigate(`/quick-actions?tab=assign&assets=${selected.join(',')}`)}><UserPlus className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Assign…</span></Button>
+          <Button size="sm" variant="outline" onClick={() => setDialog('bulk')}><Pencil className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Bulk edit</span></Button>
           <Button size="sm" variant="outline" onClick={() => confirm('Write off assets', `Mark ${selected.length} asset(s) Written-Off and unassign them?`,
-            () => retire.mutateAsync(selected).then(() => { toast.success('Assets written off'); setSelected([]) }), 'Write off')}><Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Write off</span></Button>
+            () => retire.mutateAsync(selected).then(() => { toast.success('Assets written off'); setSelected([]) }), 'Write off')}><Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Write off</span></Button>
           <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>Clear</Button>
         </div>
       )}
@@ -249,6 +250,7 @@ const CORE_COLS = ['asset_type', 'type', 'other_type_name', 'brand', 'model', 's
 function ImportDialog({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<AssetCreate[]>([])
   const [error, setError] = useState('')
+  const defaultCurrency = useDefaultCurrency()
   const m = useAssetMutation((a, items: AssetCreate[]) => a.assets.import(items))
   const parse = async (file: File) => {
     setError('')
@@ -256,7 +258,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
     const items = objs.map((o) => ({
       asset_type: o.asset_type || o.type, other_type_name: o.other_type_name || null, brand: o.brand || null, model: o.model || null,
       serial_number: o.serial_number || o.serial || null, location: o.location || null, purchase_date: o.purchase_date || null,
-      purchase_cost: o.purchase_cost || o.cost || null, currency: o.currency || null, supplier: o.supplier || o.vendor || null,
+      purchase_cost: o.purchase_cost || o.cost || null, currency: o.currency || (o.purchase_cost || o.cost ? defaultCurrency : '') || null, supplier: o.supplier || o.vendor || null,
       warranty_end_date: o.warranty_end_date || o.warranty || null, notes: o.notes || null,
       specs: Object.fromEntries(Object.entries(o).filter(([k, v]) => !CORE_COLS.includes(k) && v)),
     })).filter((r) => r.asset_type)
@@ -275,7 +277,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       <div className="space-y-3 text-sm">
         <p className="text-gray-600">One asset per row. Required column: <code>asset_type</code>. Other columns become specifications (cpu, ram…). Rows whose serial already exists are skipped.</p>
         <a href={sample} download="assets-template.csv" className="inline-flex items-center gap-1 text-primary hover:underline"><Download className="h-4 w-4" />Download template</a>
-        <Field label="CSV file"><input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && parse(e.target.files[0])} /></Field>
+        <Field label="CSV file"><input type="file" className="block w-full min-w-0 text-sm" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && parse(e.target.files[0])} /></Field>
         {error && <p className="text-red-600">{error}</p>}
         {rows.length > 0 && (
           <div className="max-h-56 overflow-auto rounded border">

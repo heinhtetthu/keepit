@@ -19,7 +19,7 @@ from app.services import user as user_service
 router = APIRouter(prefix="/users", tags=["users"])
 
 AVATAR_MAX_BYTES = 512 * 1024
-AVATAR_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp"}
+AVATAR_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/webp"}
 
 
 def _me_response(user: User) -> CurrentUser:
@@ -71,13 +71,15 @@ async def upload_my_avatar(
     user: User = Depends(get_current_user),
 ):
     """Self-service: upload a profile photo (PNG/JPEG/WebP up to 512 KB)."""
-    if (file.content_type or "") not in AVATAR_ALLOWED_MIMES:
-        raise ValidationException("Avatar must be a PNG, JPEG or WebP image")
-    payload = await file.read()
+    from app.services.uploads import real_type
+    payload = await file.read(AVATAR_MAX_BYTES + 1)
     if len(payload) > AVATAR_MAX_BYTES:
         raise ValidationException("Avatar must be 512 KB or smaller")
+    mime = real_type(payload)
+    if mime not in AVATAR_ALLOWED_MIMES:
+        raise ValidationException("Avatar must be a PNG, JPEG or WebP image")
     user.avatar_base64 = base64.b64encode(payload).decode("ascii")
-    user.avatar_mime = file.content_type
+    user.avatar_mime = mime
     await db.commit()
     return _me_response(user)
 
@@ -97,7 +99,8 @@ async def get_my_avatar(user: User = Depends(get_current_user)):
     return Response(
         content=base64.b64decode(user.avatar_base64),
         media_type=user.avatar_mime,
-        headers={"Cache-Control": "no-cache"},
+        headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
+                 "Content-Security-Policy": "default-src 'none'; sandbox"},
     )
 
 
@@ -107,6 +110,8 @@ async def change_my_password(
     db: AsyncSession = Depends(get_db, scope="function"),
     user=Depends(get_current_user),
 ):
+    from app.services.throttle import limit
+    await limit(db, f"step-up:{user.id}", maximum=10)
     await user_service.change_password(db, user.id, data.current_password, data.new_password)
     return {"message": "Password updated"}
 

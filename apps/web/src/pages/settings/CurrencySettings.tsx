@@ -103,7 +103,7 @@ export default function CurrencySettings() {
   return (
     <div className="space-y-4">
       <Card><CardContent className="flex flex-wrap items-end gap-3 p-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-[70%]">
           <p className="text-sm font-medium text-gray-900">Default currency</p>
           <p className="text-xs text-gray-500">Totals and reports are shown in this currency. Every rate below says what 1 unit of another currency is worth in it.</p>
           <div className="mt-2 max-w-sm"><CurrencyPicker value={def ?? base} onChange={setDef} /></div>

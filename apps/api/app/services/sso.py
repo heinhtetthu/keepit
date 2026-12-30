@@ -141,10 +141,11 @@ async def _usable(db: AsyncSession, workspace_id: int) -> bool:
     from app.db.session import use_workspace
     from app.models.workspace import Workspace
     from app.services import plans
+    # Step in first: signed-out requests start in Keepit's own workspace, where row-level security hides this one.
+    await use_workspace(db, workspace_id)
     ws = await db.get(Workspace, workspace_id)
     if ws is None or ws.status != "active" or not plans.has_feature(plans.effective_plan(ws), "sso"):
         return False
-    await use_workspace(db, workspace_id)
     return (await load(db)).ready
 
 
@@ -223,7 +224,9 @@ async def finish(db: AsyncSession, code: str | None, state: str | None, cookie: 
     # Only users of the workspace whose Microsoft tenant vouched for them.
     from app.db.session import current_workspace_id
     user = (await db.execute(select(User).where(User.workspace_id == current_workspace_id(db),
-                                                func.lower(User.email) == email))).scalar_one_or_none()
+                                                func.lower(User.email) == email,
+                                                # Never a support visit's stand-in account, nor someone who has not accepted yet.
+                                                User.support_for_id.is_(None), User.invitation_pending.is_(False)))).scalar_one_or_none()
     if user is None or not user.is_active:
         raise SsoError(f"{email} has no active Keepit account. Ask an administrator to add you.")
     return user

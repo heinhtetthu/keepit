@@ -3,8 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_permission
 from app.db.session import get_db
-from app.schemas.collab import (CollabEntity, CommentIn, CommentOut, CommentUpdate, DiscussionOut, PeopleOut, TaskCounts, TaskIn,
-                                TaskOut, TaskPage, TaskUpdate, TeamIn, TeamOut)
+from app.schemas.collab import (CollabEntity, CommentIn, CommentOut, CommentUpdate, DiscussionOut, MentionPage, MentionsRead,
+                                PeopleOut, TaskCounts, TaskIn, TaskOut, TaskPage, TaskUpdate, TeamIn, TeamOut)
 from app.services import collab as svc
 
 # Every route here checks access to the item itself (svc.open_item / svc.visible_tasks).
@@ -59,6 +59,18 @@ async def edit_comment(comment_id: int, data: CommentUpdate, db: AsyncSession = 
 @router.delete("/comments/{comment_id}", status_code=204)
 async def delete_comment(comment_id: int, db: AsyncSession = DB, user=ME):
     await svc.delete_comment(db, comment_id, user)
+
+
+@router.get("/mentions", response_model=MentionPage)
+async def mentions(unread: bool = False, q: str | None = Query(None, max_length=200), page: int = Query(1, ge=1, le=100_000),
+                   page_size: int = Query(25, ge=1, le=100), db: AsyncSession = DB, user=ME):
+    """Comments by others that mention you or one of your teams, newest first."""
+    return await svc.list_mentions(db, user, unread=unread, q=q, page=page, page_size=page_size)
+
+
+@router.post("/mentions/read", status_code=204)
+async def read_mentions(data: MentionsRead, db: AsyncSession = DB, user=ME):
+    await svc.read_mentions(db, user, data.ids)
 
 
 @router.get("/tasks", response_model=TaskPage)

@@ -23,7 +23,7 @@ export default function EmployeesPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 max-md:basis-full">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><Users className="h-5 w-5 text-gray-600" /></div>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{tab === 'employees' ? 'Employees' : current.label}</h1>
@@ -34,10 +34,10 @@ export default function EmployeesPage() {
           </div>
         </div>
         {manage && (
-          <div role="tablist" className="flex rounded-lg bg-gray-100 p-1 text-sm">
+          <div role="tablist" className="flex max-w-full overflow-x-auto rounded-lg max-md:w-full bg-gray-100 p-1 text-sm">
             {SECTIONS.map((s) => (
               <button key={s.key} role="tab" aria-selected={tab === s.key} onClick={() => setSp({ tab: s.key }, { replace: true })}
-                className={cn('press whitespace-nowrap rounded-md px-3 py-1.5 font-medium', tab === s.key ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>
+                className={cn('press whitespace-nowrap rounded-md px-3 py-1.5 max-md:flex-1 max-md:px-2 font-medium', tab === s.key ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>
                 {s.label}
               </button>
             ))}

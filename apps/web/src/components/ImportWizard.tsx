@@ -154,7 +154,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                     )}
                   >
                     {complete ? <Check className="h-3 w-3" /> : <CircleDot className="h-3 w-3" />}
-                    <span className="hidden sm:inline">{s.label}</span>
+                    <span className="max-sm:sr-only">{s.label}</span>
                     <span className="sm:hidden">{s.n}</span>
                   </span>
                   {i < STEPS.length - 1 && <span className={cn('h-px flex-1', complete ? 'bg-green-300' : 'bg-gray-200')} />}

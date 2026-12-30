@@ -1906,6 +1906,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mentions
+         * @description Comments by others that mention you or one of your teams, newest first.
+         */
+        get: operations["mentions_api_v1_mentions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mentions/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Mentions */
+        post: operations["read_mentions_api_v1_mentions_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/checks": {
         parameters: {
             query?: never;
@@ -4062,6 +4099,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Trash
+         * @description Everything deleted that the caller may see, newest first.
+         */
+        get: operations["list_trash_api_v1_trash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -5763,6 +5820,8 @@ export interface components {
             description?: string | null;
             /** Expiry Date */
             expiry_date?: string | null;
+            /** Links */
+            links?: components["schemas"]["DocumentLinkIn"][] | null;
             /** Reference Number */
             reference_number?: string | null;
             /** Tags */
@@ -6277,6 +6336,59 @@ export interface components {
             notes?: string | null;
             /** Operating System */
             operating_system?: string | null;
+        };
+        /**
+         * MentionOut
+         * @description A comment that mentions you or one of your teams.
+         */
+        MentionOut: {
+            /** Author Name */
+            author_name: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entity Id */
+            entity_id: number;
+            /** Entity Label */
+            entity_label: string;
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "asset" | "employee" | "record" | "document";
+            /** Id */
+            id: number;
+            /** Link */
+            link: string | null;
+            /** To Me */
+            to_me: boolean;
+            /** Unread */
+            unread: boolean;
+        };
+        /** MentionPage */
+        MentionPage: {
+            /** Items */
+            items: components["schemas"]["MentionOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** MentionsRead */
+        MentionsRead: {
+            /**
+             * Ids
+             * @description Comment ids; leave out to mark all as read
+             */
+            ids?: number[] | null;
         };
         /** Message */
         Message: {
@@ -6899,6 +7011,11 @@ export interface components {
             /** Active */
             active: boolean;
             /**
+             * Bulk Add
+             * @default false
+             */
+            bulk_add: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -6936,6 +7053,11 @@ export interface components {
         RecordTypeSummary: {
             /** Active */
             active: boolean;
+            /**
+             * Bulk Add
+             * @default false
+             */
+            bulk_add: boolean;
             /** Description */
             description: string | null;
             /**
@@ -6967,6 +7089,8 @@ export interface components {
         RecordTypeUpdate: {
             /** Active */
             active?: boolean | null;
+            /** Bulk Add */
+            bulk_add?: boolean | null;
             /** Description */
             description?: string | null;
             /** Icon */
@@ -7569,6 +7693,12 @@ export interface components {
             created: number;
             /** Done */
             done: number;
+            /**
+             * Mentions
+             * @description Unread mentions of you or your teams
+             * @default 0
+             */
+            mentions: number;
             /** Mine */
             mine: number;
             /** Overdue */
@@ -11761,6 +11891,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    mentions_api_v1_mentions_get: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+                q?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_mentions_api_v1_mentions_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MentionsRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -16599,6 +16794,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trash_api_v1_trash_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

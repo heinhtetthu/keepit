@@ -1,6 +1,7 @@
 """Passkeys (WebAuthn), self-service password reset, and personal API tokens."""
 import base64
 import json
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -17,11 +18,12 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
                                       ResidentKeyRequirement, UserVerificationRequirement)
 
-from app.api.deps import API_TOKEN_PREFIX, get_current_user, require_feature
+from app.api.deps import API_TOKEN_PREFIX, get_current_user, refuse_api_token, require_feature, require_personal_session
 from app.api.v1.auth import _check_origin, _set_refresh_cookie
+from app.core.client_ip import client_ip
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundException, UnauthorizedException, ValidationException
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.db.session import get_db, use_workspace
 from app.models.credentials import ApiToken, PasswordResetToken, WebAuthnChallenge, WebAuthnCredential
 from app.models.user import Role, User
@@ -32,6 +34,7 @@ from app.services.email import send_email
 from app.services.throttle import limit
 
 router = APIRouter(tags=["account"])
+logger = logging.getLogger("security")
 DB = Depends(get_db, scope="function")
 
 
@@ -64,7 +67,7 @@ class PasskeyVerify(BaseModel):
 
 
 @router.post("/passkeys/register/options")
-async def passkey_register_options(db: AsyncSession = DB, user: User = Depends(get_current_user)):
+async def passkey_register_options(db: AsyncSession = DB, user: User = Depends(require_personal_session)):
     s = get_settings()
     existing = (await db.execute(select(WebAuthnCredential).where(WebAuthnCredential.user_id == user.id))).scalars().all()
     opts = generate_registration_options(
@@ -78,7 +81,7 @@ async def passkey_register_options(db: AsyncSession = DB, user: User = Depends(g
 
 
 @router.post("/passkeys/register/verify")
-async def passkey_register_verify(data: PasskeyVerify, db: AsyncSession = DB, user: User = Depends(get_current_user)):
+async def passkey_register_verify(data: PasskeyVerify, db: AsyncSession = DB, user: User = Depends(require_personal_session)):
     ch = await _take_challenge(db, data.challenge_id, "register")
     if ch.user_id != user.id:
         raise UnauthorizedException("Challenge does not belong to you")
@@ -86,7 +89,8 @@ async def passkey_register_verify(data: PasskeyVerify, db: AsyncSession = DB, us
         v = verify_registration_response(credential=data.credential, expected_challenge=base64url_to_bytes(ch.challenge),
                                          expected_rp_id=get_settings().WEBAUTHN_RP_ID, expected_origin=_origins())
     except Exception as exc:  # library raises several specific types
-        raise ValidationException(f"Passkey registration failed: {exc}")
+        logger.warning("Passkey registration failed for user %s: %s", user.id, exc)
+        raise ValidationException("The passkey could not be added. Try again, or use another device or security key.")
     cred = WebAuthnCredential(user_id=user.id, credential_id=bytes_to_base64url(v.credential_id),
                               public_key=bytes_to_base64url(v.credential_public_key), sign_count=v.sign_count,
                               transports=data.credential.get("response", {}).get("transports", []) or [],
@@ -126,8 +130,7 @@ async def passkey_login_options(request: Request, db: AsyncSession = DB):
 @router.post("/auth/passkey/verify", response_model=TokenResponse, response_model_exclude_none=True)
 async def passkey_login_verify(data: PasskeyVerify, request: Request, response: Response, db: AsyncSession = DB):
     _check_origin(request)
-    ip = request.client.host if request.client else "unknown"
-    await limit(db, f"passkey-ip:{ip}", maximum=100)
+    await limit(db, f"passkey-ip:{client_ip(request)}", maximum=100)
     ch = await _take_challenge(db, data.challenge_id, "login")
     cred = (await db.execute(select(WebAuthnCredential).where(WebAuthnCredential.credential_id == data.credential.get("id"))
                              .with_for_update())).scalar_one_or_none()
@@ -143,9 +146,11 @@ async def passkey_login_verify(data: PasskeyVerify, request: Request, response: 
     cred.sign_count, cred.last_used_at = v.new_sign_count, datetime.now(timezone.utc)
     user = (await db.execute(select(User).where(User.id == cred.user_id).with_for_update()
                              .options(selectinload(User.roles).selectinload(Role.permissions)))).scalar_one()
+    if user.support_for_id is not None:
+        raise UnauthorizedException("Unknown passkey")
     if not user.is_active:
         raise UnauthorizedException("User account is deactivated")
-    tokens = await auth_service.start_session(db, user, "passkey")
+    tokens = await auth_service.start_session(db, user, "passkey", proof="passkey")
     _set_refresh_cookie(response, tokens["refresh_token"])
     if request.headers.get("x-renewly-client") == "browser":
         tokens.pop("refresh_token", None)
@@ -162,17 +167,19 @@ class ResetConfirm(BaseModel):
     password: str = Field(min_length=10, max_length=255)
 
 
+RESET_DONE = "Password updated. Sign in with your new password."
+
+
 @router.post("/auth/password-reset/request")
 async def request_password_reset(data: ResetRequest, request: Request, db: AsyncSession = DB):
     """Always answers the same way so it cannot reveal which emails exist."""
     _check_origin(request)
-    ip = request.client.host if request.client else "unknown"
-    await limit(db, f"reset-ip:{ip}", maximum=20)
+    await limit(db, f"reset-ip:{client_ip(request)}", maximum=20)
     await limit(db, f"reset-account:{data.email.lower()}", maximum=5)
     s = get_settings()
     # One email may belong to several workspaces; the reset applies to all of them.
     from app.services.identity import rows_for_email
-    rows = await rows_for_email(db, data.email)
+    rows = [r for r in await rows_for_email(db, data.email) if r.support_for_id is None]
     user = next((r for r in rows if r.is_active and not r.invitation_pending), None) or next((r for r in rows if r.is_active), None)
     if user and user.is_active:
         raw = secrets.token_urlsafe(32)
@@ -180,12 +187,12 @@ async def request_password_reset(data: ResetRequest, request: Request, db: Async
         db.add(PasswordResetToken(user_id=user.id, token_hash=sha256(raw.encode()).hexdigest(),
                                   expires_at=datetime.now(timezone.utc) + timedelta(minutes=s.PASSWORD_RESET_TTL_MINUTES)))
         link = f"{s.FRONTEND_URL.rstrip('/')}/reset-password?token={raw}"
+        # Always Keepit's own sender: through a workspace's Resend account its admins could read the link.
         await send_email(user.email, f"Reset your {s.APP_NAME} password",
                          f"<p>Hi {escape(user.name)},</p><p><a href=\"{escape(link)}\">Choose a new password</a>. "
                          f"The link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.</p>"
                          "<p>If you did not ask for this, ignore this email.</p>",
-                         f"Reset your password: {link}\nThe link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.",
-                         workspace_id=user.workspace_id)
+                         f"Reset your password: {link}\nThe link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.")
         await use_workspace(db, user.workspace_id)
         await log_audit(db, "password_reset.request", "user", user.id, user.email, user_id=user.id)
     return {"message": "If that email has an account, a reset link is on its way."}
@@ -196,24 +203,43 @@ async def confirm_password_reset(data: ResetConfirm, request: Request, db: Async
     _check_origin(request)
     row = (await db.execute(select(PasswordResetToken).where(PasswordResetToken.token_hash == sha256(data.token.encode()).hexdigest())
                             .with_for_update())).scalar_one_or_none()
-    if row is None or row.used_at or row.expires_at < datetime.now(timezone.utc):
-        raise ValidationException("This reset link is invalid or has expired")
+    now = datetime.now(timezone.utc)
+    if row is None:
+        # Asking again replaces the earlier link, so an older email's link lands here.
+        raise ValidationException("This reset link no longer works. If you asked more than once, open the newest email; otherwise ask for a new link.")
     user = await db.get(User, row.user_id)
+    if row.used_at:
+        # A double click or a retry on a slow connection sends the same form twice: the password is already set, so say so.
+        if now - row.used_at < timedelta(minutes=10) and verify_password(data.password, user.hashed_password):
+            return {"message": RESET_DONE}
+        raise ValidationException("This reset link was already used and your password was changed then. Sign in with it, or ask for a new link.")
+    if row.expires_at < now:
+        raise ValidationException("This reset link has expired. Ask for a new one.")
+    if row.purpose != "reset":
+        # An invitation only opens the workspace it is for (/auth/invitations/accept); it never changes an existing password.
+        raise ValidationException("This is an invitation link, not a password reset. Open it from the invitation email.")
     accepting = user.invitation_pending
     user.hashed_password = hash_password(data.password)
     user.must_change_password = False
     user.invitation_pending = False
     user.session_version += 1  # sign out everywhere
-    row.used_at = datetime.now(timezone.utc)
+    row.used_at = now
     # The link proves they own the email: the new password applies in every workspace they belong to.
     from app.services.identity import sync_identity
     await sync_identity(db, user, old_hash=None, everywhere=True, sign_out=True)
+    # Someone who had got into one of these accounts may have left a passkey behind; the reset now joins
+    # them all under one password, so passkeys are added again by the person themselves.
+    from app.services.identity import rows_for_email
+    ids = {user.id, *(r.id for r in await rows_for_email(db, user.email))}
+    await db.execute(delete(WebAuthnCredential).where(WebAuthnCredential.user_id.in_(ids)))
+    from app.services.mfa import clear_failures
+    await clear_failures(db, user.email)
     await use_workspace(db, user.workspace_id)
     if accepting:
         await log_audit(db, "user.invite_accept", "user", user.id, user.email, user_id=user.id, details="Invitation accepted")
         return {"message": "You're in. Sign in with your email and new password."}
     await log_audit(db, "password_reset.confirm", "user", user.id, user.email, user_id=user.id)
-    return {"message": "Password updated. Sign in with your new password."}
+    return {"message": RESET_DONE}
 
 
 # ------------------------------------------------------------------ API tokens
@@ -229,7 +255,7 @@ async def list_tokens(db: AsyncSession = DB, user: User = Depends(get_current_us
 
 
 @router.post("/api-tokens", status_code=201, dependencies=[Depends(require_feature("api_tokens"))])
-async def create_token(data: TokenCreate, db: AsyncSession = DB, user: User = Depends(get_current_user)):
+async def create_token(data: TokenCreate, db: AsyncSession = DB, user: User = Depends(refuse_api_token)):
     """The token acts with this user's permissions. It is shown once."""
     raw = API_TOKEN_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(30)).decode().rstrip("=")
     row = ApiToken(user_id=user.id, name=data.name.strip(), token_hash=sha256(raw.encode()).hexdigest(), prefix=raw[:12])

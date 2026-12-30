@@ -96,6 +96,7 @@ class RecordTypeUpdate(BaseModel):
     reminder_field_id: int | None = None
     telegram_bot_id: int | None = None
     track_ownership: bool | None = None
+    bulk_add: bool | None = None
     renew_before_days: int | None = Field(default=None, ge=0, le=365)  # 0 clears the default
 
 
@@ -109,6 +110,7 @@ class RecordTypeResponse(BaseModel):
     reminder_field_id: int | None = None
     telegram_bot_id: int | None = None
     track_ownership: bool = False
+    bulk_add: bool = False
     renew_before_days: int | None = None
     created_at: datetime
     updated_at: datetime
@@ -127,6 +129,7 @@ class RecordTypeSummary(BaseModel):
     reminder_field_id: int | None = None
     telegram_bot_id: int | None = None
     track_ownership: bool = False
+    bulk_add: bool = False
     renew_before_days: int | None = None
     fields: list["RecordFieldResponse"] = []
 

@@ -175,7 +175,7 @@ export function ExportPanel({ slug }: { slug: string }) {
           <div className={cn('animate-pop-in rounded-lg border p-3', latest.status === 'ready' ? 'border-green-200 bg-green-50/40' : latest.status === 'failed' ? 'border-red-200 bg-red-50/40' : 'bg-white')}>
             <Progress e={latest} />
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-[70%]">
                 <p className="text-sm font-medium text-gray-900">Asked for {when(latest.created_at)}{latest.requested_by_name ? ` by ${latest.requested_by_name}` : ''}</p>
                 <p className="text-xs text-gray-500">
                   {latest.status === 'ready' ? `${size(latest.size_bytes)} · downloadable for ${daysLeft(latest.expires_at)} more day${daysLeft(latest.expires_at) === 1 ? '' : 's'}`
@@ -204,7 +204,7 @@ export function ExportPanel({ slug }: { slug: string }) {
               <ul className="mt-2 animate-page-in divide-y rounded-lg border">
                 {older.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 max-sm:basis-[70%]">
                       <span className="block text-gray-900">{when(e.created_at)}</span>
                       <span className="text-xs text-gray-500">{e.status === 'ready' ? `${size(e.size_bytes)} · until ${when(e.expires_at)}` : e.status === 'failed' ? 'Failed' : 'Preparing…'}</span>
                     </span>

@@ -40,6 +40,36 @@ def redact(value):
     return value
 
 
+class AuditBatch:
+    """Collects entries for a job that changes many items, then writes them together with write()."""
+
+    def __init__(self) -> None:
+        self.entries: list[AuditLog] = []
+
+    def add(self, action: str, entity_type: str, entity_id: int | None = None, entity_name: str | None = None,
+            old_values: dict | None = None, new_values: dict | None = None, details: str | None = None, user_id: int | None = None) -> None:
+        self.entries.append(_entry(action, entity_type, entity_id, entity_name, old_values, new_values, details, user_id))
+
+    async def write(self, db: AsyncSession) -> None:
+        if any(e.entity_type in _REVISED for e in self.entries):
+            await invalidate(db)
+        db.add_all(self.entries)
+        await db.flush()
+        for entry in self.entries:
+            entry.actor_snapshot = entry.user_id
+            seal(entry)
+
+
+_REVISED = ('record', 'record_type', 'record_batch', 'settings')
+
+
+def _entry(action, entity_type, entity_id, entity_name, old_values, new_values, details, user_id, ip_address=None) -> AuditLog:
+    return AuditLog(
+        user_id=user_id if user_id is not None else current_actor.get(), action=action, entity_type=entity_type,
+        entity_id=entity_id, entity_name=entity_name, old_values=redact(old_values), new_values=redact(new_values),
+        details=details, ip_address=ip_address, timestamp=datetime.now(timezone.utc))
+
+
 async def log_audit(
     db: AsyncSession,
     action: str,
@@ -52,20 +82,9 @@ async def log_audit(
     user_id: int | None = None,
     ip_address: str | None = None,
 ) -> AuditLog:
-    if entity_type in ('record', 'record_type', 'record_batch', 'settings'):
+    if entity_type in _REVISED:
         await invalidate(db)
-    entry = AuditLog(
-        user_id=user_id if user_id is not None else current_actor.get(),
-        action=action,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        entity_name=entity_name,
-        old_values=redact(old_values),
-        new_values=redact(new_values),
-        details=details,
-        ip_address=ip_address,
-        timestamp=datetime.now(timezone.utc),
-    )
+    entry = _entry(action, entity_type, entity_id, entity_name, old_values, new_values, details, user_id, ip_address)
     db.add(entry)
     await db.flush()
     entry.actor_snapshot = entry.user_id

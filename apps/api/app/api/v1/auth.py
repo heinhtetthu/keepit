@@ -8,6 +8,7 @@ from app.schemas.auth import LoginRequest, TokenResponse, RefreshRequest
 from app.schemas.user import CurrentUser
 from app.services import auth as auth_service
 from app.models.session import AuthSession
+from app.core.client_ip import client_ip
 from app.core.config import get_settings
 from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.services.throttle import limit
@@ -35,8 +36,7 @@ def _set_refresh_cookie(response: Response, token: str):
 @router.post("/login", response_model=TokenResponse, response_model_exclude_none=True)
 async def login(data: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db, scope="function")):
     _check_origin(request)
-    ip = request.headers.get('x-real-ip') if get_settings().TRUST_PROXY_HEADERS else request.client.host
-    await limit(db, f'login-ip:{ip}', maximum=100)
+    await limit(db, f'login-ip:{client_ip(request)}', maximum=100)
     await limit(db, f'login-account:{data.identifier.strip().lower()}', maximum=20)
     tokens = await auth_service.login(db, data)
     _set_refresh_cookie(response, tokens["refresh_token"])

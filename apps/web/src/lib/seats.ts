@@ -39,6 +39,9 @@ export function seatFields(rt: RecordType | undefined): SeatFields {
   }
 }
 
+/** Bulk add pairs each record with a person, so it needs a holder field as well as the type's switch. */
+export const canBulkAdd = (rt: RecordType) => rt.bulk_add && !!seatFields(rt).assignee
+
 export const todayLocal = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD
 
 export function initials(name: string | null | undefined): string {

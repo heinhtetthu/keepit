@@ -53,7 +53,7 @@ class Comment(WorkspaceMixin, Base, TimestampMixin):
 class Task(WorkspaceMixin, Base, TimestampMixin):
     """Something a person or a team should do, usually about one item."""
     __tablename__ = "tasks"
-    __table_args__ = (Index("ix_tasks_entity", "entity_type", "entity_id"),)
+    __table_args__ = (Index("ix_tasks_entity", "entity_type", "entity_id"), Index("ix_tasks_ws_status_due", "workspace_id", "status", "due_date"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)

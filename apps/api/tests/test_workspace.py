@@ -138,9 +138,11 @@ async def test_ai_provider_settings_models_and_test(client, monkeypatch):
 
     # Custom keeps its own base URL; the old shape without provider still works.
     custom = (await client.put("/api/v1/settings/ai", json={"base_url": "https://llm.example/v1/", "model": "m"}, headers=h)).json()
+    assert not custom["has_key"]  # the key saved for Groq is not carried over to another address
+    custom = (await client.put("/api/v1/settings/ai", json={"base_url": "https://llm.example/v1/", "model": "m", "api_key": "llm-secret"}, headers=h)).json()
     assert custom["provider"] == "custom" and custom["base_url"] == "https://llm.example/v1" and custom["has_key"]
     await client.post("/api/v1/settings/ai/models", json={}, headers=h)
-    assert calls[-1][0] == "https://llm.example/v1/models"
+    assert calls[-1] == ("https://llm.example/v1/models", "Bearer llm-secret")
     cleared = (await client.put("/api/v1/settings/ai", json={"provider": "openai", "model": "gpt-6-luna", "api_key": ""}, headers=h)).json()
     assert cleared["provider"] == "openai" and cleared["base_url"] == "https://api.openai.com/v1"
     assert (await client.post("/api/v1/settings/ai/models", json={}, headers=h)).json()["source"] in ("static", "live")

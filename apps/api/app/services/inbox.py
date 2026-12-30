@@ -70,7 +70,7 @@ async def _items_for(db: AsyncSession, user: User, d0) -> list[dict[str, Any]]:
         late = t.due_date < d0
         out.append({"kind": "task", "title": f"Task {'overdue' if late else 'due today'}: {t.title}",
                     "body": " · ".join(x for x in (t.entity_label, f"due {t.due_date}") if x),
-                    "link": "/tasks", "key": f"task:{t.id}:{t.due_date}:{'late' if late else 'today'}"})
+                    "link": "/inbox?view=mine", "key": f"task:{t.id}:{t.due_date}:{'late' if late else 'today'}"})
     return out
 
 
@@ -84,7 +84,13 @@ async def generate_for_all(db: AsyncSession) -> int:
     created = 0
     for user in users:
         n = 0
-        for item in await _items_for(db, user, d0):
+        items = await _items_for(db, user, d0)
+        # Most of these were announced in an earlier run: leave them out with one query.
+        told = set((await db.execute(select(UserNotification.dedupe_key).where(
+            UserNotification.user_id == user.id, UserNotification.dedupe_key.in_([i["key"] for i in items])))).scalars()) if items else set()
+        for item in items:
+            if item["key"] in told:
+                continue
             if n >= MAX_NEW_PER_USER:
                 break
             if await notify(db, user.id, item["kind"], item["title"], item["body"], item["link"], item["key"]):

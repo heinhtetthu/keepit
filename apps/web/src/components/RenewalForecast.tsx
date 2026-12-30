@@ -216,7 +216,7 @@ export default function RenewalForecast({ recordTypes, picker }: { recordTypes: 
         </label>
         {hasPermission('report.export') && <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!data || isFetching}
           title={filtered ? 'Export the rows that match the current filters' : 'Export this tab'}>
-          <Download className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">CSV</span>
+          <Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">CSV</span>
         </Button>}
       </div>
 

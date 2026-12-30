@@ -2,7 +2,7 @@ import { bookValue, lifecycleStage } from '@/lib/lifecycle'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, FileUp, MessageSquare, Pencil, QrCode } from 'lucide-react'
-import { errorMessage, formatDate, formatMoney, specLabel, daysUntil, useAsset, useAssetMutation, type Borrow, type Maintenance, type Repair } from '@workspace/core'
+import { errorMessage, formatDate, formatMoney, specLabel, daysUntil, dropFrom, dropInside, useAsset, useAssetMutation, type Borrow, type Maintenance, type Repair } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import RowMenu from '@/components/ui/menu'
@@ -35,12 +35,12 @@ export default function AssetDetail() {
   const [maint, setMaint] = useState<Maintenance | null>(null)
   const [returning, setReturning] = useState<Borrow | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const retire = useAssetMutation((api, _: void) => api.assets.retire(id))
-  const remove = useAssetMutation((api, _: void) => api.assets.remove(id))
-  const restore = useAssetMutation((api, _: void) => api.assets.restore(id))
-  const delRepair = useAssetMutation((api, rid: number) => api.assets.deleteRepair(id, rid))
-  const delMaint = useAssetMutation((api, mid: number) => api.assets.deleteMaintenance(id, mid))
-  const delAssignment = useAssetMutation((api, aid: number) => api.assets.deleteAssignment(id, aid))
+  const retire = useAssetMutation((api, _: void) => api.assets.retire(id), [{ key: ['asset', id], update: (old) => ({ ...old, condition_status: 'Written-Off', assignment_status: 'Unassigned', employee: null, employee_id: null }) }])
+  const remove = useAssetMutation((api, _: void) => api.assets.remove(id), dropFrom(() => id, 'assets'))
+  const restore = useAssetMutation((api, _: void) => api.assets.restore(id), [{ key: ['asset', id], update: (old) => ({ ...old, deleted_at: null }) }])
+  const delRepair = useAssetMutation((api, rid: number) => api.assets.deleteRepair(id, rid), [{ key: ['asset', id], update: (old, rid) => dropInside(old, 'repairs', rid) }])
+  const delMaint = useAssetMutation((api, mid: number) => api.assets.deleteMaintenance(id, mid), [{ key: ['asset', id], update: (old, mid) => dropInside(old, 'maintenance', mid) }])
+  const delAssignment = useAssetMutation((api, aid: number) => api.assets.deleteAssignment(id, aid), [{ key: ['asset', id], update: (old, aid) => dropInside(old, 'assignments', aid) }])
 
   useEffect(() => {
     if (a) pushRecent({ url: `/assets/${a.id}`, label: a.display_name, sublabel: a.asset_type, kind: 'page', icon: null })

@@ -87,7 +87,7 @@ function Entry({ entry, entity, last, canRestore, onRestore }: {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-          <p className="min-w-0 flex-1 text-sm text-gray-700">
+          <p className="min-w-0 flex-1 max-sm:basis-[70%] text-sm text-gray-700">
             <span className="font-medium text-gray-900">{entry.subject ? SUBJECT[entity] : actor}</span>{' '}
             {href ? <Link to={href} className="hover:underline">{entry.summary}</Link> : entry.summary}
           </p>

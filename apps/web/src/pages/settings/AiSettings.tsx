@@ -43,6 +43,8 @@ export default function AiSettings() {
   const isCustom = provider === 'custom'
   const customUnsaved = isCustom && (data?.provider !== 'custom' || baseUrl.trim().replace(/\/+$/, '') !== data?.base_url)
   const pasted = key.trim()
+  // A saved key belongs to the provider it was entered for; another one needs its own.
+  const hasKey = !!data?.has_key && provider === data.provider && !customUnsaved
 
   // Live model list for the chosen provider (debounced while a key is being pasted).
   useEffect(() => {
@@ -97,7 +99,7 @@ export default function AiSettings() {
 
       <div className="space-y-2">
         <p className="text-xs font-medium text-gray-600">Provider</p>
-        <div role="radiogroup" aria-label="AI provider" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div role="radiogroup" aria-label="AI provider" className="grid gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
           {providers.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} onClick={() => choose(p.id)}
               className={cn('press flex items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition',
@@ -143,7 +145,7 @@ export default function AiSettings() {
       {provider && (
         <div className="space-y-1">
           <span className="text-xs font-medium text-gray-600">API key</span>
-          {data?.has_key && !replacing ? (
+          {hasKey && !replacing ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-sm">
               <KeyRound className="h-4 w-4 text-gray-400" />
               <span className="flex-1 text-gray-700">A key is saved and encrypted. It is never shown again.</span>
@@ -154,7 +156,7 @@ export default function AiSettings() {
             <div className="flex gap-2">
               <Input type="password" autoComplete="off" spellCheck={false} aria-label="API key" placeholder={`Paste your ${current?.label.replace(/ \(.*\)$/, '') ?? ''} API key`}
                 value={key} onChange={(e) => setKey(e.target.value)} />
-              {data?.has_key && <Button variant="ghost" onClick={() => { setKey(''); setReplacing(false) }}>Cancel</Button>}
+              {hasKey && <Button variant="ghost" onClick={() => { setKey(''); setReplacing(false) }}>Cancel</Button>}
             </div>
           )}
         </div>
@@ -172,7 +174,7 @@ export default function AiSettings() {
           {data?.ready ? `Ready: ${data.provider_label}, ${data.model}` : 'Not configured'}
         </span>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={!!busy || !provider || !model.trim() || customUnsaved || (!pasted && !data?.has_key)} onClick={test}>
+          <Button variant="outline" disabled={!!busy || !provider || !model.trim() || customUnsaved || (!pasted && !hasKey)} onClick={test}>
             {busy === 'test' ? 'Testing…' : 'Test connection'}
           </Button>
           <Button disabled={!!busy || !dirty || !provider || (isCustom && !baseUrl.trim())} onClick={save}>{busy === 'save' ? 'Saving…' : 'Save'}</Button>

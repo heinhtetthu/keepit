@@ -1,10 +1,11 @@
 import json
 from datetime import date
+from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response
-from pydantic import TypeAdapter, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_permission
@@ -72,7 +73,7 @@ async def upload_document(
         except ValueError:
             tag_list = [t for t in tags.split(",")]
     try:
-        link_list = TypeAdapter(list[DocumentLinkIn]).validate_json(links) if links else []
+        link_list = TypeAdapter(Annotated[list[DocumentLinkIn], Field(max_length=200)]).validate_json(links) if links else []
     except ValidationError:
         raise ValidationException("links must be a JSON list of {entity_type, entity_id}")
     from app.services.plans import ensure_room

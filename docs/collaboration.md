@@ -7,10 +7,11 @@ People can talk about an asset, employee, record or document on the item itself,
 * **Discussion** sits on each item: a tab on asset, employee and record pages, and **Comments & tasks** in the row menu of the Assets, Employees and Documents lists.
 * Type `@` in a comment to mention a person or a team.
 * **Add task** says what to do (Update, Add, Delete, Review, Other), who does it (a person or a team) and by when.
-* The **Tasks** page (`/tasks`) lists tasks for you and your teams, tasks you asked for, everything open that you can see, and what is done.
+* The **Inbox** (`/inbox`, old `/tasks` links lead there) has two parts: messages that mention you or a team you are in, and tasks. Tabs: For me (both), Mentions, Tasks for me, I asked for, All open tasks, Done. The sidebar number is unread mentions plus your open tasks.
+* A mention is read once you open it from the Inbox or the bell, or choose **Mark mentions read**. Joining a team also shows its earlier mentions (as read). Your own messages, and items you can no longer open, are left out.
 * **Settings › Teams** manages teams (needs `user.edit`).
 
-Notifications appear under the bell only. Keepit does not send an email or Telegram message for a mention or a task.
+Mentions show in the Inbox and under the bell. Keepit does not send an email or Telegram message for a mention or a task.
 
 ## Rules
 
@@ -25,6 +26,6 @@ Notifications appear under the bell only. Keepit does not send an email or Teleg
 | Tables `teams`, `team_members`, `comments`, `tasks` | `apps/api/app/models/collab.py`, migration `0024` |
 | Access, mentions, notifications | `apps/api/app/services/collab.py` |
 | Routes | `apps/api/app/api/v1/collab.py` |
-| Web | `apps/web/src/components/collab/`, `pages/Tasks.tsx`, `pages/settings/TeamsSettings.tsx` |
+| Web | `apps/web/src/components/collab/`, `pages/Inbox.tsx`, `pages/settings/TeamsSettings.tsx` |
 
-A mention is stored in the comment as `@[Name](user:5)` or `@[Name](team:3)`.
+A mention is stored in the comment as `@[Name](user:5)` or `@[Name](team:3)`. Its notification has the key `mention:<comment id>`, which is how the Inbox knows what is unread.

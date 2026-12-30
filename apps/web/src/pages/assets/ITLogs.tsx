@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useRememberedParams } from '@/lib/session-state'
 import { ArrowLeftRight, ClipboardCheck, CornerDownLeft, ExternalLink, Pencil, Plus, RotateCcw, Trash2, Wrench } from 'lucide-react'
 import {
-  BODY_CONDITIONS, REPAIR_STATUSES, errorMessage, formatDate, formatMoney, useAssetMutation, useBorrows, useEmployees,
+  BODY_CONDITIONS, REPAIR_STATUSES, errorMessage, formatDate, formatMoney, dropFrom, useAssetMutation, useBorrows, useEmployees,
   useMaintenanceLog, useReference, useRepairLog, type Borrow, type LogEntry, type Maintenance, type Repair,
 } from '@workspace/core'
 import { Button } from '@/components/ui/button'
@@ -51,14 +51,14 @@ export default function ITLogs() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><current.icon className="h-5 w-5 text-gray-600" /></div>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{current.title}</h1>
             <p className="truncate text-sm text-gray-500">{current.description}</p>
           </div>
         </div>
-        <div role="tablist" aria-label="IT log" className="flex rounded-lg bg-gray-100 p-1 text-sm">
+        <div role="tablist" aria-label="IT log" className="flex rounded-lg bg-gray-100 p-1 text-sm max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
           {SECTIONS.map((x) => (
             <button key={x.key} role="tab" aria-selected={section === x.key} onClick={() => setSp({ tab: x.key }, { replace: true })}
               className={cn('press inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-medium', section === x.key ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>
@@ -164,8 +164,8 @@ function Borrows() {
   }
   const items = data?.items ?? []
   const [dialog, setDialog] = useState<null | { kind: 'add' } | { kind: 'edit' | 'return'; row: Borrow }>(null)
-  const del = useAssetMutation((a, id: number) => a.borrows.remove(id))
-  const restore = useAssetMutation((a, id: number) => a.borrows.restore(id))
+  const del = useAssetMutation((a, id: number) => a.borrows.remove(id), dropFrom((id: number) => id, 'borrows'))
+  const restore = useAssetMutation((a, id: number) => a.borrows.restore(id), dropFrom((id: number) => id, 'borrows'))
   const { confirm, dialog: confirmDialog } = useConfirm()
   const filtered = !!t.search || Object.keys(t.filters).length > 0 || tab.id !== 'all'
 
@@ -187,7 +187,7 @@ function Borrows() {
         : <TableTabs tabs={BORROW_TABS.map((x) => ({ id: x.id, label: x.label, count: counts[x.id], tone: 'tone' in x ? x.tone : undefined }))} value={t.tab} onChange={t.setTab} />}
       <TableToolbar state={t} searchPlaceholder="Search items or people…" filterFields={fields} sorts={BORROW_SORTS} columns={BORROW_COLUMNS}
         more={manage ? <MoreMenu toggles={[{ id: 'trash', label: 'Show deleted', value: trash, onChange: (v) => t.setExtra('trash', v) }]} /> : undefined}
-        actions={manage && !trash && <Button size="sm" onClick={() => setDialog({ kind: 'add' })}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Lend item</span></Button>} />
+        actions={manage && !trash && <Button size="sm" onClick={() => setDialog({ kind: 'add' })}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Lend item</span></Button>} />
       <DataTable rows={items} rowKey={(b) => b.id} columns={BORROW_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading && !data} fetching={isFetching} error={error ? errorMessage(error) : null}
         onRowClick={manage && !trash ? (b) => setDialog({ kind: 'edit', row: b }) : undefined}
@@ -259,7 +259,7 @@ function Repairs() {
   const items = (data?.items ?? []) as RepairRow[]
   const [editing, setEditing] = useState<RepairRow | null>(null)
   const [adding, setAdding] = useState(false)
-  const del = useAssetMutation((a, r: RepairRow) => a.assets.deleteRepair(r.asset_id, r.id))
+  const del = useAssetMutation((a, r: RepairRow) => a.assets.deleteRepair(r.asset_id, r.id), dropFrom((r: RepairRow) => r.id, 'repair-log'))
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   const rowMenu = (r: RepairRow): ReactNode => (
@@ -277,7 +277,7 @@ function Repairs() {
           <CsvTransfer base="/assets/repairs" noun="repairs" canImport={manage} invalidate={[['repair-log'], ['asset']]}
             columns={['asset_serial', 'asset_id', 'repair_date', 'issue', 'status', 'cost', 'currency', 'vendor', 'warranty', 'notes']}
             example="ABC123,,2026-02-03,Battery replaced,Complete,85,USD,Fixit Shop,6 months," />
-          {manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Log repair</span></Button>}
+          {manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Log repair</span></Button>}
         </>} />
       <DataTable rows={items} rowKey={(r) => r.id} columns={REPAIR_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading && !data} fetching={isFetching} error={error ? errorMessage(error) : null}
@@ -345,7 +345,7 @@ function MaintenanceLog() {
   const items = (data?.items ?? []) as MaintRow[]
   const [editing, setEditing] = useState<MaintRow | null>(null)
   const [adding, setAdding] = useState(false)
-  const del = useAssetMutation((a, m: MaintRow) => a.assets.deleteMaintenance(m.asset_id, m.id))
+  const del = useAssetMutation((a, m: MaintRow) => a.assets.deleteMaintenance(m.asset_id, m.id), dropFrom((m: MaintRow) => m.id, 'maintenance-log'))
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   const rowMenu = (m: MaintRow): ReactNode => (
@@ -363,7 +363,7 @@ function MaintenanceLog() {
           <CsvTransfer base="/assets/maintenance" noun="maintenance checks" canImport={manage} invalidate={[['maintenance-log'], ['asset']]}
             columns={['asset_serial', 'asset_id', 'maintenance_date', 'body_condition', 'operating_system', 'asset_status', 'components', 'notes']}
             example="ABC123,,2026-03-01,Good,Windows 11 Pro,Operational,RAM=Good; Battery=Good; Windows Updates=Done," />
-          {manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Log maintenance</span></Button>}
+          {manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Log maintenance</span></Button>}
         </>} />
       <DataTable rows={items} rowKey={(m) => m.id} columns={MAINT_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading && !data} fetching={isFetching} error={error ? errorMessage(error) : null}

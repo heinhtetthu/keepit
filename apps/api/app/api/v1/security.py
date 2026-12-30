@@ -69,7 +69,7 @@ async def enable(data: Verify, response: Response, request: Request, db: AsyncSe
     step = mfa.matched_step(decrypt(user.mfa_pending_secret), data.code)
     if step is None:
         raise ValidationException('Authenticator code did not match')
-    user.mfa_secret, user.mfa_pending_secret = user.mfa_pending_secret, None
+    before, user.mfa_secret, user.mfa_pending_secret = user.mfa_secret, user.mfa_pending_secret, None
     user.mfa_pending_at, user.mfa_last_step = None, step
     codes, user.mfa_recovery_hashes = mfa.recovery_codes()
     from app.models.session import AuthSession
@@ -77,7 +77,7 @@ async def enable(data: Verify, response: Response, request: Request, db: AsyncSe
     await db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != request.state.session_id).values(revoked_at=datetime.now(timezone.utc)))
     response.headers['Cache-Control'] = 'no-store'
     from app.services.identity import sync_identity
-    await sync_identity(db, user, old_hash=user.hashed_password, sign_out=True)  # same authenticator in every workspace
+    await sync_identity(db, user, old_hash=user.hashed_password, sign_out=True, old_mfa=before)  # same authenticator in every workspace
     await log_audit(db, 'mfa.enable', 'user', user.id, user_id=user.id)
     return {'enabled': True, 'recovery_codes': codes}
 
@@ -89,13 +89,14 @@ async def disable(data: Verify, request: Request, db: AsyncSession = Depends(get
         raise ForbiddenException('Administrator MFA is enforced and cannot be disabled')
     user = await checked_user(db, user, data.password)
     if user.mfa_secret:
-        mfa.verify(user, data.code)
+        await mfa.verify_limited(db, user, data.code)
+    before = user.mfa_secret
     user.mfa_secret = user.mfa_pending_secret = user.mfa_recovery_hashes = None
     user.mfa_pending_at = user.mfa_last_step = None
     from app.models.session import AuthSession
     from sqlalchemy import update
     await db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.id != request.state.session_id).values(revoked_at=datetime.now(timezone.utc)))
     from app.services.identity import sync_identity
-    await sync_identity(db, user, old_hash=user.hashed_password, sign_out=True)
+    await sync_identity(db, user, old_hash=user.hashed_password, sign_out=True, old_mfa=before)
     await log_audit(db, 'mfa.disable', 'user', user.id, user_id=user.id)
     return {'enabled': False}

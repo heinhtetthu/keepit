@@ -125,7 +125,10 @@ async def system_checks(db: AsyncSession = Depends(get_db, scope="function"), us
     email = await load_config(db)
     test = await last_check(db, 'email')
     if not email.ready:
-        add('email', 'Email', 'off', 'Not set up: password reset emails cannot be sent', 'Add a Resend API key.', '/settings/email')
+        add('email', 'Email', 'off', 'Not set up: emails cannot be sent', 'Add a Resend API key.', '/settings/email')
+    elif not (await load_config()).ready:
+        add('email', 'Email', 'warn', "Password resets cannot be sent: they always use Keepit's own sender, which is not set up",
+            'Set RESEND_API_KEY and RESEND_FROM_EMAIL on the server, or Global settings > Email in the platform console.')
     elif test and not test.get('ok'):
         add('email', 'Email', 'fail', f"Last test failed: {test.get('message') or 'unknown error'}", 'Check the API key and sender domain.', '/settings/email')
     else:

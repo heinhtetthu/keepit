@@ -75,6 +75,50 @@ async def test_comments_and_mentions(client):
     assert (await client.get(f"{API}/discussion/asset/999999", headers=h)).status_code == 404
 
 
+async def test_inbox_lists_mentions_of_me_and_my_teams(client):
+    h = await _login(client)
+    ann, ann_h = await _person(client, h, "Ann", {"assets": "viewer"})
+    bob, bob_h = await _person(client, h, "Bob", {"assets": "viewer"})
+    eve, eve_h = await _person(client, h, "Eve", {"records": "viewer"})
+    team = (await client.post(f"{API}/teams", headers=h, json={"name": "Field", "member_ids": [ann, eve]})).json()["id"]
+    aid = await _asset(client, h, "INB-1")
+
+    async def say(body, who=h):
+        r = await client.post(f"{API}/comments", headers=who, json={"entity_type": "asset", "entity_id": aid, "body": body})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    async def inbox(who, **params):
+        return (await client.get(f"{API}/mentions", headers=who, params=params)).json()
+
+    async def unread(who):
+        return (await client.get(f"{API}/tasks/counts", headers=who)).json()["mentions"]
+
+    mine, ours = await say(f"@[Ann](user:{ann}) check this"), await say(f"@[Field](team:{team}) please look")
+    await say("Nobody in particular")
+    await say(f"@[Field](team:{team}) I am on it", ann_h)  # your own message is not in your inbox
+    got = await inbox(ann_h)
+    assert [(i["id"], i["to_me"], i["unread"]) for i in got["items"]] == [(ours, False, True), (mine, True, True)]
+    assert got["items"][0]["link"] == f"/assets/{aid}?tab=discussion" and "INB-1" in got["items"][0]["entity_label"]
+    assert await unread(ann_h) == 2
+    assert (await inbox(bob_h))["total"] == 0
+    assert (await inbox(eve_h))["total"] == 0 and await unread(eve_h) == 0  # on the team, but cannot open assets
+
+    # Read in the inbox is read under the bell, and the other way round.
+    assert (await client.post(f"{API}/mentions/read", headers=ann_h, json={"ids": [mine]})).status_code == 204
+    assert [i["id"] for i in (await inbox(ann_h, unread=True))["items"]] == [ours]
+    assert sum(not i["read"] for i in await _bell(client, ann_h) if i["kind"] == "mention") == 1
+    await client.post(f"{API}/inbox/read", headers=ann_h, json={})
+    assert await unread(ann_h) == 0 and (await inbox(ann_h))["total"] == 2
+
+    # Joining a team shows what it was told before; a removed comment leaves the list.
+    await client.put(f"{API}/teams/{team}", headers=h, json={"name": "Field", "member_ids": [ann, bob, eve]})
+    assert (await inbox(bob_h))["total"] == 2
+    assert (await client.delete(f"{API}/comments/{ours}", headers=h)).status_code == 204
+    assert [i["id"] for i in (await inbox(ann_h))["items"]] == [mine]
+    assert (await inbox(ann_h, q="check"))["total"] == 1 and (await inbox(ann_h, q="zzz"))["total"] == 0
+
+
 async def test_record_comments_follow_type_access(client):
     h = await _login(client)
     rt = (await client.post(f"{API}/record-types", headers=h, json={"name": "Domains C", "fields": [{"name": "Note", "field_type": "text"}]})).json()
@@ -189,7 +233,10 @@ async def test_bulk_records(client):
         {"name": "Email Address", "field_type": "email"}, {"name": "Business Unit", "field_type": "text"},
         {"name": "Cost", "field_type": "currency"}]})).json()
     f = {x["name"]: x["id"] for x in rt["fields"]}
-    await client.put(f"{API}/record-types/{rt['id']}", headers=h, json={"track_ownership": True})
+    off = await client.post(f"{API}/records/by-type/{rt['id']}/bulk", headers=h, json={"rows": [{}]})
+    assert off.status_code == 409 and "Bulk add is off" in off.text
+    on = await client.put(f"{API}/record-types/{rt['id']}", headers=h, json={"track_ownership": True, "bulk_add": True})
+    assert on.status_code == 200 and on.json()["bulk_add"] is True
     emp = {}
     for n in ("Alice", "Bo"):
         emp[n] = (await client.post(f"{API}/employees", headers=h, json={"name": n, "email": f"{n.lower()}@example.com", "business_units": [f"{n} Unit"]})).json()["id"]
@@ -221,10 +268,10 @@ async def test_bulk_records(client):
     assert (await client.post(url, headers=h, json={"values": shared, "rows": []})).status_code == 422
 
 
-async def test_bulk_records_without_holder(client):
+async def test_bulk_add_needs_a_holder_field(client):
     h = await _login(client)
     rt = (await client.post(f"{API}/record-types", headers=h, json={"name": "Certs", "fields": [{"name": "Note", "field_type": "text"}]})).json()
-    url = f"{API}/records/by-type/{rt['id']}/bulk"
-    r = (await client.post(url, headers=h, json={"base_name": "TLS", "rows": [{}, {}, {"name": "Main"}]})).json()
-    assert [i["name"] for i in r["items"]] == ["TLS", "TLS #2", "Main"]
-    assert (await client.post(url, headers=h, json={"rows": [{"holder": "X"}]})).status_code == 400
+    assert rt["bulk_add"] is False
+    r = await client.put(f"{API}/record-types/{rt['id']}", headers=h, json={"bulk_add": True})
+    assert r.status_code == 409 and "Employee field" in r.text
+    assert (await client.post(f"{API}/records/by-type/{rt['id']}/bulk", headers=h, json={"base_name": "TLS", "rows": [{}]})).status_code == 409

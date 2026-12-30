@@ -116,8 +116,10 @@ async def test_invited_user_chooses_a_password(client, monkeypatch):
     first = _token(sent[-1])
     assert (await client.post(f"/api/v1/users/{uid}/invitation", headers=h)).status_code == 200
     second = _token(sent[-1])
-    assert (await client.post("/api/v1/auth/password-reset/confirm", json={"token": first, "password": "my-own-password"})).status_code == 400
-    r = await client.post("/api/v1/auth/password-reset/confirm", json={"token": second, "password": "my-own-password"})
+    assert (await client.post("/api/v1/auth/invitations/accept", json={"token": first, "password": "my-own-password"})).status_code == 400
+    # An invitation link is not a password reset.
+    assert (await client.post("/api/v1/auth/password-reset/confirm", json={"token": second, "password": "my-own-password"})).status_code == 400
+    r = await client.post("/api/v1/auth/invitations/accept", json={"token": second, "password": "my-own-password"})
     assert r.status_code == 200, r.text
     r = await client.post("/api/v1/auth/login", json={"identifier": "invitee@example.com", "password": "my-own-password"})
     assert r.status_code == 200

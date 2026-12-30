@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Settings2, Trash2, X, Plus, CalendarClock, ChevronUp, ChevronDown, Bot, Pencil, TriangleAlert } from 'lucide-react'
+import { errorMessage, optimistic, patchRows } from '@workspace/core'
 import api from '@/lib/api'
 import TypeIcon from '../components/TypeIcon'
 import IconPicker from '../components/IconPicker'
@@ -11,6 +12,8 @@ import { Select } from '@/components/ui/select'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useAuthStore } from '../store/auth'
+import Switch from '@/components/ui/switch'
+import { canBulkAdd, seatFields } from '@/lib/seats'
 import { cn } from '@/lib/utils'
 import { toast } from '@/components/ui/toaster'
 import { useViewMode, ViewSwitcher } from '../components/ViewSwitcher'
@@ -83,6 +86,7 @@ interface FieldManagerProps {
   onEditField: (field: RecordField, payload: unknown) => void
   onSetReminder: (typeId: number, fieldId: number | null) => void
   onSetOwnership: (typeId: number, value: boolean) => void
+  onSetBulkAdd: (typeId: number, value: boolean) => void
   onReorder: (typeId: number, orderedIds: number[]) => void
   onAddOption: (fieldId: number, value: string) => void
   onDeleteOption: (fieldId: number, optionId: number) => void
@@ -90,7 +94,7 @@ interface FieldManagerProps {
   busy: boolean
 }
 
-function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onEditField, onSetReminder, onSetOwnership, onReorder, onAddOption, onDeleteOption, onSetBot, busy }: FieldManagerProps) {
+function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onEditField, onSetReminder, onSetOwnership, onSetBulkAdd, onReorder, onAddOption, onDeleteOption, onSetBot, busy }: FieldManagerProps) {
   const { hasPermission } = useAuthStore()
   const canEditType = hasPermission('record_type.edit')
   const canViewBots = hasPermission('notification.view')
@@ -194,6 +198,21 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
               {recordType.track_ownership
                 ? 'Records of this type have a Reassign button and an ownership history; they appear in the License allocation report.'
                 : 'Enable for asset-type records (e.g. license seats) whose holder changes over time. Requires Assigned To / Business Unit / Cost fields by name.'}
+            </p>
+          </div>
+          )}
+
+          {/* Bulk add (opt-in, needs someone to pair each record with) */}
+          {canEditType && (
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium text-gray-700">Bulk add (several records at once)</span>
+              <Switch checked={canBulkAdd(recordType)} disabled={!seatFields(recordType).assignee} label="Bulk add" onChange={(on) => onSetBulkAdd(recordType.id, on)} />
+            </div>
+            <p className="text-xs text-gray-400 mt-1">
+              {seatFields(recordType).assignee
+                ? 'When on, adding a record asks for one or several, and several are each paired with an employee. Good for licences bought together.'
+                : 'Add an Employee field below to use this: bulk add pairs each record with a person.'}
             </p>
           </div>
           )}
@@ -462,6 +481,10 @@ export default function RecordTypes() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['record-types'] })
 
+  // Switches, order and deletions show at once and go back if the server refuses.
+  const instant = <V,>(typeId: (v: V) => number, change: (rt: RecordType, v: V) => RecordType) => optimistic<V>(queryClient,
+    [{ key: ['record-types'], update: (old, v) => patchRows(old, [typeId(v)], (rt) => change(rt, v)) }], (e) => toast.error(errorMessage(e)))
+
   const createMutation = useMutation({
     mutationFn: async (payload: unknown) => api.post('/record-types', payload),
     onSuccess: () => {
@@ -490,29 +513,31 @@ export default function RecordTypes() {
 
   const deleteFieldMutation = useMutation({
     mutationFn: async (field: RecordField) => api.delete(`/record-types/fields/${field.id}`),
-    onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to delete field'),
+    ...optimistic<RecordField>(queryClient, [{ key: ['record-types'], update: (old, f) => (Array.isArray(old)
+      ? old.map((rt: RecordType) => ({ ...rt, fields: rt.fields?.filter((x) => x.id !== f.id) })) : old) }], (e) => toast.error(errorMessage(e))),
   })
 
 const setReminderMutation = useMutation({
         mutationFn: async (arg: { typeId: number; fieldId: number | null }) =>
           api.put(`/record-types/${arg.typeId}`, { reminder_field_id: arg.fieldId }),
-        onSuccess: invalidate,
-        onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to set reminder field'),
+        ...instant<{ typeId: number; fieldId: number | null }>((v) => v.typeId, (rt, v) => ({ ...rt, reminder_field_id: v.fieldId })),
       })
 
   const setOwnershipMutation = useMutation({
     mutationFn: async (arg: { typeId: number; value: boolean }) =>
       api.put(`/record-types/${arg.typeId}`, { track_ownership: arg.value }),
-    onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to update ownership tracking'),
+    ...instant<{ typeId: number; value: boolean }>((v) => v.typeId, (rt, v) => ({ ...rt, track_ownership: v.value })),
+  })
+
+  const setBulkAddMutation = useMutation({
+    mutationFn: async (arg: { typeId: number; value: boolean }) => api.put(`/record-types/${arg.typeId}`, { bulk_add: arg.value }),
+    ...instant<{ typeId: number; value: boolean }>((v) => v.typeId, (rt, v) => ({ ...rt, bulk_add: v.value })),
   })
 
   const reorderMutation = useMutation({
     mutationFn: async (arg: { typeId: number; ids: number[] }) =>
       api.put(`/record-types/${arg.typeId}/fields/reorder`, { field_ids: arg.ids }),
-    onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to reorder fields'),
+    ...instant<{ typeId: number; ids: number[] }>((v) => v.typeId, (rt, v) => ({ ...rt, fields: [...(rt.fields ?? [])].sort((a, b) => v.ids.indexOf(a.id) - v.ids.indexOf(b.id)) })),
   })
 
   const addOptionMutation = useMutation({
@@ -597,6 +622,13 @@ const setReminderMutation = useMutation({
   /* Bottom action cluster shared by all view formats */
   const typeActions = (rt: RecordType) => (
     <div className="flex items-center gap-1 shrink-0">
+      {canEditType && !!seatFields(rt).assignee && (
+        <span className="mr-2 inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-gray-500">
+          Bulk add
+          <Switch checked={rt.bulk_add} label={`Bulk add for ${rt.name}`} title="Offer “Several at once” when adding records of this type"
+            onChange={(on) => setBulkAddMutation.mutate({ typeId: rt.id, value: on })} />
+        </span>
+      )}
       {canManageFields && (
         <button
           className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-primary transition-colors px-1 py-0.5 whitespace-nowrap"
@@ -794,6 +826,7 @@ const setReminderMutation = useMutation({
           onEditField={(f, payload) => editFieldMutation.mutate({ fieldId: f.id, payload })}
               onSetReminder={(typeId, fieldId) => setReminderMutation.mutate({ typeId, fieldId })}
               onSetOwnership={(typeId, value) => setOwnershipMutation.mutate({ typeId, value })}
+              onSetBulkAdd={(typeId, value) => setBulkAddMutation.mutate({ typeId, value })}
           onReorder={(typeId, ids) => reorderMutation.mutate({ typeId, ids })}
           onAddOption={(fieldId, value) => addOptionMutation.mutate({ fieldId, value })}
           onDeleteOption={(fieldId, optionId) => deleteOptionMutation.mutate({ fieldId, optionId })}
@@ -978,7 +1011,7 @@ function EditFieldModal({ field, onClose, onSave, busy }: {
   const isCurrentType = form.field_type === field.field_type
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-sm bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-h-[90dvh] max-w-sm overflow-y-auto bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <h2 className="text-base font-semibold">Edit field</h2>
           <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">
@@ -1077,7 +1110,7 @@ function DeleteTypeModal({ recordType, recordCount, onClose, onConfirm, busy }: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-md bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-h-[90dvh] max-w-md overflow-y-auto bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <h2 className="text-base font-semibold flex items-center gap-2 text-red-600">
             <TriangleAlert className="h-5 w-5" />
@@ -1157,7 +1190,7 @@ function EditTypeModal({ recordType, onClose, onSave, busy }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-md bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-h-[90dvh] max-w-md overflow-y-auto bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <h2 className="text-base font-semibold">Edit record type</h2>
           <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">

@@ -16,12 +16,12 @@ export default function AuthLayout({ children, panel }: { children: ReactNode; p
       <div className="relative flex flex-col px-5 py-6 sm:px-10">
         <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl lg:hidden" />
         <header className="relative flex items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-gray-900" title="Back to the front page"><BrandLogo className="h-8 w-8" />{brand}</Link>
+          <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-gray-900" title="Back to the front page"><BrandLogo className="h-8 w-8" /><span className={switcher ? 'max-[359px]:sr-only' : undefined}>{brand}</span></Link>
           {switcher && (
-            <nav aria-label="Sign in or create a workspace" className="flex rounded-xl bg-gray-100 p-1 text-sm">
+            <nav aria-label="Sign in or create a workspace" className="flex rounded-xl bg-gray-100 p-1 text-[13px] sm:text-sm">
               {[{ to: '/login', label: 'Sign in' }, { to: '/signup', label: 'Create workspace' }].map((l) => (
                 <Link key={l.to} to={l.to} aria-current={pathname === l.to ? 'page' : undefined}
-                  className={cn('rounded-lg px-3 py-1.5 font-medium transition-all', pathname === l.to ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>{l.label}</Link>
+                  className={cn('whitespace-nowrap rounded-lg px-2 py-1.5 font-medium transition-all sm:px-3', pathname === l.to ? 'bg-white text-gray-900 shadow-soft' : 'text-gray-500 hover:text-gray-800')}>{l.label}</Link>
               ))}
             </nav>
           )}

@@ -19,6 +19,7 @@ from app.models.asset import Asset
 from app.models.collab import Comment, Task, Team, team_members
 from app.models.document import Document
 from app.models.employee import Employee
+from app.models.inbox import UserNotification
 from app.models.record import Record
 from app.models.record_type import RecordType
 from app.models.user import Role, User, UserRecordTypeAccess
@@ -181,7 +182,7 @@ async def _resolve(db: AsyncSession, body: str) -> tuple[str, dict[int, User]]:
 
 
 async def _tell(db: AsyncSession, people: list[User], actor: User, item: Item | None, kind: str, title: str,
-                body: str | None, link: str) -> list[str]:
+                body: str | None, link: str, key: str | None = None) -> list[str]:
     """Notify everyone but the actor; returns the names of people who cannot open the item."""
     able = await _who_can_open(db, people, item)
     left_out = []
@@ -189,7 +190,7 @@ async def _tell(db: AsyncSession, people: list[User], actor: User, item: Item | 
         if u.id == actor.id:
             continue
         if u.id in able:
-            await notify(db, u.id, kind, title, (body or "")[:300] or None, link)
+            await notify(db, u.id, kind, title, (body or "")[:300] or None, link, key)
         else:
             left_out.append(u.name)
     return left_out
@@ -214,7 +215,7 @@ async def add_comment(db: AsyncSession, data: CommentIn, user: User) -> dict[str
     await db.flush()
     await db.refresh(c)
     left_out = await _tell(db, list(mentioned.values()), user, item, "mention",
-                           f"{user.name} mentioned you on {item.label}", plain(body), item.link)
+                           f"{user.name} mentioned you on {item.label}", plain(body), item.link, _mention_key(c.id))
     # People already in the conversation hear about new comments too.
     earlier = set((await db.execute(select(Comment.author_id).where(
         Comment.entity_type == item.entity_type, Comment.entity_id == item.entity_id, Comment.author_id.isnot(None)).distinct())).scalars())
@@ -243,7 +244,8 @@ async def edit_comment(db: AsyncSession, comment_id: int, text: str, user: User)
     c.edited_at = datetime.now(timezone.utc)
     await db.flush()
     added = [u for i, u in mentioned.items() if i not in before]
-    left_out = await _tell(db, added, user, item, "mention", f"{user.name} mentioned you on {item.label}", plain(c.body), item.link)
+    left_out = await _tell(db, added, user, item, "mention", f"{user.name} mentioned you on {item.label}", plain(c.body), item.link,
+                           _mention_key(c.id))
     await log_audit(db, "comment.update", "comment", c.id, item.label, user_id=user.id,
                     old_values={"comment": old}, new_values={"comment": plain(c.body)})
     return _comment_out(c, user, left_out)
@@ -258,6 +260,80 @@ async def delete_comment(db: AsyncSession, comment_id: int, user: User) -> None:
                     details=f"Comment by {c.author_name}")
 
 
+# --- Mentions in the inbox --------------------------------------------------
+
+def _mention_key(comment_id: int) -> str:
+    """Ties the bell notification of a mention to its comment, so both are read together."""
+    return f"mention:{comment_id}"
+
+
+async def _my_mentions(db: AsyncSession, user: User):
+    """WHERE clause: comments by others that mention this person or one of their teams, on items they can open."""
+    teams = (await db.execute(_my_teams(user.id))).scalars().all()
+    tokens = [f"](user:{user.id})", *(f"](team:{t})" for t in teams)]
+    return and_(or_(*(Comment.body.contains(t, autoescape=True) for t in tokens)),
+                or_(Comment.author_id.is_(None), Comment.author_id != user.id), await _on_items(db, user))
+
+
+def _unread_mention(user: User):
+    return select(UserNotification.id).where(
+        UserNotification.user_id == user.id, UserNotification.read_at.is_(None),
+        UserNotification.dedupe_key == func.concat("mention:", Comment.id)).exists()
+
+
+async def list_mentions(db: AsyncSession, user: User, *, unread: bool = False, q: str | None = None,
+                        page: int = 1, page_size: int = 25) -> dict[str, Any]:
+    is_unread = _unread_mention(user)
+    stmt = select(Comment, is_unread.label("unread")).where(await _my_mentions(db, user))
+    if unread:
+        stmt = stmt.where(is_unread)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Comment.body.ilike(like), Comment.author_name.ilike(like)))
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = (await db.execute(stmt.order_by(Comment.created_at.desc(), Comment.id.desc())
+                             .offset((page - 1) * page_size).limit(page_size))).all()
+    items = await _items(db, {(c.entity_type, c.entity_id) for c, _ in rows})
+    me = f"](user:{user.id})"
+    out = []
+    for c, new in rows:
+        item = items.get((c.entity_type, c.entity_id))
+        out.append({"id": c.id, "entity_type": c.entity_type, "entity_id": c.entity_id, "entity_label": item.label if item else "",
+                    "link": item.link if item else None, "body": c.body, "author_name": c.author_name, "created_at": c.created_at,
+                    "unread": new, "to_me": me in c.body})
+    return {"items": out, "page": page, "page_size": page_size, "total": total, "total_pages": max(1, ceil(total / page_size))}
+
+
+async def read_mentions(db: AsyncSession, user: User, ids: list[int] | None) -> None:
+    """Mark mentions read (all of them without ids); the bell shows them as read too."""
+    stmt = update(UserNotification).where(UserNotification.user_id == user.id, UserNotification.read_at.is_(None))
+    stmt = stmt.where(UserNotification.dedupe_key.like("mention:%") if ids is None
+                      else UserNotification.dedupe_key.in_([_mention_key(i) for i in ids]))
+    await db.execute(stmt.values(read_at=datetime.now(timezone.utc)))
+
+
+async def _items(db: AsyncSession, refs: set[tuple[str, int]]) -> dict[tuple[str, int], Item]:
+    """Names and links of several items, in one query per kind. The caller has checked access."""
+    ids: dict[str, list[int]] = {}
+    for kind, ref in refs:
+        ids.setdefault(kind, []).append(ref)
+    out: dict[tuple[str, int], Item] = {}
+    if "asset" in ids:
+        for a in (await db.execute(select(Asset).where(Asset.id.in_(ids["asset"])))).scalars():
+            out["asset", a.id] = Item("asset", a.id, a.display_name, f"/assets/{a.id}?tab=discussion")
+    if "employee" in ids:
+        for i, name in (await db.execute(select(Employee.id, Employee.name).where(Employee.id.in_(ids["employee"])))).all():
+            out["employee", i] = Item("employee", i, name, f"/employees/{i}?tab=discussion")
+    if "document" in ids:
+        for i, title in (await db.execute(select(Document.id, Document.title).where(Document.id.in_(ids["document"])))).all():
+            out["document", i] = Item("document", i, title, f"/documents?discuss={i}")
+    if "record" in ids:
+        for i, name, slug in (await db.execute(select(Record.id, Record.name, RecordType.slug).join(
+                RecordType, RecordType.id == Record.record_type_id).where(Record.id.in_(ids["record"])))).all():
+            out["record", i] = Item("record", i, name, f"/records/{slug}/{i}?tab=discussion")
+    return out
+
+
 # --- Tasks ------------------------------------------------------------------
 
 def _my_teams(user_id: int):
@@ -266,6 +342,20 @@ def _my_teams(user_id: int):
 
 def _assigned_to(user_id: int):
     return or_(Task.assignee_user_id == user_id, Task.assignee_team_id.in_(_my_teams(user_id)))
+
+
+async def _on_items(db: AsyncSession, user: User):
+    """WHERE clause: comments on items this person can open now (deleted documents and records are left out)."""
+    parts = [Comment.entity_type == kind for kind in ("asset", "employee") if _can(user, kind)]
+    if _can(user, "document"):
+        parts.append(and_(Comment.entity_type == "document", Comment.entity_id.in_(select(Document.id).where(Document.deleted_at.is_(None)))))
+    if _can(user, "record"):
+        allowed = await access_service.allowed_type_ids(db, user)
+        rows = select(Record.id).where(or_(Record.deleted_at.is_(None), Record.archived.is_(True)))
+        if allowed is not None:
+            rows = rows.where(Record.record_type_id.in_(allowed)) if allowed else rows.where(false())
+        parts.append(and_(Comment.entity_type == "record", Comment.entity_id.in_(rows)))
+    return or_(false(), *parts)
 
 
 async def visible_tasks(db: AsyncSession, user: User):
@@ -342,7 +432,7 @@ async def create_task(db: AsyncSession, data: TaskIn, user: User) -> dict[str, A
 async def _announce(db: AsyncSession, t: Task, people: list[User], actor: User, item: Item | None) -> list[str]:
     who = f"{t.assignee_name} (your team)" if t.assignee_team_id else "you"
     body = " · ".join(x for x in (t.entity_label, f"due {t.due_date.strftime('%d %b %Y')}" if t.due_date else None, t.details) if x)
-    return await _tell(db, people, actor, item, "task", f"{actor.name} gave {who} a task: {t.title}", body, item.link if item else "/tasks")
+    return await _tell(db, people, actor, item, "task", f"{actor.name} gave {who} a task: {t.title}", body, item.link if item else "/inbox?view=mine")
 
 
 async def _task(db: AsyncSession, task_id: int, user: User) -> Task:
@@ -371,7 +461,7 @@ async def update_task(db: AsyncSession, task_id: int, data: TaskUpdate, user: Us
         try:
             item = await open_item(db, user, t.entity_type, t.entity_id)
         except NotFoundException:  # the item is in the trash; the task can still be finished
-            item = Item(t.entity_type, t.entity_id, t.entity_label or "", "/tasks")
+            item = Item(t.entity_type, t.entity_id, t.entity_label or "", "/inbox?view=done")
     old = {k: getattr(t, k) for k in changes}
     left_out: list[str] = []
     if {"assignee_user_id", "assignee_team_id"} & set(changes):
@@ -392,7 +482,7 @@ async def update_task(db: AsyncSession, task_id: int, data: TaskUpdate, user: Us
         if t.status == "done" and t.created_by:
             creator = [u for u in await active_people(db) if u.id == t.created_by]
             await _tell(db, creator, user, item, "task_done", f"{user.name} finished: {t.title}", t.entity_label,
-                        item.link if item else "/tasks")
+                        item.link if item else "/inbox?view=done")
     await db.flush()
     new = {k: getattr(t, k) for k in changes}
     if "assigned_to" in old:
@@ -444,7 +534,8 @@ async def task_counts(db: AsyncSession, user: User) -> dict[str, int]:
         func.count(Task.id).filter(is_open),
         func.count(Task.id).filter(Task.status == "done"),
     ).where(await visible_tasks(db, user)))).one()
-    return dict(zip(("mine", "overdue", "created", "all", "done"), row))
+    mentions = await db.scalar(select(func.count(Comment.id)).where(await _my_mentions(db, user), _unread_mention(user)))
+    return {**dict(zip(("mine", "overdue", "created", "all", "done"), row)), "mentions": mentions or 0}
 
 
 async def due_tasks(db: AsyncSession, user: User, d0) -> list[Task]:

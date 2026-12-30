@@ -44,7 +44,7 @@ const TOUR: Stop[] = [
       { x: 34, y: 72, title: 'Mention people and teams', text: 'Type @ and a name. They get a notification that opens this page.' },
       { x: 94, y: 65.4, title: 'Hand out a task', text: 'Pick what to do (update, add, delete or review), who does it and by when.' },
       { x: 67, y: 84.5, title: 'Tick it off', text: 'Anyone on the team can finish it. The person who asked is told.' },
-      { x: 9.5, y: 15, title: 'Your list', text: 'Tasks gathers everything given to you or your teams, soonest first.' },
+      { x: 9.5, y: 15, title: 'Your inbox', text: 'Every message that mentions you or your teams, and every task waiting for you, in one place.' },
       { x: 68.7, y: 18.3, title: 'Add the paperwork', text: 'Upload an invoice or warranty from here; it is linked for you.' },
     ] },
   { id: 'renewals', icon: RefreshCcw, title: 'Renewals', headline: 'What renews next, and what renews by itself', who: ['IT', 'Finance'], shot: 'renewals', label: 'Renewals & Reminders',

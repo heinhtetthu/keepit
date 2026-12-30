@@ -58,25 +58,25 @@ export default function UserMenu() {
           {!staff && !visit && <WorkspaceSwitcher close={close} />}
           {/* Account-level settings - available to every signed-in user (a support visit has no account of its own) */}
           {!visit && <><button
-            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 max-sm:py-3 text-sm hover:bg-gray-100 text-left"
             onClick={() => { close(); navigate(staff ? '/platform/settings/profile' : '/settings/profile') }}
           >
             <UserRound className="h-4 w-4 text-gray-400" /> My profile
           </button>
           <button
-            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 max-sm:py-3 text-sm hover:bg-gray-100 text-left"
             onClick={() => { close(); navigate(staff ? '/platform/settings/security' : '/settings/security') }}
           >
             <KeyRound className="h-4 w-4 text-gray-400" /> Password &amp; security
           </button></>}
           <button
-            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-gray-100 text-left"
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 max-sm:py-3 text-sm hover:bg-gray-100 text-left"
             onClick={() => { close(); navigate(staff ? '/platform/settings/general' : '/settings') }}
           >
             <Settings className="h-4 w-4 text-gray-400" /> {staff ? 'Global settings' : visit ? 'Workspace settings' : 'All settings'}
           </button>
           <button
-            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-left text-red-600 hover:bg-red-50"
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 max-sm:py-3 text-sm text-left text-red-600 hover:bg-red-50"
             onClick={async () => {
               close()
               try { await api.post('/auth/logout') }

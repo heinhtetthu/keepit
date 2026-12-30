@@ -53,7 +53,7 @@ function Admins() {
       <ul className="divide-y rounded-lg border text-sm">
         {data.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 max-sm:basis-full">
               <p className="flex flex-wrap items-center gap-1.5 font-medium">
                 {a.name}
                 {a.is_owner && <Badge variant="default" className="gap-1"><Crown className="h-3 w-3" />Keepit owner</Badge>}
@@ -98,7 +98,7 @@ export default function PlatformSettings({ section }: { section: string }) {
   const s = SECTIONS[section]
   if (!s) return <Navigate to="/platform/settings/general" replace />
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">{['profile', 'security'].includes(section) ? 'Your account' : 'Global settings'}</p>
         <h1 className="text-xl font-semibold">{s.title}</h1>

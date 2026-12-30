@@ -4089,6 +4089,21 @@
       ],
       "title": "Expiry Date"
      },
+     "links": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DocumentLinkIn"
+        },
+        "maxItems": 200,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Links"
+     },
      "reference_number": {
       "anyOf": [
        {
@@ -5849,6 +5864,137 @@
     "title": "MaintenanceUpdate",
     "type": "object"
    },
+   "MentionOut": {
+    "description": "A comment that mentions you or one of your teams.",
+    "properties": {
+     "author_name": {
+      "title": "Author Name",
+      "type": "string"
+     },
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "entity_id": {
+      "title": "Entity Id",
+      "type": "integer"
+     },
+     "entity_label": {
+      "title": "Entity Label",
+      "type": "string"
+     },
+     "entity_type": {
+      "enum": [
+       "asset",
+       "employee",
+       "record",
+       "document"
+      ],
+      "title": "Entity Type",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Link"
+     },
+     "to_me": {
+      "title": "To Me",
+      "type": "boolean"
+     },
+     "unread": {
+      "title": "Unread",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "entity_type",
+     "entity_id",
+     "entity_label",
+     "link",
+     "body",
+     "author_name",
+     "created_at",
+     "unread",
+     "to_me"
+    ],
+    "title": "MentionOut",
+    "type": "object"
+   },
+   "MentionPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MentionOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "total_pages": {
+      "title": "Total Pages",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "page",
+     "page_size",
+     "total",
+     "total_pages"
+    ],
+    "title": "MentionPage",
+    "type": "object"
+   },
+   "MentionsRead": {
+    "properties": {
+     "ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 500,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Comment ids; leave out to mark all as read",
+      "title": "Ids"
+     }
+    },
+    "title": "MentionsRead",
+    "type": "object"
+   },
    "Message": {
     "properties": {
      "content": {
@@ -7566,6 +7712,11 @@
       "title": "Active",
       "type": "boolean"
      },
+     "bulk_add": {
+      "default": false,
+      "title": "Bulk Add",
+      "type": "boolean"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -7676,6 +7827,11 @@
       "title": "Active",
       "type": "boolean"
      },
+     "bulk_add": {
+      "default": false,
+      "title": "Bulk Add",
+      "type": "boolean"
+     },
      "description": {
       "anyOf": [
        {
@@ -7780,6 +7936,17 @@
        }
       ],
       "title": "Active"
+     },
+     "bulk_add": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bulk Add"
      },
      "description": {
       "anyOf": [
@@ -9840,6 +10007,12 @@
       "title": "Done",
       "type": "integer"
      },
+     "mentions": {
+      "default": 0,
+      "description": "Unread mentions of you or your teams",
+      "title": "Mentions",
+      "type": "integer"
+     },
      "mine": {
       "title": "Mine",
       "type": "integer"
@@ -11048,7 +11221,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.15.0"
+  "version": "3.16.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -17934,6 +18107,135 @@
     "summary": "Legal Facts",
     "tags": [
      "legal"
+    ]
+   }
+  },
+  "/api/v1/mentions": {
+   "get": {
+    "description": "Comments by others that mention you or one of your teams, newest first.",
+    "operationId": "mentions_api_v1_mentions_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "unread",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Unread",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "maximum": 100000,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 25,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MentionPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mentions",
+    "tags": [
+     "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/mentions/read": {
+   "post": {
+    "operationId": "read_mentions_api_v1_mentions_read_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MentionsRead"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Read Mentions",
+    "tags": [
+     "comments and tasks"
     ]
    }
   },
@@ -26221,6 +26523,66 @@
     "summary": "Update Team",
     "tags": [
      "comments and tasks"
+    ]
+   }
+  },
+  "/api/v1/trash": {
+   "get": {
+    "description": "Everything deleted that the caller may see, newest first.",
+    "operationId": "list_trash_api_v1_trash_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Trash",
+    "tags": [
+     "trash"
     ]
    }
   },

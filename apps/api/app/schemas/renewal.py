@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 class RenewalCreate(BaseModel):
     new_date: str = Field(min_length=8, max_length=10, description="New renewal/expiry date (YYYY-MM-DD)")
     renewed_on: str | None = Field(default=None, min_length=8, max_length=10, description="Date the renewal was made (YYYY-MM-DD); defaults to today")
-    cost: float | None = None
+    cost: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     currency: str | None = Field(default=None, max_length=10)
     payment_method: str | None = Field(default=None, max_length=100)
     payment_reference: str | None = Field(default=None, max_length=255)
@@ -39,7 +39,7 @@ class RenewalUpdate(BaseModel):
     """Admin edits to an existing renewal-history entry."""
     new_date: str | None = Field(default=None, min_length=8, max_length=10)
     renewed_on: str | None = Field(default=None, min_length=8, max_length=10)
-    cost: float | None = None
+    cost: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     currency: str | None = Field(default=None, max_length=10)
     payment_method: str | None = Field(default=None, max_length=100)
     payment_reference: str | None = Field(default=None, max_length=255)

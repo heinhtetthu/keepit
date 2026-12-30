@@ -98,7 +98,7 @@ export function ColumnPicker({ configuredFields, visibleSlugs, toggleColumn }: {
       trigger={
         <Button variant="outline" size="sm" title="Choose columns">
           <Columns3 className="h-3.5 w-3.5 sm:mr-1.5" />
-          <span className="hidden sm:inline">Columns</span>
+          <span className="max-sm:sr-only">Columns</span>
         </Button>
       }
     >
@@ -171,12 +171,15 @@ export function Switch({ checked, onChange, disabled, label }: { checked: boolea
 
 /* ---- Column widths: proportional weights that always fill the table ----
    Widths are weights, not pixels: the columns always add up to the table's
-   width, so there is never a horizontal scrollbar. Dragging a border moves
+   width, so there is no horizontal scrollbar except on phones. Dragging a border moves
    width between the two neighbouring columns. */
 
 const SELECT_PX = 40
 const ACTIONS_PX = 48
 const MIN_COL_PX = 64
+// On a phone the columns keep a readable width and the table scrolls sideways instead.
+const PHONE_PX = 640
+const PHONE_WEIGHT_PX = 105
 
 function defaultWeight(key: string, field?: RecordField): number {
   if (key === '__primary') return 2.4
@@ -241,8 +244,9 @@ export default function DynamicTable({
     ro.observe(host)
     return () => ro.disconnect()
   }, [])
-  const available = Math.max(1, tableWidth - SELECT_PX - ACTIONS_PX)
   const total = shown.reduce((a, b) => a + b, 0) || 1
+  const phone = tableWidth > 0 && tableWidth < PHONE_PX
+  const available = Math.max(1, tableWidth - SELECT_PX - ACTIONS_PX, phone ? Math.round(total * PHONE_WEIGHT_PX) : 0)
   const px = shown.map((w) => Math.floor((available * w) / total))
 
   /** Drag the border between column i and i+1: they trade width, the total stays the same. */
@@ -320,7 +324,7 @@ export default function DynamicTable({
   }
 
   return (
-    <table ref={tableRef} className="w-full table-fixed text-sm">
+    <table ref={tableRef} className="w-full table-fixed text-sm" style={phone ? { minWidth: available + SELECT_PX + ACTIONS_PX } : undefined}>
       <colgroup>
         <col style={{ width: SELECT_PX }} />
         {cols.map((c, i) => <col key={c.key} style={tableWidth ? { width: px[i] } : undefined} />)}

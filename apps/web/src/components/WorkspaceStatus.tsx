@@ -31,7 +31,7 @@ export function WorkspaceBanners() {
       {support && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-violet-600 px-4 py-2 text-sm text-white">
           <LifeBuoy className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1"><b>Keepit support</b> in {support.workspace_name} until {new Date(support.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Reason: {support.reason}</span>
+          <span className="min-w-0 flex-1 max-sm:basis-[70%]"><b>Keepit support</b> in {support.workspace_name} until {new Date(support.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Reason: {support.reason}</span>
           <button onClick={leave} disabled={leaving} className="press rounded-md bg-white/15 px-2.5 py-1 font-medium hover:bg-white/25">{leaving ? 'Leaving…' : 'Back to console'}</button>
         </div>
       )}
@@ -100,7 +100,7 @@ function ClosedWorkspace() {
     } catch (e) { toast.error(errorMessage(e)) } finally { setReopening(false) }
   }
   return (
-    <div className="mx-auto max-w-3xl space-y-5 py-6 animate-page-in">
+    <div className="space-y-5 animate-page-in">
       <div className="flex items-start gap-4">
         <div className="rounded-2xl bg-red-100 p-3 text-red-600"><Trash2 className="h-7 w-7" /></div>
         <div className="min-w-0 flex-1">
@@ -128,7 +128,7 @@ export function LockedWorkspace({ lock }: { lock: WorkspaceLock }) {
   if (!data) return null
   const over = data.limits ? (Object.keys(data.limits) as PlanLimit[]).filter((k) => data.usage[k] > (data.limits![k] ?? Infinity)) : []
   return (
-    <div className="mx-auto max-w-3xl space-y-5 py-6 animate-page-in">
+    <div className="space-y-5 animate-page-in">
       <div className="flex items-start gap-4">
         <div className={lock === 'archived' ? 'rounded-2xl bg-primary-soft p-3 text-primary' : 'rounded-2xl bg-red-100 p-3 text-red-600'}>
           {lock === 'archived' ? <Archive className="h-7 w-7" /> : <Ban className="h-7 w-7" />}

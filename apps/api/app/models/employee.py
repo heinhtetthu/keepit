@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import Boolean, Date, String, Text
+from sqlalchemy import Boolean, Date, Index, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,7 +14,7 @@ class Employee(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     holders/borrowers (AssetWise). One employee may belong to several business
     units (AssetWise's "department" maps to a business unit)."""
     __tablename__ = "employees"
-    __table_args__ = (legacy_unique("employees"),)
+    __table_args__ = (legacy_unique("employees"), Index("ix_employees_ws_name", "workspace_id", "name"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)

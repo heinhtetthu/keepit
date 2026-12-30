@@ -8,6 +8,11 @@ from pydantic import TypeAdapter, EmailStr
 from app.core.exceptions import ValidationException
 
 
+# The fields a renewal or seat takes its cost from. Other currency fields (a credit, a balance) may be negative.
+COST_NAMES = {"Cost", "Seat Cost", "Seat Cost (Monthly)"}
+_COST_KEYS = {n.lower() for n in COST_NAMES} | {n.lower().replace(" ", "_") for n in COST_NAMES}
+
+
 def validate_value(field, value):
     if value is None or value == "" or value == []:
         if field.required:
@@ -24,6 +29,8 @@ def validate_value(field, value):
             result = int(number) if kind == "integer" else float(number)
             if kind != "integer" and not isfinite(result):
                 raise ValueError()
+            if result < 0 and (field.name.lower() in _COST_KEYS or field.slug in _COST_KEYS):
+                raise ValidationException(f"{field.name} cannot be negative")
             return result
         if kind == "boolean":
             if isinstance(value, bool):

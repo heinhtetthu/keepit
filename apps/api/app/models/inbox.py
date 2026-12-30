@@ -13,6 +13,7 @@ class UserNotification(WorkspaceMixin, Base):
     __tablename__ = "user_notifications"
     __table_args__ = (
         UniqueConstraint("user_id", "dedupe_key", name="uq_user_notification_dedupe"),
+        Index("ix_user_notifications_user_created", "user_id", "created_at", "id"),
         Index("ix_user_notifications_unread", "user_id", postgresql_where=text("read_at IS NULL")),
     )
 

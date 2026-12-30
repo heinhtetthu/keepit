@@ -121,9 +121,11 @@ async def get_ai_config(db: AsyncSession, *, own: bool = False) -> AIConfig:
     else:
         base_url = (rows.get("ai_base_url") or s.AI_BASE_URL or "").rstrip("/")
         provider = provider_for_url(base_url) if not provider else CUSTOM
+    # The server's own key only ever goes to the server's own provider, never to an address a workspace typed in.
+    env = env_ai_config()
     return AIConfig(
         base_url=base_url,
-        api_key=api_key or s.AI_API_KEY or s.OPENAI_API_KEY,
+        api_key=api_key or (env.api_key if base_url and base_url == env.base_url else ""),
         model=rows.get("ai_model") or s.AI_MODEL or s.OPENAI_MODEL,
         provider=provider,
     )

@@ -1,3 +1,4 @@
+import CurrencyInput from '@/components/CurrencyInput'
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Boxes, Wand2 } from 'lucide-react'
 import { DEFAULT_SPEC_KEYS, errorMessage, specKey, specLabel, todayISO, useApi, useAssetMutation, useCurrency, useSerialSettings, useTemplates, type Asset, type AssetCreate } from '@workspace/core'
@@ -104,7 +105,7 @@ export default function AssetFormDialog({ asset, onClose, onSaved }: { asset?: A
         <Field label="Purchase cost">
           <div className="flex gap-2">
             <Input type="number" min="0" step="0.01" value={form.purchase_cost ?? ''} onChange={(e) => set('purchase_cost', e.target.value || null)} />
-            <Input className="w-24" placeholder={currency?.default_currency ?? 'USD'} value={form.currency ?? ''} onChange={(e) => set('currency', e.target.value.toUpperCase() || null)} />
+            <CurrencyInput value={form.currency} onChange={(v) => set('currency', v)} />
           </div>
         </Field>
         {!asset && <Field label="Assign to (optional)"><EmployeePicker value={(form as AssetCreate).employee_id ?? null} onChange={(id) => setForm((f) => ({ ...f, employee_id: id }))} /></Field>}

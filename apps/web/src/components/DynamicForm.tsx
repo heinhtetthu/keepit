@@ -5,6 +5,8 @@ import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SearchableSelect from '@/components/SearchableSelect'
+import { useDefaultCurrency } from '@/components/CurrencyInput'
+import { seatFields } from '@/lib/seats'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import type { RecordType, RecordField, Employee } from '../types'
@@ -45,6 +47,17 @@ const CUSTOM_ASSIGNEE = '__cust_emp__'
 const CUSTOM_BU = '__cust_bu__'
 /** A manual entry that was opened but not typed yet is not a value. */
 export const isEmptyValue = (v: unknown) => v === '' || v == null || v === CUSTOM_ASSIGNEE || v === CUSTOM_BU || (Array.isArray(v) && v.length === 0)
+
+/** New records start in the workspace's default currency when the type has a Currency field without a default of its own. */
+export function useCurrencyPrefill(recordType: RecordType, setValues: (change: (v: Record<string, any>) => Record<string, any>) => void, enabled: boolean, resetKey?: string) {
+  const code = useDefaultCurrency()
+  const field = seatFields(recordType).currency
+  const fits = !!field && (field.field_type === 'text' || (field.field_type === 'select' && field.options?.some((o) => o.value === code)))
+  useEffect(() => {
+    if (enabled && code && fits && field) setValues((v) => (v[field.slug] ? v : { ...v, [field.slug]: code }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, code, fits, field?.slug, resetKey])
+}
 
 export default function DynamicForm({ recordType, record, onClose, onSaved }: Props) {
   const queryClient = useQueryClient()
@@ -99,6 +112,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
   const autoNameMismatch = !!suggestedName && name.trim() !== suggestedName
   const applyAutoName = () => { setName(suggestedName); setNameTouched(false) }
 
+  const fieldsKey = JSON.stringify((recordType.fields || []).map((f) => [f.slug, f.active, (f.options || []).map((o) => o.value)]))
   useEffect(() => {
     setValues(emptyFormValues(recordType.fields, record))
     setName(record?.name ?? '')
@@ -107,7 +121,9 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
     setNameTouched(false)
     // Re-derive the form when fields/options change (e.g. options edited in Settings)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recordType.id, record?.id, JSON.stringify((recordType.fields || []).map((f) => [f.slug, f.active, (f.options || []).map((o) => o.value)]))])
+  }, [recordType.id, record?.id, fieldsKey])
+
+  useCurrencyPrefill(recordType, setValues, !record, fieldsKey)
 
   const validate = (): boolean => {
     const errs: Record<string, string> = {}

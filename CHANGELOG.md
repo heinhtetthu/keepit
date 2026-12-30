@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.16.0 - 2026-12-31
+
+Works properly on phones, puts mentions and tasks in one Inbox, answers clicks at once, links one document to many items, and shows everything deleted in Trash.
+
+### Added
+* **Inbox** replaces the Tasks page: every message that mentions you or a team you are in, next to your tasks. Unread messages are marked, opening one marks it read (under the bell too), and the sidebar number counts unread mentions plus open tasks. Old Tasks links still work.
+* **Link one document to many assets and employees:** the upload and edit forms on Documents, asset and employee pages have Assets and Employees pickers. Uploading from an asset or employee links it automatically; add the others the invoice covers in the same form.
+* **Bulk add per record type:** a switch on Record types. Types that already track licence holders start with it on, every other type with it off. Only types with an employee field can have it.
+
+### Changed
+* **No sidebar on phones and tablets:** More in the tab bar opens every page from the bottom of the screen, and the list scrolls. The platform console now has the same tab bar. On phones, notifications, recently viewed, the account menu, sort, columns and row menus also come up from the bottom; swipe down to close.
+* **Phones and tablets:** employee, record, renewal, sign-in and console pages are laid out again for small screens. Record tables keep readable columns and scroll sideways, search has its own row, the pager fits, menus and notifications stay on screen, dialogs fit, and Ask Keepit moved to the top bar so it no longer covers lists.
+* **Full width:** Inbox (Tasks), the console's Global settings and Your account use the whole page like everything else.
+* **Default currency** is filled in for asset costs, repairs and record costs. An existing item keeps its own currency.
+* **Clicks show at once:** switches, deletes, restores, archiving, tasks, comments, notifications and list views change on screen before the server answers, and go back with a message if it refuses.
+* **Speed:** lists, imports and bulk actions run a fixed number of queries however many rows they touch; 19 indexes cover the columns lists search and sort by; settings and lists that rarely change are cached; images below the fold load when needed.
+
+### Fixed
+* On small screens the Employees title and icon are no longer covered by Directory, Business units and Departments.
+* **Trash** (Audit log › Trash) lists deleted assets, documents and borrow entries as well as records, with Restore for each. Restoring a document no longer fails.
+* **Password reset** no longer says "expired" when the password was in fact changed by a double click. An expired, replaced or already used link each says so.
+* The cards under "Add to …" are no longer cut off at the top on hover.
+
+### Security
+* **Password reset links** always come from Keepit's own sender, never a workspace's Resend account, whose admins could read them. An invitation link can no longer be used to reset a password, and a reset keeps each workspace's authenticator and removes saved passkeys.
+* **Sign in with Microsoft** opens only the workspace whose company runs it. Switching to another workspace, creating one or adding a passkey needs a sign-in with your own password or passkey. API tokens cannot do these either, nor create more tokens or open the platform console. People signed in during this update sign in once more before they can switch.
+* **Support visits:** the stand-in account cannot sign in by any other route, and only an open visit leads back to the console.
+* **Authenticator codes:** five wrong codes pause sign-in for 15 minutes, twenty for a day. Resetting the password ends the pause. Guessing the current password when changing it is limited too.
+* **Uploads:** profile photos, payment slips, payment QR codes, logos and favicons are checked by their contents, not the type the browser claims.
+* **AI keys:** the server's key is only sent to the server's own provider, and a saved key only to the provider it was entered for. Changing provider asks for a key again.
+* **Limits:** requests sent at the same moment can no longer pass a Free limit together or leave two payments waiting for review. Restoring from Trash and duplicating a record count towards the Free limits. Limits per visitor ignore a forged `X-Forwarded-For`.
+
+### Fixed in sign-in
+* Sign in with Microsoft works on servers that have a Keepit staff workspace; it used to say it was not set up.
+
+### Fixed in costs
+* Renewal, seat and record costs can no longer be negative, also in imports.
+
 ## 3.15.0 - 2026-12-30
 
 Comments, mentions and tasks on every item, uploads where you need them, records in batches, and clearer history.

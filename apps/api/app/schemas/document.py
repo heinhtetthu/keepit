@@ -24,6 +24,8 @@ class DocumentUpdate(BaseModel):
     tags: list[str] | None = Field(default=None, max_length=30)
     reference_number: str | None = Field(default=None, max_length=100)
     expiry_date: date | None = None
+    # Everything the document is linked to; leave out to keep the links as they are.
+    links: list[DocumentLinkIn] | None = Field(default=None, max_length=200)
 
 
 class DocumentResponse(BaseModel):

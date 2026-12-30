@@ -25,7 +25,7 @@ router = APIRouter(tags=["branding"])
 DB = Depends(get_db, scope="function")
 DEFAULT_PRIMARY = "#3287f0"
 MAX_BYTES = 512 * 1024
-MIMES = {"image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/x-icon", "image/vnd.microsoft.icon"}
+MIMES = {"image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/x-icon"}
 KINDS = {"logo", "favicon"}
 
 
@@ -52,13 +52,13 @@ def _version(raw: str | None) -> str | None:
 @router.get("/branding")
 async def get_branding(db: AsyncSession = Depends(optional_user_db)):
     ws = current_workspace_id(db)
-    name = await _get(db, "app_name")
-    color = await _get(db, "brand_primary")
-    logo, fav = await _get(db, "brand_logo"), await _get(db, "brand_favicon")
-    lv, fv = _version(logo.value if logo else None), _version(fav.value if fav else None)
+    rows = dict((await db.execute(select(SystemSetting.key, SystemSetting.value).where(
+        SystemSetting.workspace_id == ws, SystemSetting.key.in_(("app_name", "brand_primary", "brand_logo", "brand_favicon"))))).tuples().all())
+    name, color = rows.get("app_name"), rows.get("brand_primary")
+    lv, fv = _version(rows.get("brand_logo")), _version(rows.get("brand_favicon"))
     return {
-        "app_name": (name.value if name and name.value and name.value != "Renewly" else None) or get_settings().APP_NAME,
-        "primary_color": (color.value if color else None) or DEFAULT_PRIMARY,
+        "app_name": (name if name != "Renewly" else None) or get_settings().APP_NAME,
+        "primary_color": color or DEFAULT_PRIMARY,
         "logo_url": f"/api/v1/branding/logo?v={lv}&w={ws}" if lv else None,
         "favicon_url": f"/api/v1/branding/favicon?v={fv}&w={ws}" if fv else None,
     }
@@ -106,13 +106,14 @@ async def update_branding(data: BrandingUpdate, db: AsyncSession = DB, user=Depe
 async def upload_image(kind: str, file: UploadFile = File(...), db: AsyncSession = DB, user=Depends(require_permission("settings.edit"))):
     if kind not in KINDS:
         raise NotFoundException("Not found")
-    mime = (file.content_type or "").lower()
-    if mime not in MIMES:
-        raise ValidationException("Use a PNG, JPEG, WebP, SVG or ICO image")
     payload = await file.read(MAX_BYTES + 1)
     if not payload or len(payload) > MAX_BYTES:
         raise ValidationException("Images must be 512 KB or smaller")
-    if mime == "image/svg+xml" and re.search(rb"<script|on\w+\s*=|javascript:", payload, re.I):
+    from app.services.uploads import has_active_content, real_type
+    mime = real_type(payload)  # from the contents, not what the browser claimed
+    if mime not in MIMES:
+        raise ValidationException("Use a PNG, JPEG, WebP, SVG or ICO image")
+    if mime == "image/svg+xml" and has_active_content(payload):
         raise ValidationException("SVG images may not contain scripts")
     await _set(db, f"brand_{kind}", json.dumps({"mime": mime, "b64": base64.b64encode(payload).decode()}), f"Brand {kind}")
     await log_audit(db, f"settings.branding_{kind}", "settings", None, f"Brand {kind}", user_id=user.id)

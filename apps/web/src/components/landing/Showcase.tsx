@@ -129,7 +129,7 @@ export function Cta() {
             {FLOATING.map((f) => (
               <div key={f.shot} className={cn('absolute overflow-hidden rounded-xl border border-[#ffffff26] bg-[#111827] shadow-pop motion-reduce:animate-none', f.className)}>
                 <BrowserBar label="Keepit" dark />
-                <img src={SHOT(f.shot)} alt="" loading="lazy" className="block aspect-[16/10] w-full object-cover object-top" />
+                <img src={SHOT(f.shot)} alt="" loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
               </div>
             ))}
           </div>

@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, refuse_api_token
 from app.api.v1.memberships import _tokens
 from app.core.config import get_settings
 from app.core.exceptions import ConflictException, ForbiddenException, NotFoundException, ValidationException
@@ -29,7 +29,7 @@ router = APIRouter(prefix="/platform", tags=["platform"])
 DB = Depends(get_db, scope="function")
 
 
-async def require_platform_admin(user: User = Depends(get_current_user), db: AsyncSession = DB) -> User:
+async def require_platform_admin(user: User = Depends(refuse_api_token), db: AsyncSession = DB) -> User:
     if not user.is_platform_admin or user.support_for_id is not None:
         raise ForbiddenException("Keepit staff only")
     ws = await db.get(Workspace, user.workspace_id)
@@ -233,7 +233,7 @@ class AccessIn(BaseModel):
 async def open_workspace(workspace_id: int, data: AccessIn, request: Request, response: Response, db: AsyncSession = DB, staff=STAFF):
     """Work inside a customer's workspace as Keepit support (full access, logged, ends after a few hours)."""
     row, _ = await support.start_visit(db, staff, workspace_id, data.reason)
-    tokens = await auth_service.start_session(db, row, "Keepit support", lifetime=timedelta(hours=support.SUPPORT_HOURS))
+    tokens = await auth_service.start_session(db, row, "Keepit support", lifetime=timedelta(hours=support.SUPPORT_HOURS), proof="support")
     return _tokens(request, response, tokens)
 
 
@@ -242,7 +242,7 @@ async def leave_workspace(request: Request, response: Response, db: AsyncSession
     """End a support visit and go back to the console (signed in as the staff member again)."""
     if user.support_for_id is None:
         raise ConflictException("You are not in a support visit")
-    staff = await support.end_visit(db, user, getattr(request.state, "session_id", None))
+    staff = await support.end_visit(db, user)
     return _tokens(request, response, await auth_service.start_session(db, staff, "back from support"))
 
 
@@ -374,7 +374,7 @@ async def payment_slip(payment_id: int, db: AsyncSession = DB, staff=STAFF):
     if p is None:
         raise NotFoundException("Payment not found")
     return Response(p.slip_data, media_type=p.slip_mime,
-                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(p.slip_name)}", "Cache-Control": "private, no-store"})
+                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(p.slip_name)}", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/payments/{payment_id}/receipt")
@@ -527,8 +527,9 @@ async def upload_qr(method_id: int, file: UploadFile = File(...), db: AsyncSessi
     m = await db.get(PaymentMethod, method_id)
     if m is None:
         raise NotFoundException("Payment method not found")
-    mime = (file.content_type or "").split(";")[0]
+    from app.services.uploads import real_type
     data = await file.read(2 * 1024 * 1024 + 1)
+    mime = real_type(data)
     if mime not in billing.QR_TYPES or not data or len(data) > 2 * 1024 * 1024:
         raise ValidationException("Upload the QR code as a PNG, JPG or WebP image of up to 2 MB")
     m.qr_data, m.qr_mime = data, mime
@@ -551,4 +552,4 @@ async def method_qr(method_id: int, db: AsyncSession = DB, staff=STAFF):
     m = (await db.execute(select(PaymentMethod).where(PaymentMethod.id == method_id).options(undefer(PaymentMethod.qr_data)))).scalar_one_or_none()
     if m is None or not m.qr_data:
         raise NotFoundException("No QR code")
-    return Response(m.qr_data, media_type=m.qr_mime, headers={"Cache-Control": "private, no-store"})
+    return Response(m.qr_data, media_type=m.qr_mime, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})

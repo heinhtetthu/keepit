@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.session import current_workspace_id
 from app.models.asset import Asset, AssetBorrow, AssetRepair
 from app.models.document import Document
 from app.services.clock import today
@@ -20,7 +21,8 @@ async def summary(db: AsyncSession) -> dict[str, Any]:
     by_bu = [{"name": n, "count": c} for n, c in (await db.execute(text(
         "SELECT bu.value, count(a.id) FROM assets a JOIN employees e ON e.id = a.employee_id "
         "CROSS JOIN LATERAL jsonb_array_elements_text(e.business_units) AS bu(value) "
-        "WHERE a.deleted_at IS NULL GROUP BY bu.value ORDER BY count(a.id) DESC LIMIT 12"))).all()]
+        "WHERE a.deleted_at IS NULL AND (CAST(:ws AS int) IS NULL OR a.workspace_id = :ws) "
+        "GROUP BY bu.value ORDER BY count(a.id) DESC LIMIT 12"), {"ws": current_workspace_id(db)})).all()]
     age_years = func.extract("year", func.age(d0, Asset.purchase_date))
     bucket = case((Asset.purchase_date.is_(None), "Unknown"), (age_years < 1, "< 1 yr"), (age_years < 3, "1-3 yrs"),
                   (age_years < 5, "3-5 yrs"), else_="5+ yrs")

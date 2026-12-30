@@ -91,7 +91,8 @@ async def ai_providers(user=Depends(require_superuser)):
 
 @router.put("/settings/ai", dependencies=[Depends(require_feature("ai"))])
 async def put_ai(data: AISettings, db: AsyncSession = DB, user=Depends(require_superuser)):
-    from app.services.ai import CUSTOM
+    from app.services.ai import CUSTOM, get_ai_config
+    before = await get_ai_config(db, own=True)
     provider = _provider_id(data.provider, data.base_url)
     base_url = data.base_url.strip().rstrip("/") if provider == CUSTOM else ""
     if provider == CUSTOM and base_url:
@@ -102,6 +103,11 @@ async def put_ai(data: AISettings, db: AsyncSession = DB, user=Depends(require_s
     if data.api_key is not None:
         from app.services.encryption import encrypt
         await _put(db, "ai_api_key", encrypt(data.api_key.strip()) if data.api_key.strip() else "", "AI API key (encrypted)")
+    else:
+        await db.flush()
+        if (await get_ai_config(db, own=True)).base_url != before.base_url:
+            # A saved key belongs to the provider it was entered for; it is not sent anywhere else.
+            await _put(db, "ai_api_key", "", "AI API key (encrypted)")
     await log_audit(db, "settings.ai", "settings", None, "AI provider", new_values={"provider": provider, "base_url": base_url,
                     "model": data.model, "key_changed": data.api_key is not None}, user_id=user.id)
     return await get_ai(db, user)
@@ -119,7 +125,7 @@ async def _probe_config(db, data: AIProbe):
             _check_base_url(base_url)
     else:
         base_url = PROVIDERS[provider]["base_url"]
-    key = (data.api_key or "").strip() or saved.api_key
+    key = (data.api_key or "").strip() or (saved.api_key if base_url == saved.base_url else "")
     return AIConfig(base_url=base_url, api_key=key, model=(data.model or "").strip() or saved.model, provider=provider)
 
 

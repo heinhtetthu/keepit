@@ -42,7 +42,7 @@ async def method_qr(method_id: int, db: AsyncSession = DB, _=Depends(get_current
                           .options(undefer(PaymentMethod.qr_data)))).scalar_one_or_none()
     if m is None or not m.qr_data:
         raise NotFoundException("No QR code for this payment method")
-    return Response(m.qr_data, media_type=m.qr_mime, headers={"Cache-Control": "private, max-age=300"})
+    return Response(m.qr_data, media_type=m.qr_mime, headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/payments", status_code=201)
@@ -50,8 +50,7 @@ async def submit(method_id: int = Form(...), reference: str | None = Form(None, 
                  slip: UploadFile = File(...), db: AsyncSession = DB, user=Depends(require_superuser)):
     """Send a payment slip for review (one at a time)."""
     data = await slip.read(billing.MAX_SLIP + 1)
-    p = await billing.submit_payment(db, user, method_id=method_id, reference=reference, file_name=slip.filename or "slip",
-                                     content_type=slip.content_type, data=data)
+    p = await billing.submit_payment(db, user, method_id=method_id, reference=reference, file_name=slip.filename or "slip", data=data)
     return billing.payment_out(p)
 
 
@@ -74,7 +73,7 @@ async def _own(db: AsyncSession, user, payment_id: int, *, slip: bool = False) -
 async def slip_file(payment_id: int, db: AsyncSession = DB, user=Depends(require_superuser)):
     p = await _own(db, user, payment_id, slip=True)
     return Response(p.slip_data, media_type=p.slip_mime,
-                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(p.slip_name)}", "Cache-Control": "private, no-store"})
+                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(p.slip_name)}", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/payments/{payment_id}/receipt")

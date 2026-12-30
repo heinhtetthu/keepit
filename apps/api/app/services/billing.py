@@ -147,23 +147,26 @@ async def notify_workspace_admins(db: AsyncSession, workspace_id: int, subject: 
 
 # ------------------------------------------------------------------ customer: pay
 async def submit_payment(db: AsyncSession, user: User, *, method_id: int, reference: str | None,
-                         file_name: str, content_type: str | None, data: bytes) -> Payment:
+                         file_name: str, data: bytes) -> Payment:
     ws = await db.get(Workspace, user.workspace_id)
     if ws.is_demo or ws.is_internal:
         raise ValidationException("This workspace always has every feature; there is nothing to pay.")
     method = await db.get(PaymentMethod, method_id)
     if method is None or not method.active:
         raise ValidationException("Choose one of the payment methods shown")
-    if (content_type or "").split(";")[0] not in SLIP_TYPES:
-        raise ValidationException("Upload the slip as a PNG, JPG, WebP image or a PDF")
     if not data or len(data) > MAX_SLIP:
         raise ValidationException("The slip must be a file of up to 5 MB")
+    from app.services.uploads import real_type
+    mime = real_type(data)  # staff open the slip, so never trust the type the browser claimed
+    if mime not in SLIP_TYPES:
+        raise ValidationException("Upload the slip as a PNG, JPG, WebP image or a PDF")
+    await plans.lock_workspace(db, ws.id)  # two slips sent at once: the second sees the first
     pending = (await db.execute(select(Payment.id).where(Payment.workspace_id == ws.id, Payment.status == "pending"))).first()
     if pending:
         raise ConflictException("A payment is already waiting for review. Cancel it first to send a different slip.")
     price = await current_price(db)
     p = Payment(amount=price.amount, currency=price.currency, years=1, method_id=method.id, method_label=method.label,
-                reference=(reference or "").strip()[:100] or None, slip_data=data, slip_mime=content_type.split(";")[0],
+                reference=(reference or "").strip()[:100] or None, slip_data=data, slip_mime=mime,
                 slip_name=(file_name or "slip")[:255], submitted_by_id=user.id, submitted_by_name=user.name)
     db.add(p)
     await db.flush()

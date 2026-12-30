@@ -215,7 +215,7 @@ export default function Dashboard() {
       {/* Pick which record type to open with the card's filter applied */}
       {pickCard && pickCard.breakdown && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPickCard(null)}>
-          <Card className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+          <Card className="max-h-[90dvh] w-full max-w-sm overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <pickCard.icon className="h-4 w-4 text-gray-400" />

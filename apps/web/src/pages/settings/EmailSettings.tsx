@@ -51,7 +51,7 @@ export default function EmailSettingsSection() {
   return (
     <div className="space-y-4">
       <Panel icon={Mail} title="Connect Resend"
-        description="Keepit sends password reset links and email notifications through Resend."
+        description="Send your workspace's invitations from your own address. Password resets always come from Keepit, so only the person can open them."
         status={data?.configured ? <StatusPill tone="ok">Connected</StatusPill> : <StatusPill tone="off">Not set up</StatusPill>}
         footer={<>
           <a className="mr-auto inline-flex items-center gap-1 text-xs text-primary hover:underline" href="https://resend.com/api-keys" target="_blank" rel="noreferrer noopener">Open Resend <ExternalLink className="h-3 w-3" /></a>
@@ -66,7 +66,7 @@ export default function EmailSettingsSection() {
             ]} />
           </div>
         )}
-        {data?.source === 'platform' && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Emails are sent from Keepit's own address. Saving a key here sends them from yours instead.</p>}
+        {data?.source === 'platform' && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Emails are sent from Keepit's own address. Saving a key here sends invitations from yours instead; password resets stay on Keepit's.</p>}
         {data?.source === 'environment' && <p className="mb-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Currently using RESEND_API_KEY from the server environment. Saving a key here takes over from it.</p>}
         <Rows>
           <Row label="API key" hint="Stored encrypted. It is never shown again.">

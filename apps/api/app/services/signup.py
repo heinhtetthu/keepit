@@ -168,7 +168,10 @@ async def create_workspace(db: AsyncSession, company_name: str, *, email: str, n
 
 # ------------------------------------------------------------------ invitations
 async def send_invitation(db: AsyncSession, user: User, inviter: User) -> None:
-    """(Re)send the invitation email with a fresh link; earlier links stop working."""
+    """(Re)send the invitation email with a fresh link; earlier links stop working.
+    It goes out through the workspace's own sender when it has one, so its admins can read the link.
+    That is safe only because the link never changes an existing account: accepting for someone who
+    already uses Keepit takes their own password and authenticator (memberships.accept_invitation)."""
     s = get_settings()
     await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
     raw, digest = _token()

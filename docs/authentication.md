@@ -12,7 +12,9 @@ Ways to sign in:
   Argon2id (`passlib[argon2]`); new passwords need at least 10 characters. The
   sign-in page remembers the last email used on that device (never the password).
 * **Authenticator (MFA):** when enrolled, the sign-in also asks for a six-digit
-  code or a one-time recovery code.
+  code or a one-time recovery code. After five wrong codes sign-in pauses for 15
+  minutes, after twenty for a day (`mfa.verify_limited`). Codes only count once
+  the password was right; resetting the password ends the pause.
 * **Passkeys** (WebAuthn: Touch ID, Windows Hello, security keys), added under
   *Settings → Password & security*.
 * **Sign in with Microsoft 365** (Pro, per workspace). A workspace admin connects
@@ -22,7 +24,10 @@ Ways to sign in:
   (`/api/v1/auth/sso/microsoft/start?email=…`), or opens the workspace's own sign-in
   link (`?workspace=<slug>`). Only people who already have an active user with the
   same email can sign in; Microsoft never creates accounts. The workspace must be
-  open, on Pro, and have SSO turned on and fully set up.
+  open, on Pro, and have SSO turned on and fully set up. The session stays in that
+  workspace: its admins run the tenant, so it cannot switch to or create another
+  workspace, or add a passkey (`require_personal_session` in `app/api/deps.py`;
+  how a session began is kept in `auth_sessions.method`).
 
 ## Sessions and tokens
 
@@ -40,7 +45,8 @@ them out everywhere.
 
 A person has a user row in each workspace they belong to. Rows with the same email
 and password hash are one person (`app/services/identity.py`): the password, MFA
-and theme are shared, and `sync_identity` copies changes to every row. When one
+and theme are shared, and `sync_identity` copies changes to every row. A row with a
+different authenticator keeps it, and can only be opened by signing in to it. When one
 email belongs to several workspaces, sign-in asks which one to open; the account
 menu switches between them and can create a new workspace on the Free plan.
 
@@ -63,9 +69,13 @@ menu switches between them and can create a new workspace on the Free plan.
 * **Invitations:** every user an administrator adds gets an email link to choose
   their own password (there is no password field when adding someone); it lasts
   7 days (`INVITE_LINK_TTL_DAYS`). Someone who already uses Keepit in another
-  workspace accepts with the password they already have.
+  workspace accepts with the password they already have. The email goes out through
+  the workspace's own sender if it has one; the link cannot reset a password.
 * **Password reset:** *Forgot password* emails a single-use link that lasts 30
-  minutes and signs the person out everywhere once used.
+  minutes and signs the person out everywhere once used. It is always sent by
+  Keepit's own sender (the console's Global settings › Email, else `RESEND_*`), so a
+  workspace's admins cannot read it. Without that sender, resets are only logged.
+  A reset also removes the person's passkeys.
 * **Server-side reset** for an operator: `python -m app.tools.reset_password <email>`
   prints a temporary password.
 

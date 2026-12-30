@@ -12,14 +12,19 @@ async def workspace_zone(db: AsyncSession) -> str:
     """This workspace's timezone (Settings > General), else the server default.
     Each workspace keeps its own: dates and 'today' never follow another company's."""
     from app.db.session import current_workspace_id
-    name = (await db.execute(select(SystemSetting.value).where(
-        SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == "timezone",
-    ))).scalar_one_or_none() or get_settings().TIMEZONE
-    try:
-        ZoneInfo(name)
-        return name
-    except (ZoneInfoNotFoundError, ValueError):
-        return get_settings().TIMEZONE
+    ws = current_workspace_id(db)
+    # One request asks for "today" several times; the setting is read once per session and workspace.
+    known = db.sync_session.info.setdefault("zones", {})
+    if ws not in known:
+        name = (await db.execute(select(SystemSetting.value).where(
+            SystemSetting.workspace_id == ws, SystemSetting.key == "timezone",
+        ))).scalar_one_or_none() or get_settings().TIMEZONE
+        try:
+            ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError):
+            name = get_settings().TIMEZONE
+        known[ws] = name
+    return known[ws]
 
 
 async def app_today(db: AsyncSession, now: datetime | None = None):

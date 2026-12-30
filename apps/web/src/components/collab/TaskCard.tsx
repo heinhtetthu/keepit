@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarClock, Check, ChevronDown, FileText, Laptop, ListTodo, Pencil, Play, RotateCcw, ScrollText, Trash2, UserRound } from 'lucide-react'
-import { daysUntil, errorMessage, formatDate, useCollabMutation, type Task } from '@workspace/core'
+import { daysUntil, dropFrom, dropInside, errorMessage, formatDate, patchRows, useCollabMutation, type Task } from '@workspace/core'
 import RowMenu from '@/components/ui/menu'
 import Avatar from '@/components/ui/avatar'
 import { toast } from '@/components/ui/toaster'
@@ -31,8 +31,13 @@ export default function TaskCard({ task: t, showItem = false }: { task: Task; sh
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const { confirm, dialog } = useConfirm()
-  const setStatus = useCollabMutation((api, status: Task['status']) => api.tasks.update(t.id, { status }))
-  const remove = useCollabMutation((api, _: void) => api.tasks.remove(t.id))
+  const setStatus = useCollabMutation((api, status: Task['status']) => api.tasks.update(t.id, { status }), [
+    { key: ['tasks'], update: (old, status) => patchRows(old, [t.id], (r) => ({ ...r, status })) },
+    { key: ['discussion'], update: (old, status) => ({ ...old, tasks: patchRows(old.tasks, [t.id], (r) => ({ ...r, status })) }) },
+  ])
+  const remove = useCollabMutation((api, _: void) => api.tasks.remove(t.id), [
+    ...dropFrom<void>(() => t.id, 'tasks'), { key: ['discussion'], update: (old) => dropInside(old, 'tasks', t.id) },
+  ])
   const done = t.status === 'done'
   const action = ACTIONS.find((a) => a.id === t.action) ?? ACTIONS[4]
   const Entity = t.entity_type ? ENTITY_ICON[t.entity_type] : ListTodo

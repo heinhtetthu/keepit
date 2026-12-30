@@ -25,7 +25,22 @@ from app.models.user import Role, User
 from app.models.workspace import Workspace
 
 # What is copied between the rows of one person.
-_SHARED = ("hashed_password", "mfa_secret", "mfa_recovery_hashes", "mfa_last_step", "theme")
+_MFA = ("mfa_secret", "mfa_recovery_hashes", "mfa_last_step")
+_SHARED = ("hashed_password", *_MFA, "theme")
+_SAME = object()
+
+
+def same_mfa(a: str | None, b: str | None) -> bool:
+    """Is this the same authenticator? (Encrypting the same secret twice gives different text.)"""
+    if not a or not b:
+        return not a and not b
+    if a == b:
+        return True
+    from app.services.encryption import decrypt
+    try:
+        return decrypt(a) == decrypt(b)
+    except Exception:  # noqa: BLE001 - unreadable: treat as another authenticator
+        return False
 
 
 @asynccontextmanager
@@ -87,21 +102,27 @@ async def linked_rows(db: AsyncSession, user: User) -> list[User]:
 
 
 async def sync_identity(db: AsyncSession, user: User, *, old_hash: str | None, everywhere: bool = False,
-                        sign_out: bool = False) -> int:
+                        sign_out: bool = False, old_mfa=_SAME) -> int:
     """Copy ``user``'s password and authenticator to the person's other rows.
 
     ``old_hash``: the hash the rows shared before this change (rows with another
     hash are someone else's account under the same email and stay as they are).
     ``everywhere``: the person proved they own the email (password reset), so every
     accepted row with this email is theirs. ``sign_out`` ends their other sessions.
+    ``old_mfa``: the authenticator before this change (default: unchanged). Only rows that had the
+    same one follow; a different authenticator is never replaced or removed, so neither a password
+    reset nor a workspace without MFA can strip it from the person's other workspaces.
     """
+    if old_mfa is _SAME:
+        old_mfa = user.mfa_secret
     async with system_scope(db):
         q = select(User).where(_same_email(user.email), User.id != user.id, User.invitation_pending.is_(False))
         if not everywhere:
             q = q.where(User.hashed_password == (old_hash or user.hashed_password))
         rows = list((await db.execute(q.with_for_update())).scalars())
         for row in rows:
-            for field in _SHARED:
+            fields = _SHARED if same_mfa(row.mfa_secret, old_mfa) else ("hashed_password", "theme")
+            for field in fields:
                 setattr(row, field, getattr(user, field))
             row.must_change_password = user.must_change_password
             if sign_out:
@@ -130,7 +151,11 @@ async def row_in_workspace(db: AsyncSession, user: User, workspace_id: int) -> U
     if workspace_id not in allowed:
         return None
     async with system_scope(db):
-        return (await db.execute(
+        row = (await db.execute(
             select(User).where(_same_email(user.email), User.workspace_id == workspace_id)
             .options(selectinload(User.roles).selectinload(Role.permissions))
         )).scalar_one_or_none()
+    if row is not None and row.id != user.id and row.mfa_secret and not same_mfa(row.mfa_secret, user.mfa_secret):
+        from app.core.exceptions import ForbiddenException
+        raise ForbiddenException("That workspace uses a different authenticator. Sign out, then sign in to it with its code.")
+    return row

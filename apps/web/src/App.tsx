@@ -31,7 +31,8 @@ const Notifications = lazyPage(() => import('./pages/Notifications'))
 const RecordTypes = lazyPage(() => import('./pages/RecordTypes'))
 const AuditLogs = lazyPage(() => import('./pages/AuditLogs'))
 const Settings = lazyPage(() => import('./pages/Settings'))
-const Tasks = lazyPage(() => import('./pages/Tasks'))
+const Inbox = lazyPage(() => import('./pages/Inbox'))
+const TasksRedirect = lazyPage(() => import('./pages/Inbox').then((m) => ({ default: m.TasksRedirect })))
 const NotFound = lazyPage(() => import('./pages/NotFound'))
 const LegalPage = lazyPage(() => import('./pages/legal/LegalPage'))
 const SystemGuide = lazyPage(() => import('./pages/SystemGuide'))
@@ -72,7 +73,7 @@ function AppShell() {
 }
 
 /** First part of every address the app answers (the routes below). Keep in step when adding a page. */
-const APP_SECTIONS = new Set(['dashboard', 'assets', 'it-logs', 'quick-actions', 'documents', 'employees', 'asset-settings', 'records',
+const APP_SECTIONS = new Set(['dashboard', 'inbox', 'assets', 'it-logs', 'quick-actions', 'documents', 'employees', 'asset-settings', 'records',
   'renewals', 'auto-renewals', 'reports', 'notifications', 'record-types', 'users', 'audit-logs', 'settings', 'system-guide', 'platform', 'trash', 'tasks'])
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -149,7 +150,8 @@ function RequirePermission({ permission, children }: { permission: string | stri
 
 function ActivityIndex() {
   const isSystemAdmin = useAuthStore(s => s.user?.is_superuser)
-  return isSystemAdmin ? <AuditLogs /> : <Navigate to="/audit-logs/auto-renewals" replace />
+  const records = useAuthStore(s => s.hasPermission('record.view'))
+  return isSystemAdmin ? <AuditLogs /> : <Navigate to={records ? '/audit-logs/auto-renewals' : '/audit-logs/trash'} replace />
 }
 
 export default function App() {
@@ -175,7 +177,8 @@ export default function App() {
           <Route path="it-logs" element={<RequirePermission permission="itlog.view"><ITLogs /></RequirePermission>} />
           <Route path="quick-actions" element={<RequirePermission permission={['asset.edit', 'record.edit', 'employee.manage']}><QuickActions /></RequirePermission>} />
           <Route path="documents" element={<RequirePermission permission="document.view"><Documents /></RequirePermission>} />
-          <Route path="tasks" element={<Tasks />} />
+          <Route path="inbox" element={<Inbox />} />
+          <Route path="tasks" element={<TasksRedirect />} />
           <Route path="employees" element={<RequirePermission permission={['employee.view', 'record.view']}><EmployeesPage /></RequirePermission>} />
           <Route path="employees/:id" element={<RequirePermission permission={['employee.view', 'record.view']}><EmployeeDetail /></RequirePermission>} />
           <Route path="asset-settings" element={<Navigate to="/settings/asset-lists" replace />} />
@@ -188,10 +191,10 @@ export default function App() {
           <Route path="notifications" element={<RequirePermission permission="notification.view"><Notifications /></RequirePermission>} />
           <Route path="record-types" element={<RequirePermission permission="record_type.view"><RecordTypes /></RequirePermission>} />
           <Route path="users" element={<Navigate to="/settings/users" replace />} />
-          <Route path="audit-logs" element={<RequirePermission permission="record.view"><ActivityLayout /></RequirePermission>}>
+          <Route path="audit-logs" element={<RequirePermission permission={['record.view', 'asset.view', 'document.view', 'itlog.view']}><ActivityLayout /></RequirePermission>}>
             <Route index element={<ActivityIndex />} />
             <Route path="auto-renewals" element={<RequirePermission permission="record.view"><AutoRenewalLog /></RequirePermission>} />
-            <Route path="trash" element={<RequirePermission permission="record.view"><Trash /></RequirePermission>} />
+            <Route path="trash" element={<RequirePermission permission={['record.view', 'asset.view', 'document.view', 'itlog.view']}><Trash /></RequirePermission>} />
           </Route>
           <Route path="settings" element={<Settings />} />
           <Route path="settings/:section" element={<Settings />} />

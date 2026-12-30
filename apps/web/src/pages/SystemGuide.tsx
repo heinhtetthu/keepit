@@ -118,9 +118,9 @@ export default function SystemGuide() {
               ))}
             </ol>
             <div className="mt-6 flex items-center justify-between gap-2 border-t pt-4">
-              <Button variant="ghost" size="sm" disabled={idx <= 0} onClick={() => go(sections[idx - 1])}><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{sections[idx - 1]?.title ?? 'Previous'}</span></Button>
+              <Button variant="ghost" size="sm" disabled={idx <= 0} onClick={() => go(sections[idx - 1])}><ArrowLeft className="h-4 w-4" /><span className="max-sm:sr-only">{sections[idx - 1]?.title ?? 'Previous'}</span></Button>
               <span className="text-xs text-gray-400">{idx + 1} / {sections.length} · use ← →</span>
-              <Button variant="ghost" size="sm" disabled={idx >= sections.length - 1} onClick={() => go(sections[idx + 1])}><span className="hidden sm:inline">{sections[idx + 1]?.title ?? 'Next'}</span><ArrowRight className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="sm" disabled={idx >= sections.length - 1} onClick={() => go(sections[idx + 1])}><span className="max-sm:sr-only">{sections[idx + 1]?.title ?? 'Next'}</span><ArrowRight className="h-4 w-4" /></Button>
             </div>
           </article>
         </div>

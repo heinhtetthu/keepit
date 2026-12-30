@@ -18,8 +18,9 @@ async def _ensure_access(db: AsyncSession, user, record_id: int, write: bool = F
 @router.post("/bulk/assignments")
 async def bulk_assign(data: BulkAssignRequest, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("record.edit"))):
     """Reassign, unassign or swap several seats in one go."""
-    for item in data.items:
-        await _ensure_access(db, user, item.record_id, write=True)
+    records = await assignment_service._get_records(db, [i.record_id for i in data.items])
+    for type_id in {r.record_type_id for r in records.values()}:
+        await access_service.ensure_type_access(db, user, type_id, write=True)
     return await assignment_service.bulk_assign(db, data, user.id)
 
 

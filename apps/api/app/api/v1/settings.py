@@ -90,6 +90,7 @@ async def update_app_settings(
     db: AsyncSession = Depends(get_db, scope="function"),
     actor=Depends(require_permission("settings.edit")),
 ):
+    db.sync_session.info.pop("zones", None)  # app/services/clock.py
     for key, value in (("app_name", data.app_name), ("timezone", data.timezone)):
         if value:
             row = (await db.execute(select(SystemSetting).where(

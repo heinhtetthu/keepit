@@ -135,7 +135,7 @@ export function SpecTemplatesSettings() {
         <Panel icon={LayoutTemplate} title={`${type} fields`}
           description={saved ? 'This type has its own fields. Tick the ones to show; drag or use the arrows to reorder.' : 'This type shows the standard fields. Change them to give it its own template.'}
           actions={<>
-            <Button size="sm" variant="outline" onClick={() => setDeleting(true)}><Trash2 className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Delete fields</span></Button>
+            <Button size="sm" variant="outline" onClick={() => setDeleting(true)}><Trash2 className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Delete fields</span></Button>
             <CsvTransfer base="/assets/templates" noun="spec templates" invalidate={[['asset-templates']]} columns={['asset_type', 'attributes']} example="Laptop,cpu | gpu | ram | storage | screenSize | os" />
           </>}
           footer={<>
@@ -165,7 +165,7 @@ export function SpecTemplatesSettings() {
           </ul>
           <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); addField() }}>
             <Input placeholder="New field, e.g. Color or Battery" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="New spec field" />
-            <Button type="submit" variant="outline" disabled={!custom.trim()}><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add field</span></Button>
+            <Button type="submit" variant="outline" disabled={!custom.trim()}><Plus className="h-4 w-4 sm:mr-1" /><span className="max-sm:sr-only">Add field</span></Button>
           </form>
           <p className="mt-2 text-xs text-gray-500">{chosen.length ? `${chosen.length} of ${order.length} fields shown on the ${type} form.` : `No fields ticked: the ${type} form will show no specifications.`}</p>
         </Panel>

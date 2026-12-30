@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Boxes, CreditCard, Crown, FileArchive, FileText, FolderTree, Gift, Minus, Pencil, Plus, QrCode, Trash2, Upload, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { errorMessage } from '@workspace/core'
+import { useQueryClient } from '@tanstack/react-query'
+import { dropRows, errorMessage, patchRows } from '@workspace/core'
 import api from '@/lib/api'
 import { day, money, useFileUrl, type PaymentMethod } from '@/lib/billing'
 import Modal from '@/components/ui/modal'
@@ -119,7 +120,7 @@ function PriceCard() {
     <Card icon={Crown} title="Keepit Pro price" description="Payments already sent keep the price they were sent at."
       actions={!editing && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Change</Button>}>
       <div className="rounded-lg bg-gradient-to-br from-primary-soft to-white p-4">
-        <p className="text-3xl font-semibold tabular-nums text-gray-900">{money(data.current.amount, data.current.currency)}<span className="text-sm font-normal text-gray-500"> / year</span></p>
+        <p className="text-2xl font-semibold tabular-nums text-gray-900 sm:text-3xl">{money(data.current.amount, data.current.currency)}<span className="text-sm font-normal text-gray-500"> / year</span></p>
         <p className="mt-1 text-xs text-gray-500">Since {day(data.current.effective_from)}{data.current.note ? ` · ${data.current.note}` : ''}</p>
       </div>
       {editing && (
@@ -197,6 +198,7 @@ function MethodDialog({ method, onClose }: { method: PaymentMethod | null; onClo
 
 function MethodCard({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
   const refresh = useRefreshPlatform()
+  const qc = useQueryClient()
   const qr = useFileUrl(m.has_qr ? `/platform/payment-methods/${m.id}/qr` : null)
   const [zoom, setZoom] = useState(false)
   const upload = async (file: File | undefined) => {
@@ -206,21 +208,25 @@ function MethodCard({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
     catch (e) { toast.error(errorMessage(e)) }
   }
   const toggle = async () => {
+    qc.setQueriesData({ queryKey: ['platform', '/payment-methods'] }, (old) => patchRows(old, [m.id], (x) => ({ ...x, active: !m.active })))
     try {
       await api.put(`/platform/payment-methods/${m.id}`, { kind: m.kind, label: m.label, account_name: m.account_name, account_number: m.account_number,
         bank_name: m.bank_name, instructions: m.instructions, active: !m.active, sort_order: m.sort_order })
-      toast.success(m.active ? `${m.label} hidden from customers` : `${m.label} shown to customers`); await refresh()
+      toast.success(m.active ? `${m.label} hidden from customers` : `${m.label} shown to customers`)
     } catch (e) { toast.error(errorMessage(e)) }
+    await refresh()
   }
   const remove = async () => {
     if (!window.confirm(`Delete the payment method "${m.label}"? Past payments keep its name.`)) return
-    try { await api.delete(`/platform/payment-methods/${m.id}`); await refresh() } catch (e) { toast.error(errorMessage(e)) }
+    qc.setQueriesData({ queryKey: ['platform', '/payment-methods'] }, (old) => dropRows(old, [m.id]))
+    try { await api.delete(`/platform/payment-methods/${m.id}`) } catch (e) { toast.error(errorMessage(e)) }
+    await refresh()
   }
   return (
     <li className={cn('flex gap-3 rounded-xl border bg-white p-3 shadow-soft transition-opacity', !m.active && 'opacity-60')}>
       {zoom && <FilePreview target={{ path: `/platform/payment-methods/${m.id}/qr`, title: `${m.label} QR code`, subtitle: m.kind_label, filename: `${m.label} QR.png` }} onClose={() => setZoom(false)} />}
       {qr.data
-        ? <button type="button" onClick={() => setZoom(true)} className="press shrink-0 rounded-lg transition-shadow hover:shadow-md" title="Show the QR code larger"><img src={qr.data} alt="" className="h-20 w-20 rounded-lg border bg-white object-contain p-1" /></button>
+        ? <button type="button" onClick={() => setZoom(true)} className="press shrink-0 rounded-lg transition-shadow hover:shadow-md" title="Show the QR code larger"><img loading="lazy" decoding="async" src={qr.data} alt="" className="h-20 w-20 rounded-lg border bg-white object-contain p-1" /></button>
         : <label className="press flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-gray-400 hover:border-primary hover:text-primary">
             <QrCode className="h-6 w-6" /><span className="text-[10px]">Add QR</span>
             <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => upload(e.target.files?.[0])} />

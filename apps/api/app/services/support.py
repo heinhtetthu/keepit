@@ -8,10 +8,10 @@ activity log with the reason, so the customer always sees who came in and why.
 """
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundException, ValidationException
+from app.core.exceptions import NotFoundException, UnauthorizedException, ValidationException
 from app.models.billing import SupportAccess
 from app.models.session import AuthSession
 from app.models.user import User
@@ -72,19 +72,21 @@ async def current_visit(db: AsyncSession, support_user: User) -> dict | None:
             "workspace_name": ws.name if ws else ""}
 
 
-async def end_visit(db: AsyncSession, support_user: User, session_id: str | None) -> User:
-    """Close the visit and return the staff member, to sign them back into the console."""
+async def end_visit(db: AsyncSession, support_user: User) -> User:
+    """Close the visit and return the staff member, to sign them back into the console. Only an
+    open visit leads back there: holding the support account alone is not enough."""
     now = datetime.now(timezone.utc)
     async with system_scope(db):
         visits = list((await db.execute(select(SupportAccess).where(SupportAccess.support_user_id == support_user.id,
-                                                                   SupportAccess.ended_at.is_(None)))).scalars())
+                                                                   SupportAccess.ended_at.is_(None),
+                                                                   SupportAccess.expires_at > now).with_for_update())).scalars())
+        if not visits:
+            raise UnauthorizedException("This support visit is over. Sign in again.")
         for v in visits:
             v.ended_at = now
         staff = await db.get(User, support_user.support_for_id)
-        if session_id:
-            s = await db.get(AuthSession, session_id)
-            if s:
-                s.revoked_at = now
+        await db.execute(update(AuthSession).where(AuthSession.user_id == support_user.id, AuthSession.revoked_at.is_(None))
+                         .values(revoked_at=now))
         await db.flush()
     from app.services.audit import log_audit
     await log_audit(db, "support.exit", "workspace", support_user.workspace_id, user_id=support_user.id,

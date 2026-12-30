@@ -134,7 +134,7 @@ export default function FilterButton({ fields, value, onChange, showRenewed, sim
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={cn(count > 0 && 'border-primary/50 text-primary')}>
         <SlidersHorizontal className="h-3.5 w-3.5 sm:mr-1.5" />
-        <span className="hidden sm:inline">Filters</span>
+        <span className="max-sm:sr-only">Filters</span>
         {count > 0 && <span className="ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{count}</span>}
       </Button>
       {open && <FilterPanel fields={fields} value={value} showRenewed={showRenewed} simple={simple} onClose={() => setOpen(false)} onApply={(f) => { onChange(f); setOpen(false) }} />}
@@ -319,9 +319,9 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
           </div>
         )}
         <div className="flex items-center gap-2">
-          <Input type={kind === 'date' ? 'date' : 'number'} step="any" className="h-9" value={cur.gte ?? ''} onChange={(e) => bound('gte', e.target.value)} aria-label={`${field.name} from`} placeholder="Min" />
+          <Input type={kind === 'date' ? 'date' : 'number'} step="any" className="h-9 min-w-0" value={cur.gte ?? ''} onChange={(e) => bound('gte', e.target.value)} aria-label={`${field.name} from`} placeholder="Min" />
           <span className="text-gray-400">-</span>
-          <Input type={kind === 'date' ? 'date' : 'number'} step="any" className="h-9" value={cur.lte ?? ''} onChange={(e) => bound('lte', e.target.value)} aria-label={`${field.name} to`} placeholder="Max" />
+          <Input type={kind === 'date' ? 'date' : 'number'} step="any" className="h-9 min-w-0" value={cur.lte ?? ''} onChange={(e) => bound('lte', e.target.value)} aria-label={`${field.name} to`} placeholder="Max" />
         </div>
       </div>
     )

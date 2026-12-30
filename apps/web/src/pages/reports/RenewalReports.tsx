@@ -194,7 +194,7 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
           </Select>
         )}
         <Button size="sm" onClick={generate} disabled={queueing || !typeId || !validWindow}><Play className="h-3.5 w-3.5 sm:mr-1.5" />Generate</Button>
-        {canExport && <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!report || !seats.length}><Download className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">CSV</span></Button>}
+        {canExport && <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!report || !seats.length}><Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">CSV</span></Button>}
       </div>
       <p className="shrink-0 text-sm text-gray-500">
         {!validWindow ? <span className="text-amber-600">Pick a valid date window.</span>

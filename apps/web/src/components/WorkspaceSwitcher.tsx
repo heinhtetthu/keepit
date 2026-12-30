@@ -4,6 +4,8 @@ import Modal from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { toast } from '@/components/ui/toaster'
+import { errorMessage } from '@workspace/core'
 import { createWorkspace, switchWorkspace, useWorkspaces, type Membership } from '@/lib/workspaces'
 
 /** A list of the person's workspaces; picking another one switches to it. */
@@ -17,7 +19,7 @@ export function WorkspaceList({ items, onPicked }: { items: Membership[]; onPick
             onPicked?.(w)
             if (w.current) return
             setBusy(w.workspace_id)
-            try { await switchWorkspace(w.workspace_id) } catch { setBusy(null) }
+            try { await switchWorkspace(w.workspace_id) } catch (e) { toast.error(errorMessage(e)); setBusy(null) }
           }}
           className="press flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-gray-100 disabled:opacity-60">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-xs font-semibold text-primary">{w.name.charAt(0).toUpperCase()}</span>

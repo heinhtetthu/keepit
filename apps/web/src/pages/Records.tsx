@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
+import { dropFrom, dropRows, optimistic, patchRows } from '@workspace/core'
 import { Archive, ArrowUpDown, ChevronDown, Database, MoreVertical, Plus, Save, Search, Star, Trash2, Upload, X, ToggleRight, ToggleLeft, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -144,12 +145,14 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
   const setValue = useMutation({
     mutationFn: async ({ ids, field, value }: { ids: number[]; field: RecordField; value: unknown }) =>
       Promise.all(ids.map((id) => api.put(`/records/${id}`, { values: [{ field_id: field.id, value }] }))),
+    ...optimistic<{ ids: number[]; field: RecordField; value: unknown }>(queryClient,
+      [{ key: ['records'], update: (old, v) => patchRows(old, v.ids, (r) => ({ ...r, values: { ...r.values, [v.field.slug]: v.value } })) }],
+      (err) => { refresh(); toast.error(apiError(err, 'Could not update')) }),
     onSuccess: (_d, v) => {
       refresh()
       setSelectedIds(new Set())
       toast.success(`${v.field.name} turned ${v.value ? 'on' : 'off'}${v.ids.length > 1 ? ` for ${v.ids.length} records` : ''}`)
     },
-    onError: (err) => { refresh(); toast.error(apiError(err, 'Could not update')) },
   })
 
   const recordAction = useMutation({
@@ -157,12 +160,14 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
       if (kind === 'duplicate') return api.post(`/records/${ids[0]}/duplicate`)
       return api.post(`/records/bulk/${kind}`, { ids })
     },
+    ...optimistic<{ kind: 'archive' | 'delete' | 'duplicate'; ids: number[] }>(queryClient,
+      [{ key: ['records'], update: (old, v) => (v.kind === 'duplicate' ? old : dropRows(old, v.ids)) }],
+      (err) => toast.error(apiError(err, 'Action failed'))),
     onSuccess: (_d, v) => {
       refresh()
       setSelectedIds(new Set())
       toast.success(v.kind === 'duplicate' ? 'Record duplicated' : `${v.ids.length} record${v.ids.length === 1 ? '' : 's'} ${v.kind === 'archive' ? 'archived' : 'deleted'}`)
     },
-    onError: (err) => toast.error(apiError(err, 'Action failed')),
   })
 
   const saveView = useMutation({
@@ -175,6 +180,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
 
   const deleteView = useMutation({
     mutationFn: async (id: number) => api.delete(`/views/${id}`),
+    ...optimistic<number>(queryClient, dropFrom((id) => id, 'saved-views'), (err) => toast.error(apiError(err, 'Could not delete the view'))),
     onSuccess: () => { setActiveView(null); refetchViews() },
   })
 
@@ -236,12 +242,12 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
         <div className="flex items-center gap-2">
           {canCreate && (
             <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
-              <Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Import</span>
+              <Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span>
             </Button>
           )}
           {canCreate && (
             <Button size="sm" onClick={() => setForm({ record: null })}>
-              <Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add record</span>
+              <Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add record</span>
             </Button>
           )}
         </div>
@@ -272,7 +278,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <div className="relative flex-1 min-w-[180px] max-w-sm">
+        <div className="relative min-w-[180px] flex-1 max-sm:basis-full sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
             placeholder={recordType.track_ownership ? 'Search people, products, emails…' : 'Search…'}
@@ -293,7 +299,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
           trigger={
             <Button variant="outline" size="sm" title="Sort">
               <ArrowUpDown className="h-3.5 w-3.5 sm:mr-1.5" />
-              <span className="hidden sm:inline">Sort: {sortLabel}</span>
+              <span className="max-sm:sr-only">Sort: {sortLabel}</span>
             </Button>
           }
         >
@@ -412,27 +418,27 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
           <span className="mr-1 text-sm font-semibold">{selCount} selected</span>
           {canEdit && recordType.track_ownership && (
             <Button size="sm" onClick={() => setBulkSeats((recordsData?.items || []).filter((r) => selectedIds.has(r.id)))}>
-              <Users className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Reassign / swap…</span>
+              <Users className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Reassign / swap…</span>
             </Button>
           )}
           {canEdit && sf.autoRenew && (
             <>
               <Button variant="outline" size="sm" onClick={() => setValue.mutate({ ids: [...selectedIds], field: sf.autoRenew!, value: true })}>
-                <ToggleRight className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Auto-renew on</span>
+                <ToggleRight className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Auto-renew on</span>
               </Button>
               <Button variant="outline" size="sm" onClick={() => setValue.mutate({ ids: [...selectedIds], field: sf.autoRenew!, value: false })}>
-                <ToggleLeft className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Off</span>
+                <ToggleLeft className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Off</span>
               </Button>
             </>
           )}
           {canDelete && !includeArchived && (
             <Button variant="outline" size="sm" onClick={() => recordAction.mutate({ kind: 'archive', ids: [...selectedIds] })}>
-              <Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Archive</span>
+              <Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Archive</span>
             </Button>
           )}
           {canDelete && (
             <Button variant="destructive" size="sm" onClick={() => { if (confirm(`Move ${selCount} record(s) to Trash?`)) recordAction.mutate({ kind: 'delete', ids: [...selectedIds] }) }}>
-              <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Delete</span>
+              <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Delete</span>
             </Button>
           )}
           <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelectedIds(new Set())}>Clear</Button>

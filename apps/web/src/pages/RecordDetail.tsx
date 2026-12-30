@@ -1,3 +1,4 @@
+import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
@@ -25,7 +26,7 @@ import { Tabs } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
 import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
-import { formatDate, useEmployees } from '@workspace/core'
+import { dropFrom, formatDate, optimistic, useEmployees } from '@workspace/core'
 
 interface Renewal {
   id: number
@@ -129,13 +130,14 @@ export default function RecordDetail() {
 
   const setField = useMutation({
     mutationFn: async ({ fieldId, value }: { fieldId: number; value: unknown }) => api.put(`/records/${id}`, { values: [{ field_id: fieldId, value }] }),
+    ...optimistic<{ fieldId: number; value: unknown }>(qc, [{ key: ['record', id], update: (old, v) => ({
+      ...old, values: old.values.map((x: RecordDetailResponse['values'][number]) => (x.field_id === v.fieldId ? { ...x, value: v.value } : x)) }) }], fail('Could not update')),
     onSuccess: () => refresh(),
-    onError: fail('Could not update'),
   })
   const setRenewBefore = useMutation({
     mutationFn: async (days: number | null) => api.put(`/records/${id}/renewal-options`, { renew_before_days: days }),
+    ...optimistic<number | null>(qc, [{ key: ['record', id], update: (old, days) => ({ ...old, renew_before_days: days }) }], fail('Could not update renewal timing')),
     onSuccess: () => refresh(),
-    onError: fail('Could not update renewal timing'),
   })
   const lifecycle = useMutation({
     mutationFn: async (kind: 'archive' | 'restore' | 'delete') =>
@@ -150,13 +152,13 @@ export default function RecordDetail() {
   })
   const deleteRenewal = useMutation({
     mutationFn: async (renewalId: number) => api.delete(`/records/${id}/renewals/${renewalId}`),
+    ...optimistic<number>(qc, dropFrom((x) => x, 'record-renewals'), fail('Could not delete renewal entry')),
     onSuccess: () => { refresh(); toast.success('Renewal entry deleted') },
-    onError: fail('Could not delete renewal entry'),
   })
   const deleteAssignment = useMutation({
     mutationFn: async (assignmentId: number) => api.delete(`/records/${id}/assignments/${assignmentId}`),
+    ...optimistic<number>(qc, dropFrom((x) => x, 'record-assignments'), fail('Could not delete history entry')),
     onSuccess: () => { refresh(); toast.success('History entry deleted') },
-    onError: fail('Could not delete history entry'),
   })
 
   useEffect(() => {
@@ -219,7 +221,7 @@ export default function RecordDetail() {
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 break-words">{tracked && product ? product : record.name}</h1>
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full items-center gap-2 max-sm:gap-1.5 max-sm:[&>button]:px-2.5">
             {canEdit && record.reminder_field_id && (
               <Button onClick={() => setShowRenew(true)}><RefreshCw className="mr-1.5 h-4 w-4" />Renew</Button>
             )}
@@ -457,6 +459,10 @@ export default function RecordDetail() {
   )
 }
 
+/** Keep a value choosable even when the type's own list does not have it. */
+const withOption = (options: { value: string; label: string }[], value: string) =>
+  !value || options.some((o) => o.value === value) ? options : [{ value, label: value }, ...options]
+
 function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, currency, onClose, onDone }: {
   record: RecordDetailResponse
   recordType: RecordType | undefined
@@ -472,11 +478,12 @@ function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, cur
     const f = recordType?.fields?.find((x) => x.slug === slug)
     return f?.options?.length ? f.options.map((o) => ({ value: o.value, label: o.label })) : fallback.map((v) => ({ value: v, label: v }))
   }
+  const defaultCurrency = useDefaultCurrency()
   const [form, setForm] = useState({
     new_date: suggestNewExpiry(expiry?.slice(0, 10) || '', cycle),
     renewed_on: todayLocal(),
     cost: String(lastRenewal?.cost ?? (cost ?? '')),
-    currency: lastRenewal?.currency || currency || '',
+    currency: (lastRenewal?.currency || currency || null) as string | null,
     payment_method: '',
     payment_reference: '',
     notes: '',
@@ -487,7 +494,7 @@ function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, cur
       new_date: form.new_date,
       renewed_on: form.renewed_on || undefined,
       cost: form.cost === '' ? null : Number(form.cost),
-      currency: form.currency || null,
+      currency: (form.currency ?? defaultCurrency) || null,
       payment_method: form.payment_method || null,
       payment_reference: form.payment_reference.trim() || null,
       notes: form.notes.trim() || null,
@@ -520,7 +527,7 @@ function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, cur
           </label>
           <div className="space-y-1">
             <span className="text-sm font-medium">Currency</span>
-            <SearchableSelect options={optionsOf('currency', CURRENCIES)} value={form.currency} onChange={(v) => setForm({ ...form, currency: v as string })} placeholder="Currency" />
+            <SearchableSelect options={withOption(optionsOf('currency', CURRENCIES), form.currency ?? defaultCurrency)} value={form.currency ?? defaultCurrency} onChange={(v) => setForm({ ...form, currency: v as string })} placeholder="Currency" />
           </div>
           <div className="space-y-1">
             <span className="text-sm font-medium">Payment method</span>
@@ -541,6 +548,7 @@ function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, cur
 }
 
 function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: number; renewal: Renewal; onClose: () => void; onDone: () => void }) {
+  const defaultCurrency = useDefaultCurrency()
   const [error, setError] = useState('')
   const save = useMutation({
     mutationFn: async (payload: unknown) => api.put(`/records/${recordId}/renewals/${renewal.id}`, payload),
@@ -553,7 +561,7 @@ function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: n
     const s = (k: string) => String(fd.get(k) ?? '').trim() || null
     save.mutate({
       new_date: s('new_date'), renewed_on: s('renewed_on'), cost: s('cost') === null ? null : Number(s('cost')),
-      currency: s('currency'), payment_method: s('payment_method'), payment_reference: s('payment_reference'),
+      currency: s('cost') === null ? renewal.currency : s('currency'), payment_method: s('payment_method'), payment_reference: s('payment_reference'),
       location: renewal.location, notes: s('notes'),
     })
   }
@@ -565,7 +573,7 @@ function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: n
         <label className="space-y-1"><span className="text-sm font-medium">New expiry</span><Input type="date" name="new_date" defaultValue={renewal.new_date} required /></label>
         <label className="space-y-1"><span className="text-sm font-medium">Renewed on</span><Input type="date" name="renewed_on" defaultValue={renewal.renewed_on || ''} /></label>
         <label className="space-y-1"><span className="text-sm font-medium">Cost</span><Input type="number" step="any" min={0} name="cost" defaultValue={renewal.cost ?? ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Currency</span><Input name="currency" defaultValue={renewal.currency || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">Currency</span><Input key={defaultCurrency} name="currency" defaultValue={renewal.currency || defaultCurrency} /></label>
         <label className="space-y-1"><span className="text-sm font-medium">Payment method</span><Input name="payment_method" defaultValue={renewal.payment_method || ''} /></label>
         <label className="space-y-1"><span className="text-sm font-medium">Reference</span><Input name="payment_reference" defaultValue={renewal.payment_reference || ''} /></label>
         <label className="sm:col-span-2 space-y-1"><span className="text-sm font-medium">Notes</span><textarea name="notes" className={textareaCls} defaultValue={renewal.notes || ''} /></label>
@@ -576,6 +584,7 @@ function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: n
 }
 
 function AssignmentCorrection({ recordId, entry, onClose, onDone }: { recordId: number; entry: RecordAssignment; onClose: () => void; onDone: () => void }) {
+  const defaultCurrency = useDefaultCurrency()
   const [error, setError] = useState('')
   const save = useMutation({
     mutationFn: async (payload: unknown) => api.put(`/records/${recordId}/assignments/${entry.id}`, payload),
@@ -588,7 +597,7 @@ function AssignmentCorrection({ recordId, entry, onClose, onDone }: { recordId: 
     const s = (k: string) => String(fd.get(k) ?? '').trim() || null
     save.mutate({
       employee_name: s('employee_name') || 'Unassigned', business_unit: s('business_unit'), effective_date: s('effective_date'),
-      cost: s('cost') === null ? null : Number(s('cost')), currency: s('currency'), reason: s('reason'), notes: s('notes'),
+      cost: s('cost') === null ? null : Number(s('cost')), currency: s('cost') === null ? entry.currency : s('currency'), reason: s('reason'), notes: s('notes'),
     })
   }
   return (
@@ -601,7 +610,7 @@ function AssignmentCorrection({ recordId, entry, onClose, onDone }: { recordId: 
         <label className="space-y-1"><span className="text-sm font-medium">Business unit</span><Input name="business_unit" defaultValue={entry.business_unit || ''} /></label>
         <label className="space-y-1"><span className="text-sm font-medium">Reason</span><Input name="reason" defaultValue={entry.reason || ''} /></label>
         <label className="space-y-1"><span className="text-sm font-medium">Seat cost</span><Input type="number" step="any" min={0} name="cost" defaultValue={entry.cost ?? ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Currency</span><Input name="currency" defaultValue={entry.currency || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">Currency</span><Input key={defaultCurrency} name="currency" defaultValue={entry.currency || defaultCurrency} /></label>
         <label className="sm:col-span-2 space-y-1"><span className="text-sm font-medium">Notes</span><textarea name="notes" className={textareaCls} defaultValue={entry.notes || ''} /></label>
       </form>
     </Modal>

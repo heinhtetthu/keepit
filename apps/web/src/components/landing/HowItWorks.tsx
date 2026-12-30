@@ -55,13 +55,13 @@ export function HowItWorks() {
   }, [auto, visible, step])
   const S = STEPS[step]
   return (
-    <div ref={ref} className="grid items-center gap-10 lg:grid-cols-2">
+    <div ref={ref} className="grid grid-cols-[minmax(0,1fr)] items-center gap-10 lg:grid-cols-2">
       <ol className="relative space-y-3">
         <span className="absolute bottom-8 left-[1.6rem] top-8 w-px bg-gray-200" aria-hidden />
         {STEPS.map((s, i) => (
-          <li key={s.title}>
+          <li key={s.title} className="min-w-0">
             <button type="button" onClick={() => { setAuto(false); setStep(i) }} aria-current={i === step}
-              className={cn('relative flex w-full gap-4 rounded-2xl border p-5 text-left transition-all', i === step ? 'bg-white shadow-lift' : 'border-transparent hover:bg-white')}>
+              className={cn('relative flex w-full gap-3 rounded-2xl border p-4 sm:gap-4 sm:p-5 text-left transition-all', i === step ? 'bg-white shadow-lift' : 'border-transparent hover:bg-white')}>
               <span className={cn('relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors', i < step ? 'bg-emerald-500 text-[#ffffff]' : i === step ? 'bg-primary text-primary-foreground' : 'border bg-white text-gray-500')}>
                 {i < step ? <Check className="h-4 w-4" /> : i + 1}
               </span>

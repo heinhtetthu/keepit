@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Table, Column, Text, UniqueConstraint
+from sqlalchemy import Index, Boolean, DateTime, ForeignKey, Integer, String, Table, Column, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -56,7 +56,8 @@ class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     # One person may have a row in several workspaces (app/services/identity.py):
     # emails and usernames are unique within a workspace.
     __table_args__ = (legacy_unique("users"), UniqueConstraint("workspace_id", "username", name="uq_users_username"),
-                      UniqueConstraint("workspace_id", "email", name="uq_users_email"))
+                      UniqueConstraint("workspace_id", "email", name="uq_users_email"),
+                      Index("ix_users_lower_email", text("lower(email)")))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)

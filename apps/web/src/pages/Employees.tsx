@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Users, UserPlus, UserMinus, UserRound, Upload, X, Pencil, Building2, Trash2, Check, CircleDot, Download, FileSpreadsheet, FileUp, MessageSquare, Network, Plus, Search } from 'lucide-react'
-import { errorMessage, formatDate, GENDERS } from '@workspace/core'
+import { dropFrom, errorMessage, formatDate, GENDERS, optimistic, patchRows } from '@workspace/core'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -120,6 +120,7 @@ const distinct = (rows: Employee[], pick: (e: Employee) => string | null | undef
 
 function EmployeeDirectory() {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const invalidate = useInvalidate()
   const canManage = useAuthStore((st) => st.hasPermission('employee.manage'))
   const canRelease = useAuthStore((st) => st.hasPermission('record.edit'))
@@ -157,12 +158,13 @@ function EmployeeDirectory() {
   const view = clientRows(inTab, t, fields, employeeValue, employeeText)
   const filtered = !!t.search || Object.keys(t.filters).length > 0
 
-  const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/employees/${id}`), onSuccess: invalidate })
-  const bulkDelete = useMutation({ mutationFn: async (ids: number[]) => (await api.delete('/employees/bulk', { data: { ids } })).data as { deleted: number } })
+  const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/employees/${id}`), ...optimistic<number>(qc, dropFrom((id) => id, 'employees')), onSuccess: invalidate })
+  const bulkDelete = useMutation({ mutationFn: async (ids: number[]) => (await api.delete('/employees/bulk', { data: { ids } })).data as { deleted: number }, ...optimistic<number[]>(qc, dropFrom((ids) => ids, 'employees')) })
   const bulkUpdate = useMutation({
     mutationFn: async (arg: { ids: number[]; business_units?: string[]; department?: string; active?: boolean }) => (await api.post('/employees/bulk', arg)).data as { updated: number },
+    ...optimistic<{ ids: number[]; business_units?: string[]; department?: string; active?: boolean }>(qc,
+      [{ key: ['employees'], update: (old, { ids, ...change }) => patchRows(old, ids, (e) => ({ ...e, ...change })) }], (err) => toast.error(apiMsg(err, 'Bulk update failed'))),
     onSuccess: (d) => { invalidate(); setSelected([]); setBulkBu(''); setBulkDept(''); toast.success(`Updated ${plural(d.updated, 'employee')}`) },
-    onError: (err) => toast.error(apiMsg(err, 'Bulk update failed')),
   })
 
   const rowMenu = (e: Employee): ReactNode => (
@@ -184,8 +186,8 @@ function EmployeeDirectory() {
 
       <TableToolbar state={t} searchPlaceholder="Name, email, department, country…" filterFields={fields} sorts={SORTS} columns={COLUMNS}
         actions={canManage && <>
-          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Import</span></Button>
-          <Button size="sm" onClick={() => setEditing('new')}><UserPlus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add employee</span></Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span></Button>
+          <Button size="sm" onClick={() => setEditing('new')}><UserPlus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add employee</span></Button>
         </>} />
 
       <DataTable rows={view.rows} rowKey={(e) => e.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
@@ -223,7 +225,7 @@ function EmployeeDirectory() {
           <Button size="sm" variant="outline" className="text-red-600 hover:bg-red-50" disabled={bulkDelete.isPending}
             onClick={() => confirm('Delete employees', `Delete ${plural(selected.length, 'selected employee')}? Existing assignment history keeps the name snapshots.`,
               () => bulkDelete.mutateAsync(selected).then((d) => { invalidate(); setSelected([]); toast.success(`Deleted ${plural(d.deleted, 'employee')}`) }), 'Delete')}>
-            <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Delete</span>
+            <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Delete</span>
           </Button>
           <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>Clear</Button>
         </div>
@@ -412,7 +414,7 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
                 <li key={s.n} className="flex flex-1 items-center last:flex-none">
                   <span className={cn('flex items-center gap-1.5 rounded-full px-2 py-1 font-medium', active ? 'bg-primary text-primary-foreground' : complete ? 'text-green-700' : 'text-gray-400')}>
                     {complete ? <Check className="h-3 w-3" /> : <CircleDot className="h-3 w-3" />}
-                    <span className="hidden sm:inline">{s.label}</span>
+                    <span className="max-sm:sr-only">{s.label}</span>
                     <span className="sm:hidden">{s.n}</span>
                   </span>
                   {i < 2 && <span className={cn('mx-1 h-px flex-1', complete ? 'bg-green-300' : 'bg-gray-200')} />}

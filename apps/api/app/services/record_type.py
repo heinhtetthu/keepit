@@ -157,6 +157,11 @@ async def update_record_type(db: AsyncSession, type_id: int, data: RecordTypeUpd
             # First enable: seed the ownership timeline from current field values.
             from app.services.assignment import ensure_baselines_for_type
             await ensure_baselines_for_type(db, rt)
+    if data.bulk_add is not None:
+        from app.services.assignment import _assignee_field
+        if data.bulk_add and _assignee_field(rt) is None:
+            raise ConflictException("Bulk add pairs each record with a person, so this type needs an Employee field first")
+        rt.bulk_add = data.bulk_add
     await log_audit(db, 'record_type.update', 'record_type', rt.id, rt.name, new_values=data.model_dump(exclude_unset=True))
     await db.flush()
     return await get_record_type(db, type_id)

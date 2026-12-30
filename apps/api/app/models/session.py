@@ -17,4 +17,6 @@ class AuthSession(Base, TimestampMixin):
     refresh_nonce: Mapped[str | None] = mapped_column(String(64))
     refresh_issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    # How the person signed in: password | passkey | sso | support (see api/deps.require_personal_session).
+    method: Mapped[str | None] = mapped_column(String(20))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

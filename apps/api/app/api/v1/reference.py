@@ -45,36 +45,44 @@ async def _count(db: AsyncSession, q) -> int:
     return (await db.execute(q)).scalar_one()
 
 
-async def usage(db: AsyncSession, kind: str, name: str) -> str | None:
-    """Where a list value is still used, e.g. "3 assets", or None when it is free to delete.
+async def _uses(db: AsyncSession, col, names: set[str]) -> dict[str, int]:
+    """How many rows hold each value (lower case), in one query."""
+    value = func.lower(col)
+    return dict((await db.execute(select(value, func.count()).where(value.in_(names)).group_by(value))).tuples().all())
+
+
+async def usage(db: AsyncSession, kind: str, names: list[str]) -> dict[str, str]:
+    """Where list values are still used, e.g. {"dell": "3 assets"}; values that are free to delete are left out.
     Deleted assets count too, so restoring one never leaves it pointing at a missing value."""
-    low = name.lower()
-    n_assets = n_other = 0
+    low = {n.lower() for n in names}
+    assets: dict[str, int] = {}
+    others: dict[str, int] = {}
     other = ""
-    if kind == "asset_type":
-        n_assets = await _count(db, select(func.count()).select_from(Asset).where(func.lower(Asset.asset_type) == low))
-    elif kind == "brand":
-        n_assets = await _count(db, select(func.count()).select_from(Asset).where(func.lower(Asset.brand) == low))
-    elif kind == "location":
-        n_assets = await _count(db, select(func.count()).select_from(Asset).where(func.lower(Asset.location) == low))
-    elif kind == "vendor":
-        n_assets = await _count(db, select(func.count()).select_from(Asset).where(func.lower(Asset.supplier) == low))
-        n_other, other = await _count(db, select(func.count()).select_from(AssetRepair).where(func.lower(AssetRepair.vendor) == low)), "repairs"
+    columns = {"asset_type": Asset.asset_type, "brand": Asset.brand, "location": Asset.location, "vendor": Asset.supplier}
+    if kind in columns:
+        assets = await _uses(db, columns[kind], low)
+    if kind == "vendor":
+        others, other = await _uses(db, AssetRepair.vendor, low), "repairs"
     elif kind == "region":
-        n_other, other = await _count(db, select(func.count()).select_from(Employee).where(Employee.regions.contains([name]))), "employees"
+        region = func.jsonb_array_elements_text(Employee.regions).table_valued("value").lateral()
+        others, other = await _uses(db, region.c.value, low), "employees"
     elif kind.startswith("spec:"):
-        key = kind[5:]
-        n_assets = await _count(db, select(func.count()).select_from(Asset).where(func.lower(Asset.specs[key].astext) == low))
-        if key == "os":
-            n_other, other = await _count(db, select(func.count()).select_from(AssetMaintenance).where(func.lower(AssetMaintenance.operating_system) == low)), "maintenance checks"
-    parts = [f"{n_assets} asset{'s' if n_assets != 1 else ''}"] if n_assets else []
-    if n_other:
-        parts.append(f"{n_other} {other}")
-    return " and ".join(parts) or None
+        assets = await _uses(db, Asset.specs[kind[5:]].astext, low)
+        if kind == "spec:os":
+            others, other = await _uses(db, AssetMaintenance.operating_system, low), "maintenance checks"
+    out = {}
+    for n in low:
+        parts = [f"{assets[n]} asset{'s' if assets[n] != 1 else ''}"] if assets.get(n) else []
+        if others.get(n):
+            parts.append(f"{others[n]} {other}")
+        if parts:
+            out[n] = " and ".join(parts)
+    return out
 
 
 async def _delete_items(db: AsyncSession, kind: str, items: list[ReferenceItem], user_id: int) -> None:
-    blocked = [f"{i.name} ({u})" for i in items if (u := await usage(db, kind, i.name))]
+    used = await usage(db, kind, [i.name for i in items])
+    blocked = [f"{i.name} ({used[i.name.lower()]})" for i in items if i.name.lower() in used]
     if blocked:
         shown = "; ".join(blocked[:5]) + (f"; and {len(blocked) - 5} more" if len(blocked) > 5 else "")
         raise ConflictException(f"Still in use, so nothing was deleted: {shown}. Change those first.")
@@ -142,11 +150,9 @@ async def delete_spec_fields(data: SpecFieldsIn, db: AsyncSession = DB, user=Dep
     keys = list(dict.fromkeys(data.keys))
     for k in keys:
         _kind(f"spec:{k}")
-    blocked = []
-    for k in keys:
-        n = await _count(db, select(func.count()).select_from(Asset).where(func.coalesce(Asset.specs[k].astext, "") != ""))
-        if n:
-            blocked.append(f"{k} ({n} asset{'s' if n != 1 else ''})")
+    filled = (await db.execute(select(*[func.count().filter(func.coalesce(Asset.specs[k].astext, "") != "") for k in keys])
+                               .select_from(Asset))).one()
+    blocked = [f"{k} ({n} asset{'s' if n != 1 else ''})" for k, n in zip(keys, filled) if n]
     if blocked:
         raise ConflictException(f"Still filled in on assets, so nothing was deleted: {'; '.join(blocked)}. Clear those values first.")
     for t in (await db.execute(select(AssetTypeTemplate))).scalars():

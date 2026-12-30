@@ -135,7 +135,7 @@ function HeaderCell<T>({ col, sort, order, onSort }: { col: Column<T>; sort?: st
 
 export function EmptyRows({ title = 'Nothing to show', hint = 'Try another tab or clear the filters.', icon }: { title?: string; hint?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+    <div className="sticky left-0 flex max-w-[calc(100vw-2.5rem)] flex-col items-center gap-2 px-4 py-12 text-center sm:max-w-none">
       <span className="text-gray-300">{icon ?? <Inbox className="h-9 w-9" />}</span>
       <p className="text-sm font-medium text-gray-700">{title}</p>
       {hint && <p className="text-sm text-gray-500">{hint}</p>}

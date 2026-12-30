@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, with_loader_criteria
 
 from app.core.config import get_settings
+from app.db.tenant import WorkspaceMixin
 
 settings = get_settings()
 
@@ -42,6 +43,28 @@ def _reapply_rls(session, transaction, connection):
     ctx = session.info.get("rls")
     if ctx:
         connection.execute(_RLS_SQL, _rls_params(ctx))
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _name_workspace(state):
+    """Say which workspace a query is about, in the query itself.
+
+    Row-level security already hides other workspaces, but its rule contains an OR, so Postgres cannot
+    use an index for it and would read every company's rows to answer one. This repeats the same rule in
+    a form the (workspace_id, ...) indexes can serve. It never replaces the policies.
+    """
+    if state.is_column_load or state.is_relationship_load:  # they inherit the criteria of the query they follow
+        if state.execution_options.get("yield_per"):
+            # Having this hook makes SQLAlchemy pass a streamed query's batch size on to its selectin loads, which refuse it.
+            state.update_execution_options(yield_per=None)
+        return
+    ws = (state.session.info.get("rls") or {}).get("workspace_id")
+    if ws is None or not (state.is_select or state.is_update or state.is_delete):
+        return
+    from app.models.audit import AuditLog  # may hold platform rows, but its policy is just as strict
+    state.statement = state.statement.options(
+        with_loader_criteria(WorkspaceMixin, lambda cls: cls.workspace_id == ws, include_aliases=True),
+        with_loader_criteria(AuditLog, lambda cls: cls.workspace_id == ws, include_aliases=True))
 
 
 async def _apply(db: AsyncSession, ctx: dict) -> None:

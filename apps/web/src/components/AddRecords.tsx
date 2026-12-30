@@ -11,22 +11,21 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { toast } from '@/components/ui/toaster'
 import { Field } from '@/components/assets/shared'
-import { seatFields } from '@/lib/seats'
+import { canBulkAdd, seatFields } from '@/lib/seats'
 import { cn } from '@/lib/utils'
 import type { Employee, RecordField, RecordType } from '../types'
-import DynamicForm, { RecordFieldInput, emptyFormValues, isEmptyValue } from './DynamicForm'
+import DynamicForm, { RecordFieldInput, emptyFormValues, isEmptyValue, useCurrencyPrefill } from './DynamicForm'
 
 const MAX = 200
 
-/** Adding to a record type starts with one question: one record, or several at once. */
+/** One form, unless the type has bulk add on (Record types) and a holder field: then it first asks one record or several. */
 export default function AddRecords({ recordType, onClose, onSaved }: { recordType: RecordType; onClose: () => void; onSaved?: () => void }) {
-  const [mode, setMode] = useState<'ask' | 'one' | 'many'>('ask')
+  const [mode, setMode] = useState<'ask' | 'one' | 'many'>(canBulkAdd(recordType) ? 'ask' : 'one')
   if (mode === 'one') return <DynamicForm recordType={recordType} onClose={onClose} onSaved={onSaved} />
   if (mode === 'many') return <BulkRecords recordType={recordType} onBack={() => setMode('ask')} onClose={onClose} onSaved={onSaved} />
-  const seats = !!seatFields(recordType).assignee
   const choices = [
-    { id: 'one' as const, icon: <FileText className="h-5 w-5" />, title: 'One record', text: seats ? 'A single licence, seat or subscription for one person.' : 'Fill in the full form for a single record.' },
-    { id: 'many' as const, icon: <Copy className="h-5 w-5" />, title: 'Several at once', text: seats ? 'Fill in the shared details once, then choose who gets each one. Good for a batch of licences.' : 'Fill in the shared details once, then what differs for each record.' },
+    { id: 'one' as const, icon: <FileText className="h-5 w-5" />, title: 'One record', text: 'A single licence, seat or subscription for one person.' },
+    { id: 'many' as const, icon: <Copy className="h-5 w-5" />, title: 'Several at once', text: 'Fill in the shared details once, then choose who gets each one. Good for a batch of licences.' },
   ]
   return (
     <Modal title={`Add to ${recordType.name}`} subtitle="How many are you adding?" onClose={onClose}>
@@ -60,6 +59,7 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
     .sort((a, b) => a.display_order - b.display_order), [recordType.fields, sf.assignee?.id, sf.email?.id])
   const [step, setStep] = useState<1 | 2>(1)
   const [values, setValues] = useState<Record<string, unknown>>(() => emptyFormValues(recordType.fields || []))
+  useCurrencyPrefill(recordType, setValues, true)
   const [each, setEach] = useState<Set<string>>(() => new Set(fields.filter(startsDifferent).map((f) => f.slug)))
   const [baseName, setBaseName] = useState('')
   const [status, setStatus] = useState('active')

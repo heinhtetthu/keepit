@@ -9,7 +9,8 @@ from app.db.tenant import WorkspaceMixin
 
 class RecordRenewal(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "record_renewals"
-    __table_args__ = (Index("ix_renewals_record_old_date", "record_id", "old_date"),)
+    __table_args__ = (Index("ix_record_renewals_ws_created", "workspace_id", "created_at", "id"),
+                      Index("ix_renewals_record_old_date", "record_id", "old_date"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), nullable=False, index=True)

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -26,6 +26,8 @@ class ReminderLog(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "reminder_logs"
     __table_args__ = (
         UniqueConstraint("record_id", "reminder_rule_id", "recipient_id", "scheduled_date", name="uq_reminder_log"),
+        Index("ix_reminder_logs_ws_date", "workspace_id", "scheduled_date"),
+        Index("ix_reminder_logs_recipient_id", "recipient_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

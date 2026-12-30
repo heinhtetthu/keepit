@@ -148,7 +148,7 @@ export default function UpcomingRenewals({ state: t, data, loading, fetching, er
           {([['timeline', LayoutList, 'Timeline'], ['table', Rows3, 'Table']] as const).map(([id, Icon, label]) => (
             <button key={id} type="button" onClick={() => setView(id)} aria-pressed={view === id} title={label}
               className={cn('press flex items-center gap-1 rounded px-2 py-1 text-xs font-medium', view === id ? 'bg-gray-900 text-white' : 'text-gray-500 hover:text-gray-800')}>
-              <Icon className="h-3.5 w-3.5" /><span className="hidden sm:inline">{label}</span>
+              <Icon className="h-3.5 w-3.5" /><span className="max-sm:sr-only">{label}</span>
             </button>
           ))}
         </div>
@@ -208,12 +208,13 @@ function Timeline({ rows, loading, error, empty, onOpen, onRenew, actions }: {
                         {i.record_type_name}<span className="sm:hidden"> · {formatDate(i.expiry_date)}</span>
                         {money(i.cost, i.currency) && <> · {money(i.cost, i.currency)}</>}
                       </p>
+                      <div className="mt-1.5 sm:hidden"><DuePill days={i.days_remaining} /></div>
                     </div>
                     <div className="hidden min-w-0 text-xs text-gray-600 lg:block"><ReminderCell item={i} /></div>
-                    <DuePill days={i.days_remaining} />
+                    <span className="max-sm:hidden"><DuePill days={i.days_remaining} /></span>
                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                       {onRenew && !i.will_auto_renew && (
-                        <Button size="sm" variant="outline" className="press h-8" onClick={() => onRenew(i)}><RefreshCw className="h-3.5 w-3.5 sm:mr-1" /><span className="hidden sm:inline">Renew</span></Button>
+                        <Button size="sm" variant="outline" className="press h-8" onClick={() => onRenew(i)}><RefreshCw className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Renew</span></Button>
                       )}
                       {actions(i)}
                     </div>

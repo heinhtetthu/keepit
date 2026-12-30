@@ -42,6 +42,36 @@ def verify(user, code):
     user.mfa_last_step = step
 
 
+# Wrong codes before a pause. They only count once the password was right, so a stranger
+# cannot lock anyone out by guessing. (maximum, seconds)
+FAILURE_LIMITS = ((5, 15 * 60), (20, 24 * 3600))
+
+
+async def verify_limited(db, user, code):
+    """``verify`` with a limit on wrong codes per person, across all their workspaces. Without it a
+    stolen password would leave a six-digit code to guess for as long as the attacker likes.
+    The caller holds a lock on the user row, so parallel guesses are counted one by one."""
+    from app.services import throttle
+    email = user.email.strip().lower()
+    for maximum, seconds in FAILURE_LIMITS:
+        if await throttle.used(db, f'mfa-fail-{seconds}:{email}', seconds) >= maximum:
+            raise AppException('MFA_LOCKED', 'Too many wrong codes. Wait before trying again, or reset your password.', 429)
+    try:
+        verify(user, code)
+    except AppException as exc:
+        if exc.detail['error']['code'] == 'MFA_INVALID':
+            for _, seconds in FAILURE_LIMITS:
+                await throttle.count(db, f'mfa-fail-{seconds}:{email}', seconds)
+            await db.commit()  # keep the count although the request fails
+        raise
+    await clear_failures(db, email)
+
+
+async def clear_failures(db, email):
+    from app.services import throttle
+    await throttle.clear(db, *(f'mfa-fail-{seconds}:{email.strip().lower()}' for _, seconds in FAILURE_LIMITS))
+
+
 def recovery_codes():
     codes = [secrets.token_urlsafe(12) for _ in range(8)]
     return codes, json.dumps([hashlib.sha256(c.encode()).hexdigest() for c in codes])

@@ -20,6 +20,17 @@ const STARTERS = [
   { q: 'What can you do?', label: 'What can you do?', icon: Sparkles, permission: null },
 ] as const
 
+const TOGGLE = 'keepit:ask'
+
+/** Phones and tablets open the chat from the top bar, so no button floats over tables and pagers. */
+export function AskButton() {
+  const brand = useBrandName()
+  return (
+    <button data-ask-toggle onClick={() => window.dispatchEvent(new Event(TOGGLE))} aria-label={`Ask ${brand}`} title={`Ask ${brand}`}
+      className="press rounded-lg p-2 text-primary hover:bg-gray-100 lg:hidden"><Sparkles className="h-[18px] w-[18px]" /></button>
+  )
+}
+
 /** A simple, friendly chat: tap a suggestion or type a question. */
 export default function AssistantChat() {
   const user = useAuthStore((s) => s.user)
@@ -47,8 +58,13 @@ export default function AssistantChat() {
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [messages, busy])
   useEffect(() => { setOpen(false) }, [location.pathname])
   useEffect(() => {
+    const toggle = () => setOpen((o) => !o)
+    window.addEventListener(TOGGLE, toggle)
+    return () => window.removeEventListener(TOGGLE, toggle)
+  }, [])
+  useEffect(() => {
     if (!open) return
-    const outside = (e: PointerEvent) => { if (e.target instanceof Node && !container.current?.contains(e.target)) setOpen(false) }
+    const outside = (e: PointerEvent) => { if (e.target instanceof Element && !e.target.closest('[data-ask-toggle]') && !container.current?.contains(e.target)) setOpen(false) }
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', escape)
@@ -83,7 +99,7 @@ export default function AssistantChat() {
     <div ref={container} data-testid="assistant-widget" className="fixed bottom-24 right-4 z-40 flex flex-col items-end lg:bottom-5 lg:right-5">
       {open && (
         <section role="dialog" aria-label={`Ask ${brand}`}
-          className="mb-3 flex h-[min(38rem,calc(100dvh-12rem))] w-[calc(100vw-2rem)] max-w-[25rem] origin-bottom-right animate-scale-in flex-col overflow-hidden rounded-3xl border bg-white shadow-pop lg:h-[min(38rem,calc(100dvh-7rem))]">
+          className="flex h-[min(38rem,calc(100dvh-11rem))] w-[calc(100vw-2rem)] max-w-[25rem] origin-bottom-right animate-scale-in flex-col overflow-hidden rounded-3xl border bg-white shadow-pop lg:mb-3 lg:h-[min(38rem,calc(100dvh-7rem))]">
           <header className="flex items-center gap-3 px-4 py-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground"><Sparkles className="h-[18px] w-[18px]" /></span>
             <div className="min-w-0 flex-1">
@@ -160,7 +176,7 @@ export default function AssistantChat() {
       )}
 
       <button onClick={() => setOpen(!open)} aria-label={open ? `Close Ask ${brand}` : `Ask ${brand}`} title={open ? 'Close' : `Ask ${brand}`} aria-expanded={open}
-        className={cn('press flex h-11 w-11 items-center justify-center rounded-2xl border transition-all duration-200',
+        className={cn('press hidden h-11 w-11 lg:flex items-center justify-center rounded-2xl border transition-all duration-200',
           open ? 'border-transparent bg-primary text-primary-foreground shadow-lift'
             : 'border-primary/20 bg-primary/[0.06] text-primary opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:border-transparent hover:bg-primary hover:text-primary-foreground hover:shadow-lift')}>
         {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}

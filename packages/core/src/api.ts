@@ -95,6 +95,9 @@ export function createApi(t: Transport) {
       comment: (entity_type: T.CollabEntity, entity_id: number, body: string) => post<T.Comment>('/comments', { entity_type, entity_id, body }),
       editComment: (id: number, body: string) => patch<T.Comment>(`/comments/${id}`, { body }),
       removeComment: (id: number) => del(`/comments/${id}`),
+      /** Comments by others that mention you or your teams. */
+      mentions: (params: QueryParams = {}) => get<T.Page<T.Mention>>('/mentions', params),
+      readMentions: (ids?: number[]) => post<void>('/mentions/read', { ids: ids ?? null }),
     },
     tasks: {
       list: (params: QueryParams = {}) => get<T.Page<T.Task>>('/tasks', params),

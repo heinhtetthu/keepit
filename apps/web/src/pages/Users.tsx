@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
+import { dropFrom, errorMessage, optimistic, patchRows } from '@workspace/core'
 import { Plus, Pencil, Trash2, X, KeyRound, Mail, Shield, ShieldCheck, Crown, Users as UsersIcon } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
@@ -165,8 +166,7 @@ export default function Users() {
 
   const deleteRole = useMutation({
     mutationFn: async (id: number) => api.delete(`/users/roles/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['roles'] }),
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to delete role'),
+    ...optimistic<number>(queryClient, dropFrom((id) => id, 'roles'), (e) => toast.error(errorMessage(e))),
   })
 
   const openRoleCreate = () => {
@@ -206,8 +206,7 @@ export default function Users() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => api.delete(`/users/${id}`),
-    onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to delete user'),
+    ...optimistic<number>(queryClient, dropFrom((id) => id, 'users'), (e) => toast.error(errorMessage(e))),
   })
 
   const resendInvite = useMutation({
@@ -228,8 +227,8 @@ export default function Users() {
 
   const toggleActive = useMutation({
     mutationFn: async (u: UserRow) => api.put(`/users/${u.id}`, { is_active: !u.is_active }),
-    onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to update user'),
+    ...optimistic<UserRow>(queryClient, [{ key: ['users'], update: (old, u) => patchRows(old, [u.id], (x) => ({ ...x, is_active: !u.is_active })) }],
+      (e) => toast.error(errorMessage(e))),
   })
 
   const openCreate = () => {
@@ -368,7 +367,7 @@ export default function Users() {
         <TableTabs tabs={TABS.map((x) => ({ id: x.id, label: x.label, count: users ? counts[x.id] : null, tone: x.tone }))} value={t.tab} onChange={t.setTab} />
 
         <TableToolbar state={t} searchPlaceholder="Name, email or username…" filterFields={fields} sorts={SORTS} columns={columns}>
-          {canCreate && <Button size="sm" className="sm:ml-auto" onClick={openCreate}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add user</span></Button>}
+          {canCreate && <Button size="sm" className="sm:ml-auto" onClick={openCreate}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add user</span></Button>}
         </TableToolbar>
 
         <DataTable rows={view.rows} rowKey={(u) => u.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}

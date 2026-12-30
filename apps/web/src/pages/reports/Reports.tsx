@@ -217,7 +217,7 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
         )}
         <Button variant="outline" size="sm" className="ml-auto" disabled={!view.total || exporting} onClick={exportCsv}
           title={filtered ? 'Export the rows that match the current filters' : 'Export every row in this report'}>
-          <Download className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">{exporting ? 'Preparing…' : filtered ? `CSV (${view.total})` : 'CSV'}</span>
+          <Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">{exporting ? 'Preparing…' : filtered ? `CSV (${view.total})` : 'CSV'}</span>
         </Button>
       </div>
 
@@ -226,7 +226,7 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
           <div key={i} className={cn('rounded-xl border bg-white px-3.5 py-2.5 shadow-soft', !data && 'skeleton h-14 border-0')}>
             {data && <>
               <p className="truncate text-xs text-gray-500">{s.label}</p>
-              <p className="truncate text-lg font-semibold tabular-nums text-gray-900">{typeof s.value === 'number' && s.currency ? formatMoney(s.value, s.currency) : s.value}</p>
+              <p className="break-words text-base font-semibold sm:truncate sm:text-lg tabular-nums text-gray-900">{typeof s.value === 'number' && s.currency ? formatMoney(s.value, s.currency) : s.value}</p>
               {s.hint && <p className="truncate text-[11px] text-gray-400" title={s.hint}>{s.hint}</p>}
             </>}
           </div>

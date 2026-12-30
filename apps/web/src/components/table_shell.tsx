@@ -49,7 +49,7 @@ export function TableCard({ children, header, footer, className }: {
       {header}
       {children}
       {footer && (
-        <div className="flex shrink-0 items-center gap-3 border-t bg-gray-50/70 px-4 py-2">
+        <div className="flex shrink-0 items-center gap-3 border-t bg-gray-50/70 px-3 py-2 sm:px-4">
           {footer}
         </div>
       )}
@@ -108,7 +108,8 @@ export function RowsPerPageSelect({ value, onChange }: {
 }) {
   return (
     <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-gray-500">
-      <span>Rows per page</span>
+      <span className="max-sm:sr-only">Rows per page</span>
+      <span className="sm:hidden" aria-hidden="true">Rows</span>
       <div className="w-[5.25rem]" aria-label="Rows per page">
         <Combobox compact className="h-8 text-xs" value={String(value)} onChange={(v) => v && onChange(Number(v))}
           options={PAGE_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))} />
@@ -125,7 +126,7 @@ export function MiniPager({ page, pages, onPage }: {
   return (
     <div className="flex items-center gap-1 shrink-0">
       <button
-        className="p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
+        className="p-2 sm:p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
         disabled={page <= 1}
         onClick={() => onPage(page - 1)}
         aria-label="Previous page"
@@ -136,7 +137,7 @@ export function MiniPager({ page, pages, onPage }: {
         Page <span className="font-medium text-gray-700">{page}</span> of {pages}
       </span>
       <button
-        className="p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
+        className="p-2 sm:p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
         disabled={page >= pages}
         onClick={() => onPage(page + 1)}
         aria-label="Next page"
@@ -182,7 +183,7 @@ export function TablePager({ shown, total, noun, page, pages, onPage, pageSize, 
   return (
     <div className="flex w-full min-w-0 items-center gap-3">
       <div className="hidden min-w-0 truncate sm:block"><TableFooterInfo shown={shown} total={total} noun={noun} /></div>
-      <div className="ml-auto flex shrink-0 items-center gap-3 whitespace-nowrap">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 whitespace-nowrap sm:ml-auto sm:w-auto sm:shrink-0 sm:flex-nowrap sm:justify-end">
         {pageSize !== undefined && onPageSize && <RowsPerPageSelect value={pageSize} onChange={onPageSize} />}
         <MiniPager page={page} pages={Math.max(1, pages)} onPage={onPage} />
       </div>

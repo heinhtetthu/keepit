@@ -23,7 +23,7 @@ class AssignmentCreate(BaseModel):
     effective_date: str = Field(min_length=8, max_length=10)
     # Cost of the seat under this assignment; None → inherit the record's current
     # Cost value. A different value updates the record's Cost field as well.
-    cost: float | None = None
+    cost: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     currency: str | None = Field(default=None, max_length=10)
     reason: str | None = Field(default=None, max_length=100)
     notes: str | None = None
@@ -74,7 +74,7 @@ class AssignmentUpdate(BaseModel):
     employee_name: str | None = Field(default=None, max_length=200)
     business_unit: str | None = Field(default=None, max_length=100)
     effective_date: str | None = Field(default=None, min_length=8, max_length=10)
-    cost: float | None = None
+    cost: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     currency: str | None = Field(default=None, max_length=10)
     reason: str | None = Field(default=None, max_length=100)
     notes: str | None = None

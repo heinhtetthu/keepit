@@ -2,6 +2,7 @@ import { useSessionState } from '@/lib/session-state'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
+import { dropFrom, optimistic, patchRows } from '@workspace/core'
 import { AlertTriangle, Bot, CheckCircle2, Clock, Pencil, Plus, RefreshCw, Send, Trash2, XCircle, BellRing } from 'lucide-react'
 import api from '@/lib/api'
 import { toast } from '@/components/ui/toaster'
@@ -104,8 +105,8 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
   const refresh = () => ['reminder-logs', 'notification-health', 'recipients', 'telegram-bots'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
   const addButtons = (<>
-    {section === 'recipients' && canManageRecipients && <Button size="sm" onClick={() => setRecipientForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add recipient</span></Button>}
-    {section === 'bots' && canManageBots && <Button size="sm" onClick={() => setBotForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add bot</span></Button>}
+    {section === 'recipients' && canManageRecipients && <Button size="sm" onClick={() => setRecipientForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add recipient</span></Button>}
+    {section === 'bots' && canManageBots && <Button size="sm" onClick={() => setBotForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add bot</span></Button>}
   </>)
   const dialogs = (<>
     {recipientForm && <RecipientDialog recipient={recipientForm === 'new' ? null : recipientForm} bots={bots} onClose={() => setRecipientForm(null)} />}
@@ -137,7 +138,7 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refresh}><RefreshCw className={cn('h-3.5 w-3.5 sm:mr-1.5', isFetching && 'animate-spin')} /><span className="hidden sm:inline">Refresh</span></Button>
+          <Button variant="outline" size="sm" onClick={refresh}><RefreshCw className={cn('h-3.5 w-3.5 sm:mr-1.5', isFetching && 'animate-spin')} /><span className="max-sm:sr-only">Refresh</span></Button>
           {addButtons}
         </div>
       </div>
@@ -245,13 +246,13 @@ function Recipients({ recipients, bots, canManage, onEdit }: { recipients: Notif
   })
   const remove = useMutation({
     mutationFn: async (id: number) => api.delete(`/reminders/recipients/${id}`),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['recipients'] }); toast.success('Recipient removed') },
-    onError: (err) => toast.error(apiError(err, 'Could not remove recipient')),
+    ...optimistic<number>(qc, dropFrom((id) => id, 'recipients'), (err) => toast.error(apiError(err, 'Could not remove recipient'))),
+    onSuccess: () => toast.success('Recipient removed'),
   })
   const toggle = useMutation({
     mutationFn: async (r: NotificationRecipient) => api.put(`/reminders/recipients/${r.id}`, { active: !r.active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['recipients'] }),
-    onError: (err) => toast.error(apiError(err, 'Could not update recipient')),
+    ...optimistic<NotificationRecipient>(qc, [{ key: ['recipients'], update: (old, r) => patchRows(old, [r.id], (x) => ({ ...x, active: !r.active })) }],
+      (err) => toast.error(apiError(err, 'Could not update recipient'))),
   })
   const fields = useMemo(() => [
     filterField('status', 'Status', 'select', ACTIVE_CHOICES),
@@ -280,7 +281,7 @@ function Recipients({ recipients, bots, canManage, onEdit }: { recipients: Notif
         actions={canManage ? (r) => (
           <div className="flex items-center justify-end gap-1">
             <Button variant="outline" size="sm" className="h-7" disabled={test.isPending && test.variables === r.id} loading={test.isPending} onClick={() => test.mutate(r.id)}>
-              <Send className="h-3 w-3 sm:mr-1" /><span className="hidden sm:inline">{test.isPending && test.variables === r.id ? 'Sending…' : 'Send test'}</span>
+              <Send className="h-3 w-3 sm:mr-1" /><span className="max-sm:sr-only">{test.isPending && test.variables === r.id ? 'Sending…' : 'Send test'}</span>
             </Button>
             <RowMenu items={[
               { label: 'Edit', icon: <Pencil />, onSelect: () => onEdit(r) },
@@ -305,8 +306,8 @@ function Bots({ bots, recipients, canEdit, canDelete, onEdit }: { bots: Telegram
   const t = useTableState({ key: 'bots', defaultSort: 'name', defaultColumns: ['token', 'recipients', 'status'] })
   const remove = useMutation({
     mutationFn: async (id: number) => api.delete(`/reminders/bots/${id}`),
-    onSuccess: () => { ['telegram-bots', 'recipients', 'record-types'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); toast.success('Bot removed') },
-    onError: (err) => toast.error(apiError(err, 'Could not remove bot')),
+    ...optimistic<number>(qc, dropFrom((id) => id, 'telegram-bots'), (err) => toast.error(apiError(err, 'Could not remove bot'))),
+    onSuccess: () => { ['recipients', 'record-types'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); toast.success('Bot removed') },
   })
   const users = (b: TelegramBot) => recipients.filter((r) => r.telegram_bot_ids.includes(b.id)).length
   const fields = useMemo(() => [filterField('status', 'Status', 'select', [{ value: 'active', label: 'Active' }, { value: 'off', label: 'Off' }])], [])

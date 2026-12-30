@@ -16,6 +16,7 @@ export interface RecordType {
   reminder_field_id: number | null
   telegram_bot_id: number | null
   track_ownership: boolean
+  bulk_add: boolean
   renew_before_days?: number | null
   fields: RecordField[]
 }

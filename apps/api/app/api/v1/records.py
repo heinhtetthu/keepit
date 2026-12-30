@@ -39,10 +39,10 @@ async def automatic_renewals(
 async def purge_record(record_id: int, data: Verify, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_superuser)):
     from datetime import datetime, timezone
     from app.core.exceptions import ValidationException, NotFoundException
-    from app.services.mfa import verify
+    from app.services.mfa import verify_limited
     from app.services.operations import backup_status
     user = await checked_user(db, user, data.password)
-    if user.mfa_secret: verify(user, data.code)
+    if user.mfa_secret: await verify_limited(db, user, data.code)
     record = (await db.execute(select(Record).where(Record.id == record_id).with_for_update())).scalar_one_or_none()
     if not record: raise NotFoundException('Record not found')
     now = datetime.now(timezone.utc)
@@ -81,14 +81,14 @@ async def trash(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=
 @router.post('/{record_id}/fields/{field_id}/reveal')
 async def reveal_secret(record_id: int, field_id: int, data: Verify,
                         response: Response, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_superuser)):
-    from app.services.mfa import verify
+    from app.services.mfa import verify_limited
     from app.services.sensitive import unpack
     from app.models.record import RecordValue
     from app.models.record_type import RecordField
     from app.core.exceptions import NotFoundException
     user = await checked_user(db, user, data.password)
     if user.mfa_secret:
-        verify(user, data.code)
+        await verify_limited(db, user, data.code)
     record = await db.get(Record, record_id)
     field = await db.get(RecordField, field_id)
     if not record or record.deleted_at or not field or field.record_type_id != record.record_type_id or field.field_type != 'secret':
@@ -196,6 +196,8 @@ async def restore_record(record_id: int, db: AsyncSession = Depends(get_db, scop
 @router.post("/{record_id}/duplicate", response_model=RecordResponse, status_code=201)
 async def duplicate_record(record_id: int, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("record.create"))):
     await _ensure_record_access(db, user, record_id, write=True)
+    from app.services.plans import ensure_room
+    await ensure_room(db, user.workspace_id, "records")
     return await record_service.duplicate_record(db, record_id, user.id)
 
 

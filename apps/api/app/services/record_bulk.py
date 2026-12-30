@@ -3,7 +3,6 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import AppException, ConflictException, ValidationException
 from app.models.assignment import RecordAssignment
@@ -11,7 +10,7 @@ from app.models.employee import Employee
 from app.models.record import Record
 from app.schemas.record import BulkRecordCreate, RecordCreate, RecordValueInput
 from app.services import assignment as seats
-from app.services.record import create_record
+from app.services.record import lock_type, new_record, save_records
 
 
 def _message(e: AppException) -> str:
@@ -25,7 +24,9 @@ async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCre
     email and (when they have exactly one) business unit. Rows without a name are called
     "{product or base name} - {holder}", or "{base name} 1, 2, 3" on types without a holder.
     """
-    record_type = await seats._get_type(db, record_type_id)
+    record_type = await lock_type(db, record_type_id)
+    if not record_type.bulk_add:
+        raise ConflictException(f"Bulk add is off for {record_type.name}. It can be switched on under Record types.")
     assignee_f, email_f, bu_f = seats._assignee_field(record_type), seats._email_field(record_type), seats._bu_field(record_type)
     if not record_type.track_ownership:
         email_f = None  # elsewhere an email field is just a value like any other
@@ -56,7 +57,7 @@ async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCre
         return name
 
     shared = {v.field_id: v.value for v in data.values}
-    created = []
+    created: list[tuple[Record, Employee | None]] = []
     for i, r in enumerate(data.rows, 1):
         employee = None
         if r.employee_id is not None:
@@ -82,18 +83,18 @@ async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCre
             else:
                 name = free_name(base[:480])
         try:
-            detail = await create_record(db, record_type_id, RecordCreate(
+            record = new_record(record_type, RecordCreate(
                 name=name, status=data.status,
                 values=[RecordValueInput(field_id=k, value=v) for k, v in values.items() if v not in (None, "", [])]), user_id)
         except AppException as e:
             raise ValidationException(f"Row {i}: {_message(e)}")
-        if record_type.track_ownership and assignee_f is not None:
+        created.append((record, employee))
+    await save_records(db, record_type, [r for r, _ in created], user_id)
+    if record_type.track_ownership and assignee_f is not None:
+        for record, employee in created:
             # First entry of "Who had it", linked to the employee straight away.
-            record = (await db.execute(select(Record).where(Record.id == detail["id"]).options(selectinload(Record.values))
-                                       .execution_options(populate_existing=True))).scalar_one()
             entry: RecordAssignment = seats._baseline_entry(record, record_type)
             entry.employee_id, entry.created_by = employee.id if employee else None, user_id
             db.add(entry)
-        created.append({"id": detail["id"], "name": detail["name"]})
-    await db.flush()
-    return {"created": len(created), "items": created}
+        await db.flush()
+    return {"created": len(created), "items": [{"id": r.id, "name": r.name} for r, _ in created]}

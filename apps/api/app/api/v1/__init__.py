@@ -16,7 +16,7 @@ from app.api.v1 import workspace_data
 
 from app.api.v1 import user_access, branding, asset_reports
 from app.api.v1 import account, assets, borrows, documents, reference, workspace
-from app.api.v1 import auth, users, record_types, records, assignments, employees, business_units, reminders, reports, audit, health, dashboard, settings, views, import_records, search
+from app.api.v1 import auth, users, record_types, records, assignments, employees, business_units, reminders, reports, audit, health, dashboard, settings, views, import_records, search, trash
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(security.router)
@@ -32,6 +32,7 @@ api_router.include_router(user_access.router)
 api_router.include_router(users.router)
 api_router.include_router(record_types.router)
 api_router.include_router(records.router)
+api_router.include_router(trash.router)
 api_router.include_router(assignments.router)
 api_router.include_router(employees.router)
 api_router.include_router(business_units.router)

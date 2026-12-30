@@ -13,6 +13,7 @@ export default function RecentDropdown() {
   return (
     <Popover
       align="right"
+      title="Recently viewed"
       panelClassName="w-[calc(100vw-2rem)] max-w-sm max-h-[min(28rem,calc(100vh-7rem))] overflow-y-auto p-1.5"
       trigger={
         <Button variant="ghost" size="icon" className="h-9 w-9 text-gray-500" title="Recently viewed" aria-label="Recently viewed">
@@ -20,16 +21,16 @@ export default function RecentDropdown() {
         </Button>
       }
     >
-      {recent.length === 0 ? (
+      {(close) => (recent.length === 0 ? (
         <p className="px-3 py-6 text-center text-xs text-gray-400 leading-relaxed">
           Nothing visited yet.<br />Records and pages you open appear here for one-click access.
         </p>
       ) : (
         <>
           <div className="flex items-center justify-between px-2.5 pt-1 pb-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Recently viewed</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 max-sm:sr-only">Recently viewed</p>
             <button
-              className="text-[11px] text-gray-400 hover:text-red-600 inline-flex items-center gap-1 px-1"
+              className="text-[11px] text-gray-400 max-sm:ml-auto max-sm:text-xs hover:text-red-600 inline-flex items-center gap-1 px-1"
               onClick={() => clearRecent()}
               title="Clear the list"
             >
@@ -46,7 +47,7 @@ export default function RecentDropdown() {
               >
                 <button
                   className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
-                  onClick={() => navigate(item.url)}
+                  onClick={() => { close(); navigate(item.url) }}
                   title={item.label}
                 >
                   <span className="h-8 w-8 rounded-md bg-gray-100 border flex items-center justify-center shrink-0 relative">
@@ -67,7 +68,7 @@ export default function RecentDropdown() {
                   </span>
                 </button>
                 <button
-                  className="p-1.5 rounded text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-600 hover:bg-red-50 shrink-0"
+                  className="p-1.5 rounded text-gray-300 opacity-0 group-hover:opacity-100 max-sm:p-2.5 max-sm:text-gray-400 max-sm:opacity-100 transition-opacity hover:text-red-600 hover:bg-red-50 shrink-0"
                   title="Remove from recent"
                   aria-label={`Remove ${item.label} from recently viewed`}
                   onClick={() => removeRecent(item.url)}
@@ -78,7 +79,7 @@ export default function RecentDropdown() {
             ))}
           </div>
         </>
-      )}
+      ))}
     </Popover>
   )
 }

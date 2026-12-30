@@ -16,6 +16,8 @@ class Document(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     __tablename__ = "documents"
     __table_args__ = (
         legacy_unique("documents"),
+        Index("ix_documents_ws_created", "workspace_id", text("created_at DESC NULLS LAST"), text("id DESC")),
+        Index("ix_documents_ws_trash", "workspace_id", "deleted_at", postgresql_where=text("deleted_at IS NOT NULL")),
         Index("ix_documents_title_trgm", "title", postgresql_using="gin", postgresql_ops={"title": "gin_trgm_ops"}),
     )
 

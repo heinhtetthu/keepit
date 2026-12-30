@@ -193,7 +193,7 @@ twice. See [reminders.md](reminders.md).
 | Service | Used for | Configured in | If missing |
 |---|---|---|---|
 | AI (OpenAI-compatible) | Ask Keepit, document extraction | Settings > AI, else `AI_*` env | Built-in answers only |
-| Resend | Invites, resets, sign-up, billing notices | Settings > Email, else `RESEND_*` env | Email is logged |
+| Resend | Invites, resets, sign-up, billing notices | Invites: Settings > Email. Everything else, and invites without it: console Global settings > Email, else `RESEND_*` env | Email is logged |
 | Telegram | Reminders, asset digest, staff alerts | Per-workspace bots and recipients | In-app notifications only |
 | Microsoft Entra ID | SSO (OIDC with PKCE) | Settings > Single sign-on (Pro) | Password and passkeys |
 | S3-compatible storage | Document files | `STORAGE_BACKEND=s3`, `S3_*` | Local volume |

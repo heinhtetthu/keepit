@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { dropFrom, optimistic } from '@workspace/core'
 import { ArrowUpDown, Columns3, MoreVertical, Save, Search, Star, Trash2, X } from 'lucide-react'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -12,16 +13,28 @@ import { cn } from '@/lib/utils'
 import { apiError } from '@/lib/seats'
 import type { RecordField } from '@/types'
 import type { TableSnapshot, TableState } from './state'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export interface TabDef { id: string; label: string; count?: number | null; tone?: string }
 export interface SortDef { id: string; label: string; kind?: 'text' | 'date' | 'number' }
 export interface ColumnChoice { id: string; label: string; locked?: boolean }
 
+/** Keeps the chosen tab in view when a row of tabs is wider than a phone screen. */
+export function useActiveTabInView(value: string) {
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = row.current
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (el && tab && el.scrollWidth > el.clientWidth) el.scrollTo({ left: tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2 })
+  }, [value])
+  return row
+}
+
 /** Underlined preset tabs with counts, as on record lists. */
 export function TableTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: string; onChange: (id: string) => void }) {
+  const row = useActiveTabInView(value)
   return (
-    <div className="-mx-1 flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b px-1" role="tablist">
+    <div ref={row} className="relative -mx-1 flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b px-1" role="tablist">
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
           className={cn('-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors',
@@ -36,7 +49,7 @@ export function TableTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: st
 
 export function SearchBox({ value, onChange, placeholder = 'Search…' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <div className="relative min-w-[180px] max-w-sm flex-1">
+    <div className="relative min-w-[180px] flex-1 max-sm:basis-full sm:max-w-sm">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
       <Input placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 pl-9 pr-8" />
       {value && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700" onClick={() => onChange('')} aria-label="Clear search"><X className="h-4 w-4" /></button>}
@@ -50,8 +63,8 @@ const dirLabel = (kind: SortDef['kind'], dir: 'asc' | 'desc') =>
 export function SortMenu({ sorts, sort, order, onSort, onOrder }: { sorts: SortDef[]; sort: string; order: 'asc' | 'desc'; onSort: (id: string) => void; onOrder: (o: 'asc' | 'desc') => void }) {
   const cur = sorts.find((x) => x.id === sort) ?? sorts[0]
   return (
-    <Popover align="left" panelClassName="w-64 max-h-96 overflow-y-auto p-1.5" trigger={
-      <Button variant="outline" size="sm" title="Sort"><ArrowUpDown className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Sort: {cur?.label}</span></Button>
+    <Popover title="Sort by" align="left" panelClassName="w-64 max-h-96 overflow-y-auto p-1.5" trigger={
+      <Button variant="outline" size="sm" title="Sort"><ArrowUpDown className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Sort: {cur?.label}</span></Button>
     }>
       {(close) => (
         <>
@@ -75,7 +88,7 @@ export function SortMenu({ sorts, sort, order, onSort, onOrder }: { sorts: SortD
 export function ColumnMenu({ columns, visible, onToggle }: { columns: ColumnChoice[]; visible: string[]; onToggle: (id: string) => void }) {
   return (
     <Popover align="right" panelClassName="w-60 max-h-80 overflow-y-auto p-1.5" trigger={
-      <Button variant="outline" size="sm" title="Choose columns"><Columns3 className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Columns</span></Button>
+      <Button variant="outline" size="sm" title="Choose columns"><Columns3 className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Columns</span></Button>
     }>
       <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Show columns</p>
       {columns.filter((c) => !c.locked).map((c) => (
@@ -105,7 +118,7 @@ export function ViewsMenu({ state }: { state: TableState }) {
     onSuccess: (_d, n) => { qc.invalidateQueries({ queryKey: key }); setSaving(false); setName(''); toast.success(`View “${n}” saved`) },
     onError: (e) => toast.error(apiError(e, 'Could not save the view')),
   })
-  const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/views/${id}`), onSuccess: () => { state.setViewId(null); qc.invalidateQueries({ queryKey: key }) } })
+  const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/views/${id}`), ...optimistic<number>(qc, dropFrom((id) => id, 'saved-views'), (e) => toast.error(apiError(e, 'Could not delete the view'))), onSuccess: () => state.setViewId(null) })
   const apply = (v: SavedViewRow) => {
     const { __tab, __extras, ...filters } = v.filters ?? {}
     const snap: TableSnapshot = { tab: __tab, extras: __extras, filters, sort: v.sort?.field, order: v.sort?.order === 'desc' ? 'desc' : 'asc', columns: v.visible_columns ?? undefined }

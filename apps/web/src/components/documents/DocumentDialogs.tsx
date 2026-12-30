@@ -10,26 +10,28 @@ import { toast } from '@/components/ui/toaster'
 import { EmptyState, Field, useCan, useConfirm } from '@/components/assets/shared'
 import { Fact, Facts, GridCard, Missing, Notes, Pill, Timeline, plural } from '@/components/assets/LogKit'
 import { DiscussionDialog } from '@/components/collab/Discussion'
+import LinkPicker, { type LinkItem } from './LinkPicker'
 import { cn } from '@/lib/utils'
 
 export type EntityRef = { entity_type: 'asset' | 'employee' | 'record' | 'borrow'; entity_id: number }
 
 const MAX_BYTES = 10 * 1024 * 1024
 
-/** Upload one or several files at once, linked to an item when opened from its page. */
+/** Upload one or several files at once. Opened from an item's page, that item is linked already; more can be added. */
 export function UploadDialog({ link, linkLabel, files: dropped, onClose, onUploaded }: { link?: EntityRef; linkLabel?: string; files?: File[]; onClose: () => void; onUploaded?: (d: Document) => void }) {
   const [files, setFiles] = useState<File[]>(dropped ?? [])
   const [titles, setTitles] = useState<Record<string, string>>({})
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [links, setLinks] = useState<LinkItem[]>(link ? [{ ...link, label: linkLabel }] : [])
   const [f, setF] = useState({ category: 'Invoice', tags: '', reference_number: '', expiry_date: '' })
   const m = useAssetMutation((a, file: File) => {
     const form = new FormData()
     form.append('file', file)
     form.append('title', titles[idOf(file)]?.trim() || file.name)
     Object.entries(f).forEach(([k, v]) => { if (v) form.append(k, v) })
-    if (link) form.append('links', JSON.stringify([link]))
+    if (links.length) form.append('links', JSON.stringify(links.map(({ entity_type, entity_id }) => ({ entity_type, entity_id }))))
     return a.documents.upload(form)
   })
   const add = (list: FileList | null) => {
@@ -51,7 +53,7 @@ export function UploadDialog({ link, linkLabel, files: dropped, onClose, onUploa
     setFiles((now) => now.filter((x) => errors[idOf(x)]))
   }
   return (
-    <Modal title={files.length > 1 ? `Upload ${files.length} documents` : 'Upload documents'} subtitle={linkLabel ? `Linked to ${linkLabel}` : undefined} onClose={onClose} footer={<>
+    <Modal title={files.length > 1 ? `Upload ${files.length} documents` : 'Upload documents'} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
       <Button disabled={!files.length || tooBig.length > 0} loading={busy} onClick={() => void upload()}>{!busy && <Upload className="h-4 w-4" />}{busy ? 'Uploading…' : files.length > 1 ? `Upload ${files.length} files` : 'Upload'}</Button>
     </>}>
@@ -84,6 +86,7 @@ export function UploadDialog({ link, linkLabel, files: dropped, onClose, onUploa
           <Field label="Expiry date" hint="Warranties, contracts, licenses: shown in alerts"><Input type="date" value={f.expiry_date} onChange={(e) => setF({ ...f, expiry_date: e.target.value })} /></Field>
           <Field label="Tags" hint="Comma-separated"><Input value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
         </div>
+        <LinkPicker value={links} onChange={setLinks} />
       </div>
     </Modal>
   )
@@ -117,7 +120,7 @@ export function PreviewDialog({ doc, onClose }: { doc: Document; onClose: () => 
         : text !== null ? <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded bg-gray-50 p-3 text-xs">{text}</pre>
         : !url ? <p className="text-sm text-gray-400">Loading preview…</p>
         : doc.mime_type === 'application/pdf' ? <iframe title={doc.title} src={url} className="h-[65vh] w-full rounded border" />
-        : <img src={url} alt={doc.title} className="mx-auto max-h-[65vh] rounded" />}
+        : <img loading="lazy" decoding="async" src={url} alt={doc.title} className="mx-auto max-h-[65vh] rounded" />}
     </Modal>
   )
 }

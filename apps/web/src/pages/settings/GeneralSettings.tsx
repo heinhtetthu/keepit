@@ -50,7 +50,7 @@ export default function GeneralSettings() {
       <Panel icon={Info} title="About" description="Which version of Keepit you are using, and what changed in each release.">
         <div className="flex flex-wrap items-center gap-4">
           <BrandLogo className="h-12 w-12" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 max-sm:basis-[70%]">
             <p className="text-lg font-semibold text-gray-900">Keepit {settings?.version ? `v${settings.version}` : ''}</p>
             <p className="text-xs text-gray-500">
               {settings?.released ? `Released ${fmtDay(settings.released)}` : ''}

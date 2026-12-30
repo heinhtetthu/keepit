@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import type { Api } from './api'
+import { optimistic, type Patch } from './optimistic'
 import type { QueryParams } from './transport'
 import type { CollabEntity, HistoryEntity } from './types'
 
@@ -113,11 +114,13 @@ export function useCurrency() {
   return useQuery({ queryKey: keys.currency, queryFn: api.settings.currency, staleTime: 10 * 60_000 })
 }
 
-/** Mutation that refreshes every asset-related view on success. */
-export function useAssetMutation<V, R>(fn: (api: Api, vars: V) => Promise<R>) {
+/** Mutation that refreshes every asset-related view; `patches` show the result before the server answers. */
+export function useAssetMutation<V, R>(fn: (api: Api, vars: V) => Promise<R>, patches: Patch<V>[] = []) {
   const api = useApi()
+  const qc = useQueryClient()
   const invalidate = useInvalidateAssets()
-  return useMutation({ mutationFn: (vars: V) => fn(api, vars), onSuccess: () => { void invalidate() } })
+  const { onMutate, onError } = optimistic<V>(qc, patches)
+  return useMutation({ mutationFn: (vars: V) => fn(api, vars), onMutate, onError, onSuccess: () => { void invalidate() } })
 }
 
 /** Comments and tasks on one item. */
@@ -142,18 +145,24 @@ export function useTasks(params: QueryParams) {
   return useQuery({ queryKey: ['tasks', params], queryFn: () => api.tasks.list(params), placeholderData: keepPreviousData })
 }
 
+export function useMentions(params: QueryParams) {
+  const api = useApi()
+  return useQuery({ queryKey: ['mentions', params], queryFn: () => api.collab.mentions(params), placeholderData: keepPreviousData, refetchInterval: 60_000 })
+}
+
 export function useTaskCounts(enabled = true) {
   const api = useApi()
   return useQuery({ queryKey: ['tasks', 'counts'], queryFn: api.tasks.counts, refetchInterval: 60_000, enabled })
 }
 
-/** Mutation that refreshes comments, tasks and teams on success. */
-export function useCollabMutation<V, R>(fn: (api: Api, vars: V) => Promise<R>) {
+/** Mutation that refreshes comments, tasks and teams; `patches` show the result before the server answers. */
+export function useCollabMutation<V, R>(fn: (api: Api, vars: V) => Promise<R>, patches: Patch<V>[] = []) {
   const api = useApi()
   const qc = useQueryClient()
+  const { onMutate, onError } = optimistic<V>(qc, patches)
   return useMutation({
-    mutationFn: (vars: V) => fn(api, vars),
-    onSuccess: () => { for (const k of ['discussion', 'tasks', 'teams', 'mention-directory']) void qc.invalidateQueries({ queryKey: [k] }) },
+    mutationFn: (vars: V) => fn(api, vars), onMutate, onError,
+    onSuccess: () => { for (const k of ['discussion', 'tasks', 'mentions', 'inbox', 'teams', 'mention-directory']) void qc.invalidateQueries({ queryKey: [k] }) },
   })
 }
 

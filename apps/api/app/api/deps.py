@@ -35,7 +35,10 @@ async def _api_token_user(request: Request, token: str, db: AsyncSession) -> Use
     now = datetime.now(timezone.utc)
     if row.last_used_at is None or (now - row.last_used_at).total_seconds() > 300:
         row.last_used_at = now
+    if user.support_for_id is not None:
+        raise UnauthorizedException("Invalid API token")
     request.state.session_id = None
+    request.state.session_method = None
     request.state.api_token_id = row.id
     current_actor.set(user.id)
     await set_rls_context(db, user)
@@ -76,7 +79,10 @@ async def get_current_user(
             or session.expires_at <= datetime.now(timezone.utc)
             or session.version != user.session_version):
         raise UnauthorizedException("Session expired or revoked")
+    if user.support_for_id is not None and session.method != "support":
+        raise UnauthorizedException("Session expired or revoked")  # only the console opens support visits
     request.state.session_id = session_id
+    request.state.session_method = session.method
     current_actor.set(user.id)
     if not user.is_active:
         raise ForbiddenException("User account is deactivated")
@@ -130,6 +136,23 @@ def require_permission(permission: str):
             raise ForbiddenException(f"Missing permission: {permission}")
         return user
     return checker
+
+
+def refuse_api_token(request: Request, user: User = Depends(get_current_user)) -> User:
+    """For actions a script must never take on someone's behalf (creating more credentials, the console)."""
+    if getattr(request.state, "api_token_id", None) is not None:
+        raise ForbiddenException("API tokens cannot do this. Sign in to Keepit instead.")
+    return user
+
+
+def require_personal_session(request: Request, user: User = Depends(refuse_api_token)) -> User:
+    """The person proved who they are with their own password or passkey. Microsoft sign-in is
+    run by one company's admins: it opens that company's workspace, never the person's others."""
+    if request.state.session_method not in ("password", "passkey"):
+        from app.core.exceptions import AppException
+        raise AppException("PERSONAL_SIGN_IN_REQUIRED",
+                           "Sign out, then sign in with your Keepit password or passkey to do this.", 403)
+    return user
 
 
 def require_superuser(user: User = Depends(get_current_user)) -> User:
