@@ -340,7 +340,8 @@ async def _renewable(client, h):
     rt = next(t for t in (types if isinstance(types, list) else types["items"]) if t["reminder_field_id"] and any(f["name"] == "Cost" for f in t["fields"]))
     field = {f["name"]: f["id"] for f in rt["fields"]}
     values = [{"field_id": rt["reminder_field_id"], "value": "2027-01-01"}]
-    r = await client.post("/api/v1/records", headers=h, json={"name": "Limits", "record_type_id": rt["id"], "values": values})
+    values += [{"field_id": f["id"], "value": "example"} for f in rt["fields"] if f["required"] and f["id"] != rt["reminder_field_id"]]
+    r = await client.post(f"/api/v1/records/by-type/{rt['id']}", headers=h, json={"name": "Limits", "values": values})
     assert r.status_code == 201, r.text
     return rt, field, values, r.json()["id"]
 
@@ -366,8 +367,9 @@ async def test_free_limit_holds_for_restore_and_duplicate(client, mail, monkeypa
     async def refill(kind):
         if kind == "documents":
             return await upload()
-        body = {"asset_type": "Laptop"} if kind == "assets" else {"name": "Second", "record_type_id": rt["id"], "values": values}
-        r = await client.post(f"/api/v1/{kind}", headers=h, json=body)
+        body = {"asset_type": "Laptop"} if kind == "assets" else {"name": "Second", "values": values}
+        path = "assets" if kind == "assets" else f"records/by-type/{rt['id']}"
+        r = await client.post(f"/api/v1/{path}", headers=h, json=body)
         assert r.status_code == 201, r.text
         return r.json()["id"]
     for kind, old in (("records", record), ("assets", asset), ("documents", doc)):
@@ -382,7 +384,7 @@ async def test_free_limit_holds_for_restore_and_duplicate(client, mail, monkeypa
 async def test_costs_cannot_be_negative(client):
     h = _h(await _login(client, "admin@example.com", "admin12345"))
     rt, field, values, record = await _renewable(client, h)
-    r = await client.post("/api/v1/records", headers=h, json={"name": "Minus", "record_type_id": rt["id"], "values": values + [{"field_id": field["Cost"], "value": -5}]})
+    r = await client.post(f"/api/v1/records/by-type/{rt['id']}", headers=h, json={"name": "Minus", "values": values + [{"field_id": field["Cost"], "value": -5}]})
     assert r.status_code in (400, 422) and "negative" in r.text
     renew = f"/api/v1/records/{record}/renew"
     assert (await client.post(renew, headers=h, json={"new_date": "2028-01-01", "cost": -1})).status_code == 422

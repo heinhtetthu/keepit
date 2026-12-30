@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.17.0 - 2026-12-31
+
+The demo workspace shows the newer features at work.
+
+### Added
+* **Demo data for teamwork:** seven made-up colleagues with different access, four teams, about 75 comments with mentions, 47 tasks (open, in progress, overdue and done), 58 documents as real PDFs (invoices, warranty cards, repair reports, agreements, hand-over forms, policies) linked to assets, employees and records, and a batch of licences added together where bulk add is on. `python -m app.sample_data --add` adds it to a workspace that is already filled, without removing or changing anything in it; a fresh fill and the showcase workspace include it.
+* `--reset` also removes the documents the sample colleagues uploaded, with their files. Documents from anyone else stay.
+
+### Fixed
+* A test now fails when the version changes without `pnpm gen:api`, which used to show up only in CI.
+
 ## 3.16.0 - 2026-12-31
 
 Works properly on phones, puts mentions and tasks in one Inbox, answers clicks at once, links one document to many items, and shows everything deleted in Trash.
@@ -22,6 +33,8 @@ Works properly on phones, puts mentions and tasks in one Inbox, answers clicks a
 * **Trash** (Audit log › Trash) lists deleted assets, documents and borrow entries as well as records, with Restore for each. Restoring a document no longer fails.
 * **Password reset** no longer says "expired" when the password was in fact changed by a double click. An expired, replaced or already used link each says so.
 * The cards under "Add to …" are no longer cut off at the top on hover.
+* Sign in with Microsoft works on servers that have a Keepit staff workspace; it used to say it was not set up.
+* Renewal, seat and record costs can no longer be negative, also in imports.
 
 ### Security
 * **Password reset links** always come from Keepit's own sender, never a workspace's Resend account, whose admins could read them. An invitation link can no longer be used to reset a password, and a reset keeps each workspace's authenticator and removes saved passkeys.
@@ -31,12 +44,6 @@ Works properly on phones, puts mentions and tasks in one Inbox, answers clicks a
 * **Uploads:** profile photos, payment slips, payment QR codes, logos and favicons are checked by their contents, not the type the browser claims.
 * **AI keys:** the server's key is only sent to the server's own provider, and a saved key only to the provider it was entered for. Changing provider asks for a key again.
 * **Limits:** requests sent at the same moment can no longer pass a Free limit together or leave two payments waiting for review. Restoring from Trash and duplicating a record count towards the Free limits. Limits per visitor ignore a forged `X-Forwarded-For`.
-
-### Fixed in sign-in
-* Sign in with Microsoft works on servers that have a Keepit staff workspace; it used to say it was not set up.
-
-### Fixed in costs
-* Renewal, seat and record costs can no longer be negative, also in imports.
 
 ## 3.15.0 - 2026-12-30
 

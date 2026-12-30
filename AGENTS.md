@@ -6,7 +6,7 @@ Keepit is a renewals and IT-asset management app: a FastAPI + PostgreSQL + React
 
 1. **Never commit secrets.** `.env` and `apps/api/.env` are git-ignored; `.env.example` shows the shape.
 2. **Commit only when asked.**
-3. **Version every feature batch:** bump `apps/api/app/core/version.py` and add a matching `## X.Y.Z - YYYY-MM-DD` heading at the top of `CHANGELOG.md` (`tests/test_version.py` checks they match). Settings > General shows it.
+3. **Version every feature batch:** bump `apps/api/app/core/version.py` and add a matching `## X.Y.Z - YYYY-MM-DD` heading at the top of `CHANGELOG.md` then run `pnpm gen:api`, because the generated client carries the version (`tests/test_version.py` checks all three match). Settings > General shows it.
 4. **Keep words true.** Every change updates, in the same batch, whatever describes it: the landing page (`apps/web/src/pages/Landing.tsx`, and new screens or clips in `apps/web/public/landing/` taken from the showcase workspace), `README.md`, the matching `docs/*.md`, guide topics in `app/services/guide.py`, and any UI hint, help text or email that mentions it. Search the repo for old wording before finishing (e.g. a removed feature, a renamed page). Never leave text promising something the app no longer does.
 5. Match existing conventions. Check `package.json` / `requirements.txt` before adding a library.
 6. Migrations are append-only (head: `0026_auth_session_method`). Use `alembic revision --autogenerate` and keep `alembic check` clean.

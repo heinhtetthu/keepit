@@ -5,7 +5,7 @@ audit trail as the app), acting as a sample "IT Helpdesk" user that is made a
 regular Assets editor afterwards. A last pass fills the columns the API never
 sets on its own (import ids from the old apps, employee avatars, seat
 history notes, record-type help text), so every column of every table has data
-to look at, except documents, which need real files.
+to look at. Colleagues, teams, comments, tasks and documents are in app.sample_teamwork.
 
 The data is consistent: every person is a Myanmar name; brands, models and
 specs match real products at realistic prices; serials follow each maker's
@@ -16,6 +16,7 @@ Emails use example.com so nothing can reach a real inbox.
 
 Run inside the backend container:
     python -m app.sample_data            # fill the demo workspace (must have no sample data yet)
+    python -m app.sample_data --add      # add teams, comments, tasks and documents to a filled one; removes nothing
     python -m app.sample_data --reset    # clear the demo workspace's sample data first, then fill it
 """
 import asyncio
@@ -473,11 +474,40 @@ async def main(workspace_id: int | None = None, email_domain: str = "example.com
             return r.json() if r.content else None
 
         ctx = await _fill(call, local, email_domain)
-        await _accounts(call, email_domain)
-        await _discussions(call)
-    await _retire(seeder_id)
     await _finish(ws_id, seeder_id, ctx)
+    await _teamwork(ws_id, seeder_id, email_domain)
     print("done")
+
+
+async def add_teamwork(workspace_id: int) -> None:
+    """Add colleagues, teams, comments, tasks and documents to a filled workspace, leaving everything in it as it is."""
+    from app.db.session import use_workspace
+    from app.sample_teamwork import has_teamwork
+    if await has_teamwork(workspace_id):
+        raise SystemExit("The workspace already has the sample teams. Nothing was added.")
+    async with AsyncSessionLocal() as db:
+        await use_workspace(db, workspace_id)
+        from app.models.employee import Employee
+        if not (await db.execute(select(Employee.id).limit(1))).first():
+            raise SystemExit("The workspace is empty. Run without --add to fill it first.")
+        seeder_id = (await _helper(db, workspace_id)).id
+        await db.commit()
+    await _teamwork(workspace_id, seeder_id, "example.com")
+    print("done")
+
+
+async def _teamwork(ws_id: int, seeder_id: int, email_domain: str) -> None:
+    from app.sample_teamwork import add
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f"http://{_host()}/api/v1", timeout=120) as c:
+            async def request(method: str, url: str, token: str, **kw):
+                r = await c.request(method, url, headers={"Authorization": f"Bearer {token}"}, **kw)
+                if r.status_code >= 400:
+                    raise RuntimeError(f"{method} {url} -> {r.status_code}: {r.text[:300]}")
+                return r.json() if r.content else None
+            await add(ws_id, request, email_domain)
+    finally:
+        await _retire(seeder_id)  # never leave the helper an administrator
 
 
 async def _fill(call, local: str, email_domain: str) -> dict:
@@ -892,46 +922,6 @@ async def _fill(call, local: str, email_domain: str) -> dict:
     return {"types": {s: t["id"] for s, t in types.items()}}
 
 
-async def _accounts(call, email_domain: str) -> None:
-    """A few sign-in accounts for testing roles. They are invited by email (example.com, so nothing is sent anywhere)."""
-    roles = {r["name"]: r["id"] for r in await call("GET", "/users/roles")}
-    existing = {u["username"] for u in (await call("GET", "/users", params={"page_size": 100}))["items"]}
-    for uname, name, role in [("thiri.it", "Thiri Aung", "Assets manager"), ("kyaw.assets", "Kyaw Zin Htet", "Assets editor"),
-                              ("may.records", "May Thu Win", "Records editor"), ("zaw.audit", "Zaw Min Oo", "Records viewer"),
-                              ("su.viewer", "Su Myat Noe", "Assets viewer"), ("aye.finance", "Aye Chan Moe", "Finance reviewer")]:
-        if uname not in existing:
-            await call("POST", "/users", json={"email": f"{uname}@{email_domain}", "name": name, "username": uname, "role_id": roles.get(role)})
-
-
-async def _discussions(call) -> None:
-    """Two teams, and comments and tasks on a few assets and employees."""
-    everyone = (await call("GET", "/users", params={"page_size": 100}))["items"]
-    users = {u["username"]: u["id"] for u in everyone}
-    # The accounts above have not accepted their invitation, and a team needs someone who can sign in to be given work.
-    admins = [u["id"] for u in everyone if u["is_superuser"]]
-    teams = {}
-    for name, desc, members in [("IT support", "Laptops, accounts and repairs", ["thiri.it", "kyaw.assets"]),
-                                ("Purchasing", "Quotes, orders and invoices", ["may.records", "aye.finance"])]:
-        teams[name] = (await call("POST", "/teams", json={"name": name, "description": desc, "member_ids": admins + [users[m] for m in members if m in users]}))["id"]
-    it, buying = f"@[IT support](team:{teams['IT support']})", f"@[Purchasing](team:{teams['Purchasing']})"
-    assets = (await call("GET", "/assets", params={"page_size": 12}))["items"]
-    people = (await call("GET", "/employees"))[:3]
-    soon = lambda days: (TODAY + timedelta(days=days)).isoformat()  # noqa: E731
-    for i, a in enumerate(assets[:8]):
-        await call("POST", "/comments", json={"entity_type": "asset", "entity_id": a["id"], "body": [
-            f"The battery drains in under two hours. {it} please check it before the next hand-over.",
-            f"{buying} do we still have the invoice for this one? The warranty claim needs it.",
-            "Charger and carry bag are in the store room, second shelf."][i % 3]})
-        title, action, team, days = [("Replace the battery", "update", "IT support", 5), ("Add the purchase invoice", "add", "Purchasing", 3),
-                                     ("Check the serial number on the label", "review", "IT support", 9)][i % 3]
-        await call("POST", "/tasks", json={"title": title, "action": action, "entity_type": "asset", "entity_id": a["id"],
-                                           "assignee_team_id": teams[team], "due_date": soon(days + i)})
-    for e in people:
-        await call("POST", "/tasks", json={"title": "Confirm the phone number and business unit", "action": "update", "entity_type": "employee",
-                                           "entity_id": e["id"], "assignee_team_id": teams["IT support"], "due_date": soon(14)})
-    print("teams, comments and tasks done")
-
-
 async def _retire(seeder_id: int) -> None:
     """The helper account stays as an ordinary Assets editor and loses its session."""
     async with AsyncSessionLocal() as db:
@@ -1010,6 +1000,13 @@ async def reset(workspace_id: int) -> None:
     from app.db.session import use_workspace
     async with AsyncSessionLocal() as db:
         await use_workspace(db, workspace_id)
+        # Documents the sample colleagues uploaded, with their files. Anyone else's stay.
+        from app.models.document import Document
+        from app.sample_teamwork import COLLEAGUES
+        docs = list((await db.execute(select(Document).join(User, User.id == Document.uploaded_by).where(User.username.in_([c[0] for c in COLLEAGUES])))).scalars())
+        keys = [d.storage_key for d in docs]
+        for d in docs:
+            await db.delete(d)
         for stmt in [
             "DELETE FROM comments", "DELETE FROM tasks", "DELETE FROM teams",
             "DELETE FROM user_notifications", "DELETE FROM saved_views", "DELETE FROM report_jobs",
@@ -1022,6 +1019,9 @@ async def reset(workspace_id: int) -> None:
         ]:
             await db.execute(text(stmt))
         await db.commit()
+    from app.services.documents.storage import get_storage
+    for key in keys:
+        await get_storage().delete(key)
     print(f"Sample data cleared from workspace {workspace_id}.")
 
 
@@ -1029,6 +1029,8 @@ if __name__ == "__main__":
     from app.models.workspace import DEMO_WORKSPACE_ID
 
     async def _run():
+        if "--add" in sys.argv:
+            return await add_teamwork(DEMO_WORKSPACE_ID)
         if "--reset" in sys.argv:
             await reset(DEMO_WORKSPACE_ID)
         await main(DEMO_WORKSPACE_ID)
