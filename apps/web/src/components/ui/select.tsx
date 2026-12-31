@@ -46,7 +46,7 @@ export interface SelectProps {
  * `<option>` children API, rendered as a searchable dropdown with a properly
  * spaced chevron. Native selects are not used anywhere in the app.
  */
-export function Select({ value, defaultValue, onChange, children, className, disabled, placeholder = 'Select…', 'aria-label': ariaLabel, title }: SelectProps) {
+export function Select({ value, defaultValue, onChange, children, className, disabled, placeholder, 'aria-label': ariaLabel, title }: SelectProps) {
   const options = useMemo(() => collect(children), [children])
   const current = value ?? defaultValue ?? ''
   return (

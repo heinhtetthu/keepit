@@ -27,7 +27,7 @@ from app.models.workspace import Workspace
 
 # What is copied between the rows of one person.
 _MFA = ("mfa_secret", "mfa_recovery_hashes", "mfa_last_step")
-_SHARED = ("hashed_password", *_MFA, "theme")
+_SHARED = ("hashed_password", *_MFA, "theme", "language")
 _SAME = object()
 
 
@@ -122,7 +122,7 @@ async def sync_identity(db: AsyncSession, user: User, *, old_hash: str | None, e
             q = q.where(User.hashed_password == (old_hash or user.hashed_password))
         rows = list((await db.execute(q.with_for_update())).scalars())
         for row in rows:
-            fields = _SHARED if same_mfa(row.mfa_secret, old_mfa) else ("hashed_password", "theme")
+            fields = _SHARED if same_mfa(row.mfa_secret, old_mfa) else ("hashed_password", "theme", "language")
             for field in fields:
                 setattr(row, field, getattr(user, field))
             row.must_change_password = user.must_change_password

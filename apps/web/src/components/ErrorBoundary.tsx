@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 
@@ -27,15 +28,15 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
     return (
       <div className="mx-auto mt-16 max-w-md animate-pop-in rounded-2xl border bg-white p-6 text-center shadow-soft">
         <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><AlertTriangle className="h-5 w-5" /></span>
-        <h1 className="mt-3 text-lg font-semibold text-gray-900">{stale ? 'Keepit was updated' : 'Something went wrong on this page'}</h1>
+        <h1 className="mt-3 text-lg font-semibold text-gray-900">{stale ? tx('nav:keepitWasUpdated') : tx('nav:somethingWentWrongOnThisPage')}</h1>
         <p className="mt-1.5 text-sm text-gray-500">
-          {stale ? 'Reload to get the latest version.' : 'Your data is safe. Reload the page, or go back to the dashboard and try again.'}
+          {stale ? tx('nav:reloadToGetTheLatestVersion') : tx('nav:yourDataIsSafeReloadThe')}
         </p>
         <div className="mt-4 flex justify-center gap-2">
           <button className="press inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => window.location.reload()}>
-            <RotateCcw className="h-4 w-4" />Reload
+            <RotateCcw className="h-4 w-4" />{tx('nav:reload')}
           </button>
-          {!stale && <a className="press rounded-lg border px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" href="/dashboard">Dashboard</a>}
+          {!stale && <a className="press rounded-lg border px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" href="/dashboard">{tx('nav:dashboard')}</a>}
         </div>
       </div>
     )

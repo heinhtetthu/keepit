@@ -1,3 +1,5 @@
+import { tx } from '@/i18n'
+import { writeDate } from '@workspace/core'
 import { ReactNode, useMemo, useState } from 'react'
 import { ChevronDown, Code2, Sparkles, Wrench, Zap, ShieldCheck, Minus } from 'lucide-react'
 import changelog from '../../../../../CHANGELOG.md?raw'
@@ -19,7 +21,7 @@ function parse(md: string): Release[] {
     if (sec) { rel.sections.push({ title: sec[1], items: [] }); continue }
     const item = line.match(/^\s*[-*] (.+)/)
     if (item) {
-      if (!rel.sections.length) rel.sections.push({ title: 'Changes', items: [] })
+      if (!rel.sections.length) rel.sections.push({ title: tx('common:changes'), items: [] })
       rel.sections[rel.sections.length - 1].items.push(item[1])
     } else if (line.trim() && !rel.sections.length) rel.summary += (rel.summary ? ' ' : '') + line.trim()
   }
@@ -33,14 +35,14 @@ function inline(text: string): ReactNode[] {
       : part.startsWith('**') ? <b key={i}>{part.slice(2, -2)}</b> : part)
 }
 
-const fmt = (d: string) => { const t = new Date(`${d}T00:00:00`); return isNaN(t.getTime()) ? d : t.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) }
+const fmt = (d: string) => { const t = new Date(`${d}T00:00:00`); return isNaN(t.getTime()) ? d : writeDate(t, { day: 'numeric', month: 'short', year: 'numeric' }) }
 
 const KINDS: Record<string, { label: string; icon: typeof Sparkles; tone: string }> = {
-  added: { label: 'New', icon: Sparkles, tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  changed: { label: 'Improved', icon: Zap, tone: 'bg-blue-50 text-blue-700 ring-blue-200' },
-  fixed: { label: 'Fixed', icon: Wrench, tone: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  security: { label: 'Security', icon: ShieldCheck, tone: 'bg-violet-50 text-violet-700 ring-violet-200' },
-  removed: { label: 'Removed', icon: Minus, tone: 'bg-gray-100 text-gray-600 ring-gray-200' },
+  added: { label: tx('settings:new'), icon: Sparkles, tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  changed: { label: tx('settings:improved'), icon: Zap, tone: 'bg-blue-50 text-blue-700 ring-blue-200' },
+  fixed: { label: tx('settings:fixed'), icon: Wrench, tone: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  security: { label: tx('settings:security'), icon: ShieldCheck, tone: 'bg-violet-50 text-violet-700 ring-violet-200' },
+  removed: { label: tx('settings:removed'), icon: Minus, tone: 'bg-gray-100 text-gray-600 ring-gray-200' },
 }
 const kindOf = (title: string) => KINDS[title.toLowerCase()] ?? { label: title, icon: Sparkles, tone: 'bg-gray-100 text-gray-700 ring-gray-200' }
 
@@ -70,8 +72,8 @@ function ReleaseCard({ r, current, latest, expanded, onToggle }: { r: Release; c
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-sm font-semibold tabular-nums text-gray-900">v{r.version}</span>
               <span className="text-xs text-gray-400">{fmt(r.date)}</span>
-              {current && <Badge variant="success">You're on this</Badge>}
-              {latest && !current && <Badge variant="secondary">Latest</Badge>}
+              {current && <Badge variant="success">{tx('settings:youreOnThis')}</Badge>}
+              {latest && !current && <Badge variant="secondary">{tx('settings:latest')}</Badge>}
             </div>
             {r.summary && <p className={cn('mt-1 text-sm text-gray-600', !expanded && 'line-clamp-1')}>{inline(r.summary)}</p>}
             {!expanded && groups.length > 0 && (
@@ -93,7 +95,7 @@ function ReleaseCard({ r, current, latest, expanded, onToggle }: { r: Release; c
             {techItems.length > 0 && (
               <div>
                 <button type="button" onClick={() => setTech(!tech)} className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-800">
-                  <Code2 className="h-3.5 w-3.5" />{tech ? 'Hide' : 'Show'} technical notes ({techItems.length})
+                  <Code2 className="h-3.5 w-3.5" />{tech ? tx('settings:hideTechnicalNotesCount', { count: techItems.length }) : tx('settings:showTechnicalNotesCount', { count: techItems.length })}
                 </button>
                 {tech && <ul className="mt-2 space-y-1.5 rounded-lg bg-gray-50 p-3">{techItems.map((it, i) => <Item key={i} text={it} />)}</ul>}
               </div>
@@ -120,7 +122,7 @@ export function ReleaseHistory({ current }: { current?: string }) {
       </ol>
       {releases.length > 6 && (
         <button type="button" className="ml-8 text-sm font-medium text-primary hover:underline" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `Show all ${releases.length} releases`}
+          {all ? tx('settings:showFewer') : tx('settings:showAllCountReleases', { count: releases.length })}
         </button>
       )}
     </div>

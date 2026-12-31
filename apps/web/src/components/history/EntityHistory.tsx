@@ -1,15 +1,16 @@
+import { tx, shown } from '@/i18n'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bot, ChevronDown, History, RotateCcw } from 'lucide-react'
-import { errorMessage, useApi, useEntityHistory, type HistoryChange, type HistoryEntity, type HistoryEntry } from '@workspace/core'
+import { errorMessage, useApi, useEntityHistory, type HistoryChange, type HistoryEntity, type HistoryEntry, writeDateTime, writeRelative } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import Modal from '@/components/ui/modal'
 import Avatar from '@/components/ui/avatar'
 import { toast } from '@/components/ui/toaster'
 import { cn } from '@/lib/utils'
 
-const SUBJECT: Record<HistoryEntity, string> = { asset: 'This asset', record: 'This record', employee: 'This employee' }
+const SUBJECT: Record<HistoryEntity, string> = { asset: tx('logs:thisAsset'), record: tx('logs:thisRecord'), employee: tx('logs:thisEmployee') }
 const SHOWN_CHANGES = 3
 
 /** Query keys refreshed after a restore, so the page around the timeline shows the restored values. */
@@ -20,31 +21,30 @@ const AFTER_RESTORE: Record<HistoryEntity, string[]> = {
 }
 
 function show(value: unknown): string {
-  if (value === null || value === undefined || value === '') return 'empty'
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (Array.isArray(value)) return value.length ? value.map((v) => show(v)).join(', ') : 'empty'
+  if (value === null || value === undefined || value === '') return tx('logs:empty')
+  if (typeof value === 'boolean') return value ? tx('common:yes') : tx('common:no')
+  if (Array.isArray(value)) return value.length ? value.map((v) => show(v)).join(', ') : tx('logs:empty')
   if (typeof value === 'object') {
     const parts = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== null && v !== '')
-    return parts.length ? parts.map(([k, v]) => `${k}: ${show(v)}`).join(', ') : 'empty'
+    return parts.length ? parts.map(([k, v]) => `${k}: ${show(v)}`).join(', ') : tx('logs:empty')
   }
   const text = String(value)
-  return /^\d{4}-\d{2}-\d{2}T/.test(text) ? new Date(text).toLocaleString() : text
+  return /^\d{4}-\d{2}-\d{2}T/.test(text) ? writeDateTime(new Date(text)) : shown(text)
 }
 
 function relative(iso: string): string {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000
-  const fmt = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
   const steps: [number, Intl.RelativeTimeFormatUnit][] = [[60, 'second'], [60, 'minute'], [24, 'hour'], [7, 'day'], [4.35, 'week'], [12, 'month']]
   let value = -diff
   for (const [size, unit] of steps) {
-    if (Math.abs(value) < size) return fmt.format(Math.round(value), unit)
+    if (Math.abs(value) < size) return writeRelative(Math.round(value), unit)
     value /= size
   }
-  return fmt.format(Math.round(value), 'year')
+  return writeRelative(Math.round(value), 'year')
 }
 
 function exact(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return writeDateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function ChangeChip({ change }: { change: HistoryChange }) {
@@ -55,7 +55,7 @@ function ChangeChip({ change }: { change: HistoryChange }) {
     <li className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-md border bg-gray-50 px-2 py-1 text-xs">
       <span className="font-medium text-gray-700">{change.label}:</span>
       {!created && <span className="max-w-[16rem] truncate text-gray-400 line-through" title={before}>{before}</span>}
-      {!created && <ArrowRight className="h-3 w-3 shrink-0 text-gray-400" aria-label="changed to" />}
+      {!created && <ArrowRight className="h-3 w-3 shrink-0 text-gray-400" aria-label={tx('logs:changedTo')} />}
       <span className="max-w-[16rem] truncate text-gray-900" title={after}>{after}</span>
     </li>
   )
@@ -74,7 +74,7 @@ function Entry({ entry, entity, last, canRestore, onRestore }: {
   const [open, setOpen] = useState(false)
   const changes = open ? entry.changes : entry.changes.slice(0, SHOWN_CHANGES)
   const hidden = entry.changes.length - SHOWN_CHANGES
-  const actor = entry.actor_name || (entry.actor_id ? 'A former user' : 'System')
+  const actor = entry.actor_name || (entry.actor_id ? tx('logs:aFormerUser') : tx('logs:system'))
   const href = linkTo(entry)
   const showDetails = entry.details && entry.changes.length === 0
   return (
@@ -93,14 +93,14 @@ function Entry({ entry, entity, last, canRestore, onRestore }: {
           </p>
           {canRestore && entry.restorable && (
             <Button variant="ghost" size="xs" className="press shrink-0" onClick={() => onRestore(entry)}>
-              <RotateCcw className="mr-1 h-3.5 w-3.5" />Restore this version
+              <RotateCcw className="mr-1 h-3.5 w-3.5" />{tx('logs:restoreThisVersion')}
             </Button>
           )}
         </div>
         <p className="text-xs text-gray-500">
           <time dateTime={entry.timestamp} title={exact(entry.timestamp)}>{relative(entry.timestamp)}</time>
           <span className="text-gray-400"> · {exact(entry.timestamp)}</span>
-          {entry.subject && entry.actor_name && <span className="text-gray-400"> · recorded by {entry.actor_name}</span>}
+          {entry.subject && entry.actor_name && <span className="text-gray-400">{' '}{tx('logs:recordedByActorName', { actor_name: entry.actor_name })}</span>}
         </p>
         {showDetails && <p className="mt-1 text-xs text-gray-500">{entry.details}</p>}
         {changes.length > 0 && (
@@ -109,7 +109,7 @@ function Entry({ entry, entity, last, canRestore, onRestore }: {
             {hidden > 0 && (
               <li>
                 <button type="button" onClick={() => setOpen((v) => !v)} className="press inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary-soft">
-                  {open ? 'Show less' : `Show ${hidden} more`}
+                  {open ? tx('logs:showLess') : tx('logs:showHiddenMore', { hidden })}
                   <ChevronDown className={cn('h-3 w-3 transition-transform', open && 'rotate-180')} />
                 </button>
               </li>
@@ -132,32 +132,32 @@ function RestoreDialog({ entity, id, entry, onClose }: { entity: HistoryEntity; 
     enabled: !!entry.audit_id, gcTime: 0, staleTime: 0, retry: false,
   })
   const preview = check.data?.changes ?? null
-  const error = failed || (check.error ? errorMessage(check.error, 'Could not load this version') : '')
+  const error = failed || (check.error ? errorMessage(check.error, tx('logs:couldNotLoadThisVersion')) : '')
   const restore = async () => {
     if (!entry.audit_id) return
     setBusy(true)
     try {
       await api.history.restore(entity, id, entry.audit_id)
       await Promise.all([...AFTER_RESTORE[entity], 'entity-history'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
-      toast.success('Previous version restored')
+      toast.success(tx('logs:previousVersionRestored'))
       onClose()
     } catch (e) {
-      setFailed(errorMessage(e, 'Could not restore this version'))
+      setFailed(errorMessage(e, tx('logs:couldNotRestoreThisVersion')))
     } finally {
       setBusy(false)
     }
   }
   const nothing = preview !== null && preview.length === 0
   return (
-    <Modal title="Restore this version?" subtitle={`Saved ${exact(entry.timestamp)}${entry.actor_name ? ` by ${entry.actor_name}` : ''}`} onClose={onClose}
+    <Modal title={tx('logs:restoreThisVersion2')} subtitle={entry.actor_name ? tx('logs:savedExactByActorName', { exact: exact(entry.timestamp), actor_name: entry.actor_name }) : tx('logs:savedExact', { exact: exact(entry.timestamp) })} onClose={onClose}
       footer={<>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={restore} disabled={busy || !preview || nothing}>{busy ? 'Restoring…' : 'Restore'}</Button>
+        <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+        <Button onClick={restore} disabled={busy || !preview || nothing}>{busy ? tx('logs:restoring') : tx('common:restore')}</Button>
       </>}>
-      <p className="text-sm text-gray-600">These fields go back to how they were right after this change. Everything else stays as it is, and the restore is added to the history.</p>
+      <p className="text-sm text-gray-600">{tx('logs:theseFieldsGoBackToHow')}</p>
       {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {!preview && !error && <p className="mt-4 text-sm text-gray-400">Checking what will change…</p>}
-      {nothing && <p className="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-600">The current values already match this version.</p>}
+      {!preview && !error && <p className="mt-4 text-sm text-gray-400">{tx('logs:checkingWhatWillChange')}</p>}
+      {nothing && <p className="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-600">{tx('logs:theCurrentValuesAlreadyMatchThis')}</p>}
       {preview && preview.length > 0 && (
         <ul className="mt-4 divide-y rounded-lg border">
           {preview.map((c) => (
@@ -165,7 +165,7 @@ function RestoreDialog({ entity, id, entry, onClose }: { entity: HistoryEntity; 
               <span className="truncate font-medium text-gray-700" title={c.label}>{c.label}</span>
               <span className="min-w-0 break-words">
                 <span className="text-gray-400 line-through">{show(c.before)}</span>
-                <ArrowRight className="mx-1.5 inline h-3.5 w-3.5 text-gray-400" aria-label="becomes" />
+                <ArrowRight className="mx-1.5 inline h-3.5 w-3.5 text-gray-400" aria-label={tx('logs:becomes')} />
                 <span className="font-medium text-gray-900">{show(c.after)}</span>
               </span>
             </li>
@@ -192,8 +192,8 @@ export default function EntityHistory({ entity, id, className }: { entity: Histo
   return (
     <section className={cn('rounded-xl border bg-white', className)}>
       {kinds.length > 1 && (
-        <div className="flex flex-wrap gap-1.5 border-b px-4 py-3" role="tablist" aria-label="Filter history">
-          {[{ key: '', label: 'All', count: total }, ...kinds].map((k) => (
+        <div className="flex flex-wrap gap-1.5 border-b px-4 py-3" role="tablist" aria-label={tx('logs:filterHistory')}>
+          {[{ key: '', label: tx('common:all'), count: total }, ...kinds].map((k) => (
             <button key={k.key || 'all'} type="button" role="tab" aria-selected={kind === k.key} onClick={() => setKind(k.key)}
               className={cn('press inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium',
                 kind === k.key ? 'border-primary bg-primary-soft text-primary' : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
@@ -203,9 +203,9 @@ export default function EntityHistory({ entity, id, className }: { entity: Histo
         </div>
       )}
       <div className="px-4 py-4">
-        {query.isLoading ? <p className="py-6 text-center text-sm text-gray-400">Loading history…</p>
-          : query.error ? <p className="py-6 text-center text-sm text-red-600">{errorMessage(query.error, 'Could not load history')}</p>
-          : entries.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">No activity yet.</p>
+        {query.isLoading ? <p className="py-6 text-center text-sm text-gray-400">{tx('logs:loadingHistory')}</p>
+          : query.error ? <p className="py-6 text-center text-sm text-red-600">{errorMessage(query.error, tx('logs:couldNotLoadHistory'))}</p>
+          : entries.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">{tx('logs:noActivityYet')}</p>
           : (
             <ol className="animate-page-in">
               {entries.map((e, i) => (
@@ -216,7 +216,7 @@ export default function EntityHistory({ entity, id, className }: { entity: Histo
         {query.hasNextPage && (
           <div className="mt-4 flex justify-center">
             <Button variant="outline" size="sm" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-              {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
+              {query.isFetchingNextPage ? tx('common:loading') : tx('logs:loadMore')}
             </Button>
           </div>
         )}

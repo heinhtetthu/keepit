@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx, said, locale } from '@/i18n'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -5,7 +7,7 @@ import {
   AlertTriangle, Boxes, Check, ChevronDown, Clock, Download, FileArchive, FileSpreadsheet, FileText, FolderTree, KeyRound, Loader2,
   Lock, RotateCcw, ShieldOff, Trash2, Users, XCircle,
 } from 'lucide-react'
-import { errorMessage } from '@workspace/core'
+import { errorMessage, writeDate, writeDateTime } from '@workspace/core'
 import api from '@/lib/api'
 import { saveFile } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
@@ -25,8 +27,8 @@ export interface Closure {
   retention_days: number; export_days: number
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-export const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+const when = (iso: string) => writeDateTime(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+export const fmtDay = (iso: string) => writeDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' })
 function size(n: number | null) {
   if (!n) return ''
   const units = ['B', 'KB', 'MB', 'GB']
@@ -48,39 +50,39 @@ export function useExports() {
 /* ---------------------------------------------------------------- what the workspace holds */
 
 const HOLDINGS = [
-  { key: 'assets', label: 'Assets', icon: Boxes, to: '/assets' },
-  { key: 'records', label: 'Records', icon: FileText, to: '/records' },
-  { key: 'record_types', label: 'Record types', icon: FolderTree, to: '/record-types' },
-  { key: 'documents', label: 'Documents', icon: FileArchive, to: '/documents' },
-  { key: 'users', label: 'Users', icon: Users, to: '/users' },
+  { key: 'assets', label: tx('common:assets'), icon: Boxes, to: '/assets' },
+  { key: 'records', label: tx('common:records'), icon: FileText, to: '/records' },
+  { key: 'record_types', label: tx('common:recordTypes2'), icon: FolderTree, to: '/record-types' },
+  { key: 'documents', label: tx('common:documents'), icon: FileArchive, to: '/documents' },
+  { key: 'users', label: tx('common:users'), icon: Users, to: '/users' },
 ] as const
 
 function Holdings({ usage, name }: { usage: Record<string, number>; name: string }) {
   return (
     <section className="rounded-xl border bg-white p-4 shadow-soft">
-      <p className="text-xs font-medium uppercase tracking-wider text-gray-400">What {name} holds</p>
+      <p className="text-xs font-medium uppercase tracking-wider text-gray-400">{tx('settings:whatNameHolds', { name })}</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {HOLDINGS.map(({ key, label, icon: Icon, to }) => (
           <Link key={key} to={to} className="card-hover press group rounded-lg border bg-gray-50/60 px-3 py-2.5">
             <span className="flex items-center gap-1.5 text-xs text-gray-500"><Icon className="h-3.5 w-3.5 text-primary" />{label}</span>
-            <span className="mt-1 block text-xl font-semibold tabular-nums text-gray-900">{(usage[key] ?? 0).toLocaleString()}</span>
+            <span className="mt-1 block text-xl font-semibold tabular-nums text-gray-900">{(usage[key] ?? 0).toLocaleString(locale())}</span>
           </Link>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-gray-400">Everything here, with its history and uploaded files, goes into an export.</p>
+      <p className="mt-2 text-[11px] text-gray-400">{tx('settings:everythingHereWithItsHistoryAnd')}</p>
     </section>
   )
 }
 
 /* ---------------------------------------------------------------- export */
 
-const STEPS = ['Requested', 'Building the ZIP', 'Ready to download'] as const
+const STEPS = [tx('settings:requested'), tx('settings:buildingTheZIP'), tx('settings:readyToDownload')] as const
 
 function Progress({ e }: { e: DataExport }) {
   const at = e.status === 'pending' ? 0 : e.status === 'processing' ? 1 : 2
   const failed = e.status === 'failed'
   return (
-    <ol className="flex items-center gap-2" aria-label="Export progress">
+    <ol className="flex items-center gap-2" aria-label={tx('settings:exportProgress')}>
       {STEPS.map((label, i) => {
         const done = !failed && i < at || (e.status === 'ready' && i === 2)
         const current = !failed && i === at && e.status !== 'ready'
@@ -100,15 +102,15 @@ function Progress({ e }: { e: DataExport }) {
 }
 
 const INCLUDED = [
-  { icon: FileSpreadsheet, title: 'Spreadsheets (CSV)', text: 'Assets, employees, every record type, renewals, seat history, documents and your lists. Opens in Excel or Google Sheets.' },
-  { icon: FileText, title: 'Exact data (JSON)', text: 'The same lists with exact values, for moving to another system.' },
-  { icon: FileArchive, title: 'Uploaded files', text: 'Every document file, named by its id and file name.' },
-  { icon: Boxes, title: 'Asset history', text: 'Assignments, repairs, maintenance checks and borrows for each asset.' },
+  { icon: FileSpreadsheet, title: tx('settings:spreadsheetsCSV'), text: tx('settings:assetsEmployeesEveryRecordTypeRenewals') },
+  { icon: FileText, title: tx('settings:exactDataJSON'), text: tx('settings:theSameListsWithExactValues') },
+  { icon: FileArchive, title: tx('settings:uploadedFiles'), text: tx('settings:everyDocumentFileNamedByIts') },
+  { icon: Boxes, title: tx('settings:assetHistory'), text: tx('settings:assignmentsRepairsMaintenanceChecksAndBorrows') },
 ]
 const LEFT_OUT = [
-  { icon: Lock, title: 'Passwords and passkeys', text: 'Nobody can sign in with an export.' },
-  { icon: KeyRound, title: 'API tokens and bot tokens', text: 'Create new ones in the system you move to.' },
-  { icon: ShieldOff, title: 'Secret field values', text: 'Reveal them in Keepit when you need them.' },
+  { icon: Lock, title: tx('settings:passwordsAndPasskeys'), text: tx('settings:nobodyCanSignInWithAn') },
+  { icon: KeyRound, title: tx('settings:apiTokensAndBotTokens'), text: tx('settings:createNewOnesInTheSystem') },
+  { icon: ShieldOff, title: tx('settings:secretFieldValues'), text: tx('settings:revealThemInKeepitWhenYou') },
 ]
 
 function Inside() {
@@ -117,7 +119,7 @@ function Inside() {
   return (
     <div className="rounded-lg border bg-gray-50/60 p-3">
       <div role="tablist" className="inline-flex rounded-lg bg-white p-0.5 text-xs shadow-soft">
-        {([['in', `What's inside`], ['out', 'Left out on purpose']] as const).map(([id, label]) => (
+        {([['in', tx('settings:whatsInside')], ['out', tx('settings:leftOutOnPurpose')]] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={cn('press rounded-md px-3 py-1.5 font-medium transition-colors', tab === id ? 'bg-primary text-white' : 'text-gray-600 hover:text-gray-900')}>
             {label}
@@ -144,7 +146,7 @@ export function ExportPanel({ slug }: { slug: string }) {
   const [showOlder, setShowOlder] = useState(false)
   const start = useMutation({
     mutationFn: () => api.post('/workspace/exports'),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['data-exports'] }); toast.success("Export started. We'll email you when it's ready.") },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['data-exports'] }); toast.success(tx('settings:exportStartedWellEmailYouWhen')) },
     onError: (e) => toast.error(errorMessage(e)),
   })
   const latest = exports[0]
@@ -158,37 +160,36 @@ export function ExportPanel({ slug }: { slug: string }) {
   }
   const exportButton = (
     <Button size="sm" variant={latest?.status === 'ready' ? 'outline' : 'default'} onClick={() => start.mutate()} loading={start.isPending} disabled={working}>
-      <FileArchive className="mr-1.5 h-4 w-4" />{working ? 'Preparing…' : latest ? 'New export' : 'Export all data'}
+      <FileArchive className="mr-1.5 h-4 w-4" />{working ? tx('common:preparing') : latest ? tx('settings:newExport') : tx('settings:exportAllData')}
     </Button>
   )
   return (
-    <Panel icon={FileArchive} title="Export all data" actions={exportButton}
-      description="One ZIP with every asset, employee, record and document. Built in the background; we email you when it is ready.">
+    <Panel icon={FileArchive} title={tx('settings:exportAllData')} actions={exportButton}
+      description={tx('settings:oneZIPWithEveryAssetEmployee')}>
       <div className="space-y-3">
         {isLoading ? <div className="h-24 animate-pulse rounded-lg bg-gray-100" /> : !latest ? (
           <div className="flex flex-col items-center rounded-lg border border-dashed px-4 py-6 text-center">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary"><Download className="h-5 w-5" /></span>
-            <p className="mt-2 text-sm font-medium text-gray-900">No export yet</p>
-            <p className="mt-0.5 max-w-sm text-xs text-gray-500">Take a copy any time: for your own backup, an audit, or before moving to another system.</p>
+            <p className="mt-2 text-sm font-medium text-gray-900">{tx('settings:noExportYet')}</p>
+            <p className="mt-0.5 max-w-sm text-xs text-gray-500">{tx('settings:takeACopyAnyTimeFor')}</p>
           </div>
         ) : (
           <div className={cn('animate-pop-in rounded-lg border p-3', latest.status === 'ready' ? 'border-green-200 bg-green-50/40' : latest.status === 'failed' ? 'border-red-200 bg-red-50/40' : 'bg-white')}>
             <Progress e={latest} />
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1 max-sm:basis-[70%]">
-                <p className="text-sm font-medium text-gray-900">Asked for {when(latest.created_at)}{latest.requested_by_name ? ` by ${latest.requested_by_name}` : ''}</p>
+                <p className="text-sm font-medium text-gray-900">{latest.requested_by_name ? tx('settings:askedForWhenByRequestedBy', { when: when(latest.created_at), requested_by_name: latest.requested_by_name }) : tx('settings:askedForWhen', { when: when(latest.created_at) })}</p>
                 <p className="text-xs text-gray-500">
-                  {latest.status === 'ready' ? `${size(latest.size_bytes)} · downloadable for ${daysLeft(latest.expires_at)} more day${daysLeft(latest.expires_at) === 1 ? '' : 's'}`
-                    : latest.status === 'failed' ? latest.error : 'You can leave this page; it keeps going and we email you.'}
+                  {latest.status === 'ready' ? tx('settings:sizeDownloadableForCountMoreDays', { count: daysLeft(latest.expires_at), size: size(latest.size_bytes) }) : latest.status === 'failed' ? said(latest.error) : tx('settings:youCanLeaveThisPageIt')}
                 </p>
               </div>
               {latest.status === 'ready' && (
-                <Button size="sm" onClick={() => download(latest)} loading={busy === latest.id}><Download className="mr-1.5 h-4 w-4" />Download ZIP</Button>
+                <Button size="sm" onClick={() => download(latest)} loading={busy === latest.id}><Download className="mr-1.5 h-4 w-4" />{tx('settings:downloadZIP')}</Button>
               )}
-              {latest.status === 'failed' && <Button size="sm" variant="outline" onClick={() => start.mutate()} loading={start.isPending}><RotateCcw className="mr-1.5 h-4 w-4" />Try again</Button>}
+              {latest.status === 'failed' && <Button size="sm" variant="outline" onClick={() => start.mutate()} loading={start.isPending}><RotateCcw className="mr-1.5 h-4 w-4" />{tx('settings:tryAgain')}</Button>}
             </div>
             {latest.status === 'ready' && (
-              <div className="mt-2 h-1 overflow-hidden rounded-full bg-green-100" title="Time left to download">
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-green-100" title={tx('settings:timeLeftToDownload')}>
                 <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${Math.min(100, (daysLeft(latest.expires_at) / 7) * 100)}%` }} />
               </div>
             )}
@@ -198,7 +199,7 @@ export function ExportPanel({ slug }: { slug: string }) {
         {older.length > 0 && (
           <div>
             <button onClick={() => setShowOlder((v) => !v)} className="flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-900" aria-expanded={showOlder}>
-              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showOlder && 'rotate-180')} />Earlier exports ({older.length})
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showOlder && 'rotate-180')} />{tx('settings:earlierExportsCount', { count: older.length })}
             </button>
             {showOlder && (
               <ul className="mt-2 animate-page-in divide-y rounded-lg border">
@@ -206,9 +207,9 @@ export function ExportPanel({ slug }: { slug: string }) {
                   <li key={e.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                     <span className="min-w-0 flex-1 max-sm:basis-[70%]">
                       <span className="block text-gray-900">{when(e.created_at)}</span>
-                      <span className="text-xs text-gray-500">{e.status === 'ready' ? `${size(e.size_bytes)} · until ${when(e.expires_at)}` : e.status === 'failed' ? 'Failed' : 'Preparing…'}</span>
+                      <span className="text-xs text-gray-500">{e.status === 'ready' ? tx('settings:sizeUntilWhen', { size: size(e.size_bytes), when: when(e.expires_at) }) : e.status === 'failed' ? tx('common:failed') : tx('common:preparing')}</span>
                     </span>
-                    {e.status === 'ready' && <Button size="sm" variant="ghost" onClick={() => download(e)} loading={busy === e.id}><Download className="h-4 w-4" /><span className="sr-only">Download</span></Button>}
+                    {e.status === 'ready' && <Button size="sm" variant="ghost" onClick={() => download(e)} loading={busy === e.id}><Download className="h-4 w-4" /><span className="sr-only">{tx('common:download')}</span></Button>}
                   </li>
                 ))}
               </ul>
@@ -234,22 +235,22 @@ function CloseDialog({ name, days, onClose }: { name: string; days: number; onCl
   })
   const ready = typed.trim() === name.trim() && password.length > 0
   return (
-    <Modal title={`Close ${name}?`} onClose={onClose} size="sm"
-      footer={<><Button variant="ghost" onClick={onClose}>Keep it</Button>
-        <Button variant="destructive" disabled={!ready} loading={close.isPending} onClick={() => close.mutate()}>Close workspace</Button></>}>
+    <Modal title={tx('settings:closeName', { name })} onClose={onClose} size="sm"
+      footer={<><Button variant="ghost" onClick={onClose}>{tx('common:keepIt')}</Button>
+        <Button variant="destructive" disabled={!ready} loading={close.isPending} onClick={() => close.mutate()}>{tx('settings:closeWorkspace')}</Button></>}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ready) close.mutate() }}>
         <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600">
-          <li>Nobody can use it from now on, and reminders stop.</li>
-          <li>Everything in it is deleted for good after {days} days.</li>
-          <li>Until then you can sign in, reopen it, or download an export.</li>
+          <li>{tx('settings:nobodyCanUseItFromNow')}</li>
+          <li>{tx('settings:everythingInItIsDeletedFor', { days })}</li>
+          <li>{tx('settings:untilThenYouCanSignIn')}</li>
         </ul>
         {error && <Notice>{error}</Notice>}
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-gray-900">Type the workspace name: <b>{name}</b></span>
+          <span className="font-medium text-gray-900"><Rich k="settings:typeTheWorkspaceNameName" v={{ name }} c={{ b: <b /> }} /></span>
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-gray-900">Your password</span>
+          <span className="font-medium text-gray-900">{tx('settings:yourPassword')}</span>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
         <button type="submit" hidden />
@@ -260,9 +261,9 @@ function CloseDialog({ name, days, onClose }: { name: string; days: number; onCl
 
 function Timeline({ days }: { days: number }) {
   const steps = [
-    { icon: Lock, title: 'Closed today', text: 'Nobody can use it; reminders and emails stop.' },
-    { icon: Clock, title: `Next ${days} days`, text: 'Sign in to reopen it or download an export.' },
-    { icon: Trash2, title: `Day ${days}`, text: 'Everything is deleted for good.' },
+    { icon: Lock, title: tx('settings:closedToday'), text: tx('settings:nobodyCanUseItRemindersAnd') },
+    { icon: Clock, title: tx('settings:nextDaysDays', { days }), text: tx('settings:signInToReopenItOr') },
+    { icon: Trash2, title: tx('settings:dayDays', { days }), text: tx('settings:everythingIsDeletedForGood') },
   ]
   return (
     <ol className="grid gap-2 sm:grid-cols-3">
@@ -287,14 +288,14 @@ export default function YourDataSettings() {
     <div className="space-y-4">
       <Holdings usage={plan.usage} name={plan.workspace.name} />
       <ExportPanel slug={plan.workspace.slug} />
-      <Panel icon={Trash2} title="Danger zone: close workspace" className="border-red-200"
-        description={`Closes ${plan.workspace.name} for everyone at once. This is what happens next:`}
-        actions={plan.is_demo ? undefined : <Button size="sm" variant="destructive" onClick={() => setConfirming(true)}>Close workspace</Button>}>
+      <Panel icon={Trash2} title={tx('settings:dangerZoneCloseWorkspace')} className="border-red-200"
+        description={tx('settings:closesNameForEveryoneAtOnce', { name: plan.workspace.name })}
+        actions={plan.is_demo ? undefined : <Button size="sm" variant="destructive" onClick={() => setConfirming(true)}>{tx('settings:closeWorkspace')}</Button>}>
         <div className="space-y-3">
           <Timeline days={days} />
           <p className="flex items-start gap-2 text-xs leading-relaxed text-gray-500">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-            {plan.is_demo ? 'The demo workspace cannot be closed.' : 'Export your data first if you may need it later. Keepit Pro time already paid for is not refunded.'}
+            {plan.is_demo ? tx('settings:theDemoWorkspaceCannotBeClosed') : tx('settings:exportYourDataFirstIfYou')}
           </p>
         </div>
       </Panel>

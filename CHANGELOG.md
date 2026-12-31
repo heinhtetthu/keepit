@@ -1,5 +1,78 @@
 # Changelog
 
+## 3.28.0 - 2027-01-01
+
+The front page shows Keepit's languages.
+
+### Added
+* **Languages** on the front page: switch the same screen between English and Burmese, and read what follows a person's language and what stays in English.
+* A question about languages under *Questions* on the front page.
+
+### Changed
+* The front page says that a person's language, like their light or dark theme, follows them to every workspace.
+
+## 3.27.0 - 2027-01-01
+
+Emails, the bell, Telegram messages, the guide and the assistant speak Burmese too.
+
+### Added
+* **Emails** (sign-up, invitations, password reset, billing, exports, closing a workspace) arrive in the reader's own language, and their links open Keepit in that language.
+* **Workspace language** in Settings > General: the language of Telegram messages, and of invitations to people who are new to Keepit. Existing workspaces stay in English until an admin changes it; a workspace created in Burmese starts in Burmese.
+* **Telegram:** the standard renewal message and the daily asset digest in the workspace language. Messages you wrote yourself are sent exactly as you wrote them.
+* **The bell** shows its notifications in your language, older ones included.
+* **The guide** in Burmese, all topics.
+* **The assistant** understands questions in Burmese and answers in Burmese, with or without AI.
+
+PDF and CSV files, the release notes, the front page, the legal pages and everything for Keepit staff stay in English.
+
+### Fixed
+* In the assistant's answers about assets, names are links to the asset, and dates stay on one line.
+* The guide described a few buttons by their old names (Views, My downloads, Show archived, New chat).
+
+## 3.26.0 - 2027-01-01
+
+Keepit is available in Burmese. Pick it under Settings > Appearance > Language, or at the bottom of the sign-in page.
+
+### Added
+* **Burmese (မြန်မာ)** for the whole app: settings, users and roles, record types, reports, notifications, activity log, trash, imports, sign-in, sign-up, invitations and password reset join the everyday pages. The choice is yours alone and follows you to every workspace.
+* Language choice on the sign-in, sign-up, invitation and password pages. The one you pick there is saved to your account when you sign in.
+* Error messages, system checks, activity descriptions, access explanations and report headings from the server are shown in Burmese too.
+
+Still in English for now: the guide's topics, emails, Telegram messages, the assistant's answers, PDF and CSV files, and the release notes. The front page, terms, privacy policy and the Keepit staff console stay in English.
+
+### Fixed
+* The example on the sign-in page counted more automatic renewals than there were renewals.
+* Settings > Spec values lists field names as "Screen Size", not "screenSize".
+* On a record type card, the edit and delete buttons no longer slide out of a narrow card.
+
+## 3.25.0 - 2026-12-31
+
+The everyday pages are ready in Burmese. The language choice stays hidden until the remaining pages (settings, users, reports, sign-in) are translated too.
+
+### Added
+* Burmese for the menus, Home, search, Inbox and tasks, assets, IT logs, documents, employees, shared accounts, records, renewals and reminders, with their tables, filters and forms. Technical terms such as Asset, License, Warranty and Workspace stay in English, and nothing people typed is changed.
+* Dates are written in Burmese (31 ဒီဇင်ဘာ 2026) in every browser, with the digits 1, 2, 3.
+
+### Changed
+* The expiry column in record lists is wider, so the date is no longer cut short.
+
+### Fixed
+* On phones, the title and the numbers at the top of Reminders are no longer cut short.
+* A reminder one day ahead is called "1 day before", not "1 days before".
+
+## 3.24.0 - 2026-12-31
+
+Burmese text looks right everywhere, and the groundwork for using Keepit in other languages.
+
+### Added
+* **Burmese font:** Burmese names and notes use the same clear font on every device, at a weight that matches the English next to them.
+* Groundwork for more languages: each person's language is saved on their account and is the same in every workspace. Keepit is still in English; the choice appears in Settings once a translation is complete.
+* API: `PUT /users/me/preferences` accepts `language` and changes only what is sent; `GET /auth/me` returns it.
+
+### Fixed
+* **PDF reports and receipts** print Burmese properly instead of black boxes. Long Burmese text wraps between syllables.
+* Marks above and below Burmese letters are no longer shaved off where a name is cut short with "…".
+
 ## 3.23.1 - 2026-12-31
 
 ### Changed

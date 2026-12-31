@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PRODUCT_NAME } from '@/lib/branding'
+import { useEnglishPage } from '@/i18n/useEnglishPage'
 import { BackToTop, DotNav, Footer, Nav } from '@/components/landing/Chrome'
 import { Faq } from '@/components/landing/Faq'
 import { Features } from '@/components/landing/Features'
 import { HowItWorks } from '@/components/landing/HowItWorks'
 import { ZoomContext } from '@/components/landing/hooks'
+import { Languages } from '@/components/landing/Languages'
 import { Lightbox, Section } from '@/components/landing/kit'
 import { Pricing } from '@/components/landing/Pricing'
 import { Clips, Cta, Hero, PainPoints, Spotlight } from '@/components/landing/Showcase'
@@ -13,6 +15,7 @@ import { Tour } from '@/components/landing/Tour'
 /** The public front page (signed out at /): what Keepit is, what it costs, and how to start.
  *  Sections live in components/landing; their order and titles are SECTIONS in landing/hooks.ts. */
 export default function Landing() {
+  useEnglishPage()
   useEffect(() => { document.title = `${PRODUCT_NAME}: IT assets and renewals for your company` }, [])
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null)
   const open = useCallback((src: string, alt: string) => setZoom({ src, alt }), [])
@@ -38,6 +41,8 @@ export default function Landing() {
           <Spotlight id="renewals" flip clip="renewals" eyebrow="Renewals" title="No renewal slips through"
             text="Licenses, subscriptions, domains and contracts on one timeline, with what is overdue, due this week and due this month."
             points={['Telegram reminders (Pro), as many days ahead as you like', 'Auto-renewing items are marked, so nobody chases them', 'Renew in one click; the history keeps every term']} />
+
+          <Languages />
 
           <Section tight id="features" eyebrow="Features" title="More than a list of things" className="bg-gray-50"
             intro="Built for the IT, admin and finance people who look after a company’s things, instead of spreadsheets, sticky notes and calendar reminders.">

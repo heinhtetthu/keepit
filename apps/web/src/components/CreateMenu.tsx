@@ -1,3 +1,5 @@
+import { tx } from '@/i18n'
+import Rich from '@/i18n/Rich'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,7 +21,7 @@ import type { RecordType } from '../types'
 
 export const useCreateMenu = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({ open: false, setOpen: (open) => set({ open }) }))
 
-type Action = { key: string; group: 'Records' | 'Assets' | 'People & documents'; title: string; hint: string; icon: ReactNode; run: () => void }
+type Action = { key: string; group: string; title: string; hint: string; icon: ReactNode; run: () => void }
 type Pending = { kind: 'record'; type: RecordType } | { kind: 'asset' | 'borrow' | 'employee' | 'shared' | 'upload' | 'task' } | { kind: 'repair' | 'maintenance' }
 
 /** The create menu. Opens with C anywhere in the app (outside text fields), the dashboard's Create button, or the mobile + button. */
@@ -46,43 +48,43 @@ export default function CreateMenu({ enabled = true }: { enabled?: boolean }) {
     const go = (p: Pending) => () => { setOpen(false); setPending(p) }
     const list: Action[] = []
     const canInType = useAuthStore.getState().canInType
-    if (has('record.create')) for (const t of types.filter((x) => canInType('record.create', x.id))) list.push({ key: `rt-${t.id}`, group: 'Records', title: t.name, hint: t.description || `New ${t.name.toLowerCase()} record`, icon: <TypeIcon icon={t.icon} className="h-[18px] w-[18px]" />, run: go({ kind: 'record', type: t }) })
-    if (has('asset.create')) list.push({ key: 'asset', group: 'Assets', title: 'Asset', hint: 'Laptop, monitor, phone…', icon: <Laptop className="h-[18px] w-[18px]" />, run: go({ kind: 'asset' }) })
+    if (has('record.create')) for (const t of types.filter((x) => canInType('record.create', x.id))) list.push({ key: `rt-${t.id}`, group: tx('common:records'), title: t.name, hint: t.description || tx('nav:newNameRecord', { name: t.name.toLowerCase() }), icon: <TypeIcon icon={t.icon} className="h-[18px] w-[18px]" />, run: go({ kind: 'record', type: t }) })
+    if (has('asset.create')) list.push({ key: 'asset', group: tx('common:assets'), title: tx('common:asset'), hint: tx('nav:laptopMonitorPhone'), icon: <Laptop className="h-[18px] w-[18px]" />, run: go({ kind: 'asset' }) })
     if (has('itlog.manage')) {
-      list.push({ key: 'borrow', group: 'Assets', title: 'Lend an item', hint: 'Record a borrow with a due date', icon: <Handshake className="h-[18px] w-[18px]" />, run: go({ kind: 'borrow' }) })
-      list.push({ key: 'repair', group: 'Assets', title: 'Log a repair', hint: 'Issue, vendor and cost', icon: <Wrench className="h-[18px] w-[18px]" />, run: go({ kind: 'repair' }) })
-      list.push({ key: 'maint', group: 'Assets', title: 'Log maintenance', hint: 'Checklist for a device', icon: <ClipboardCheck className="h-[18px] w-[18px]" />, run: go({ kind: 'maintenance' }) })
+      list.push({ key: 'borrow', group: tx('common:assets'), title: tx('nav:lendAnItem'), hint: tx('nav:recordABorrowWithADue'), icon: <Handshake className="h-[18px] w-[18px]" />, run: go({ kind: 'borrow' }) })
+      list.push({ key: 'repair', group: tx('common:assets'), title: tx('common:logARepair'), hint: tx('nav:issueVendorAndCost'), icon: <Wrench className="h-[18px] w-[18px]" />, run: go({ kind: 'repair' }) })
+      list.push({ key: 'maint', group: tx('common:assets'), title: tx('common:logMaintenance'), hint: tx('nav:checklistForADevice'), icon: <ClipboardCheck className="h-[18px] w-[18px]" />, run: go({ kind: 'maintenance' }) })
     }
-    if (has('asset.edit')) list.push({ key: 'assign', group: 'Assets', title: 'Assign assets', hint: 'Equip a new hire in one go', icon: <ArrowLeftRight className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=assign') } })
-    list.push({ key: 'task', group: 'People & documents', title: 'Task', hint: 'Ask a person or team to do something', icon: <ListTodo className="h-[18px] w-[18px]" />, run: go({ kind: 'task' }) })
-    if (has('employee.manage')) list.push({ key: 'emp', group: 'People & documents', title: 'Employee', hint: 'Add someone to the directory', icon: <UserPlus className="h-[18px] w-[18px]" />, run: go({ kind: 'employee' }) })
-    if (has('employee.manage')) list.push({ key: 'shared', group: 'People & documents', title: 'Shared account', hint: 'hr@, finance@ and other generic accounts', icon: <AtSign className="h-[18px] w-[18px]" />, run: go({ kind: 'shared' }) })
-    if (has('document.upload')) list.push({ key: 'doc', group: 'People & documents', title: 'Upload documents', hint: 'Invoices, warranties, contracts…', icon: <FileUp className="h-[18px] w-[18px]" />, run: go({ kind: 'upload' }) })
-    if (has('asset.edit') || has('record.edit')) list.push({ key: 'off', group: 'People & documents', title: 'Offboard someone', hint: 'Return assets, release seats', icon: <UserMinus className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=offboard') } })
+    if (has('asset.edit')) list.push({ key: 'assign', group: tx('common:assets'), title: tx('nav:assignAssets'), hint: tx('nav:equipANewHireInOne'), icon: <ArrowLeftRight className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=assign') } })
+    list.push({ key: 'task', group: tx('nav:peopleDocuments'), title: tx('nav:task'), hint: tx('nav:askAPersonOrTeamTo'), icon: <ListTodo className="h-[18px] w-[18px]" />, run: go({ kind: 'task' }) })
+    if (has('employee.manage')) list.push({ key: 'emp', group: tx('nav:peopleDocuments'), title: tx('common:employee'), hint: tx('nav:addSomeoneToTheDirectory'), icon: <UserPlus className="h-[18px] w-[18px]" />, run: go({ kind: 'employee' }) })
+    if (has('employee.manage')) list.push({ key: 'shared', group: tx('nav:peopleDocuments'), title: tx('common:sharedAccount'), hint: tx('nav:hrFinanceAndOtherGenericAccounts'), icon: <AtSign className="h-[18px] w-[18px]" />, run: go({ kind: 'shared' }) })
+    if (has('document.upload')) list.push({ key: 'doc', group: tx('nav:peopleDocuments'), title: tx('common:uploadDocuments'), hint: tx('nav:invoicesWarrantiesContracts'), icon: <FileUp className="h-[18px] w-[18px]" />, run: go({ kind: 'upload' }) })
+    if (has('asset.edit') || has('record.edit')) list.push({ key: 'off', group: tx('nav:peopleDocuments'), title: tx('nav:offboardSomeone'), hint: tx('nav:returnAssetsReleaseSeats'), icon: <UserMinus className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=offboard') } })
     return list
   }, [types, has, navigate, setOpen])
 
   const needle = q.trim().toLowerCase()
   const shown = actions.filter((a) => !needle || `${a.title} ${a.hint} ${a.group}`.toLowerCase().includes(needle))
-  const groups = (['Records', 'Assets', 'People & documents'] as const).map((g) => ({ g, items: shown.filter((a) => a.group === g) })).filter((x) => x.items.length)
+  const groups = ([tx('common:records'), tx('common:assets'), tx('nav:peopleDocuments')] as const).map((g) => ({ g, items: shown.filter((a) => a.group === g) })).filter((x) => x.items.length)
   const close = () => { setOpen(false); setQ('') }
 
   return (
     <>
       {open && (
-        <Modal size="xl" title="Create" subtitle={<>Pick what you want to add.<span className="max-sm:sr-only"> Tip: press <kbd className="rounded border px-1 text-[11px]">C</kbd> anywhere.</span></>} onClose={close}>
+        <Modal size="xl" title={tx('nav:create')} subtitle={<><Rich k="nav:pickWhatYouWantToAdd" c={{ s: <span className="max-sm:sr-only" />, kbd: <kbd className="rounded border px-1 text-[11px]" /> }} /></>} onClose={close}>
           <div className="relative mb-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: laptop, license, repair…"
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('nav:searchLaptopLicenseRepair')}
               onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { e.preventDefault(); shown[0].run() } }}
               className="h-11 w-full rounded-xl border border-input bg-gray-50 pl-9 pr-3 text-sm text-gray-900 outline-none transition focus:border-primary focus:bg-white focus:shadow-glow" />
           </div>
-          {!groups.length && <p className="py-8 text-center text-sm text-gray-500">Nothing to create matches “{q}”.</p>}
+          {!groups.length && <p className="py-8 text-center text-sm text-gray-500">{tx('nav:nothingToCreateMatchesValue', { value: q })}</p>}
           <div className={cn('grid gap-5', groups.length >= 3 ? 'md:grid-cols-3' : groups.length === 2 ? 'md:grid-cols-2' : '')}>
             {groups.map(({ g, items }) => (
-              <section key={g}>
+              <section key={g} className="min-w-0">
                 <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{g}</h3>
-                <div className="grid gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5">
                   {items.map((a, i) => (
                     <button key={a.key} onClick={a.run} style={{ animationDelay: `${i * 25}ms` }}
                       className="press group flex animate-page-in items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left hover:border-gray-200 hover:bg-gray-50 focus-visible:border-primary focus-visible:outline-none [animation-fill-mode:both]">

@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { dropFrom, optimistic } from '@workspace/core'
@@ -47,24 +48,24 @@ export function TableTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: st
   )
 }
 
-export function SearchBox({ value, onChange, placeholder = 'Search…' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function SearchBox({ value, onChange, placeholder = tx('common:search2') }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <div className="relative min-w-[180px] flex-1 max-sm:basis-full sm:max-w-sm">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
       <Input placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 pl-9 pr-8" />
-      {value && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700" onClick={() => onChange('')} aria-label="Clear search"><X className="h-4 w-4" /></button>}
+      {value && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700" onClick={() => onChange('')} aria-label={tx('common:clearSearch')}><X className="h-4 w-4" /></button>}
     </div>
   )
 }
 
 const dirLabel = (kind: SortDef['kind'], dir: 'asc' | 'desc') =>
-  kind === 'date' ? (dir === 'asc' ? 'Oldest first' : 'Newest first') : kind === 'number' ? (dir === 'asc' ? 'Low → high' : 'High → low') : (dir === 'asc' ? 'A → Z' : 'Z → A')
+  kind === 'date' ? (dir === 'asc' ? tx('table:oldestFirst') : tx('table:newestFirst')) : kind === 'number' ? (dir === 'asc' ? tx('common:lowHigh') : tx('common:highLow')) : (dir === 'asc' ? 'A → Z' : 'Z → A')
 
 export function SortMenu({ sorts, sort, order, onSort, onOrder }: { sorts: SortDef[]; sort: string; order: 'asc' | 'desc'; onSort: (id: string) => void; onOrder: (o: 'asc' | 'desc') => void }) {
   const cur = sorts.find((x) => x.id === sort) ?? sorts[0]
   return (
-    <Popover title="Sort by" align="left" panelClassName="w-64 max-h-96 overflow-y-auto p-1.5" trigger={
-      <Button variant="outline" size="sm" title="Sort"><ArrowUpDown className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Sort: {cur?.label}</span></Button>
+    <Popover title={tx('table:sortBy')} align="left" panelClassName="w-64 max-h-96 overflow-y-auto p-1.5" trigger={
+      <Button variant="outline" size="sm" title={tx('common:sort')}><ArrowUpDown className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('table:sortLabel', { label: cur?.label })}</span></Button>
     }>
       {(close) => (
         <>
@@ -88,9 +89,9 @@ export function SortMenu({ sorts, sort, order, onSort, onOrder }: { sorts: SortD
 export function ColumnMenu({ columns, visible, onToggle }: { columns: ColumnChoice[]; visible: string[]; onToggle: (id: string) => void }) {
   return (
     <Popover align="right" panelClassName="w-60 max-h-80 overflow-y-auto p-1.5" trigger={
-      <Button variant="outline" size="sm" title="Choose columns"><Columns3 className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Columns</span></Button>
+      <Button variant="outline" size="sm" title={tx('common:chooseColumns')}><Columns3 className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('common:columns')}</span></Button>
     }>
-      <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Show columns</p>
+      <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{tx('common:showColumns')}</p>
       {columns.filter((c) => !c.locked).map((c) => (
         <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-gray-50">
           <input type="checkbox" className="h-4 w-4 accent-primary" checked={visible.includes(c.id)} onChange={() => onToggle(c.id)} />
@@ -115,10 +116,10 @@ export function ViewsMenu({ state }: { state: TableState }) {
       const s = state.snapshot()
       return api.post('/views', { name: n, scope: state.key, filters: { ...s.filters, __tab: s.tab, __extras: s.extras }, sort: { field: s.sort, order: s.order }, visible_columns: s.columns })
     },
-    onSuccess: (_d, n) => { qc.invalidateQueries({ queryKey: key }); setSaving(false); setName(''); toast.success(`View “${n}” saved`) },
-    onError: (e) => toast.error(apiError(e, 'Could not save the view')),
+    onSuccess: (_d, n) => { qc.invalidateQueries({ queryKey: key }); setSaving(false); setName(''); toast.success(tx('table:viewCountSaved', { count: n })) },
+    onError: (e) => toast.error(apiError(e, tx('table:couldNotSaveTheView'))),
   })
-  const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/views/${id}`), ...optimistic<number>(qc, dropFrom((id) => id, 'saved-views'), (e) => toast.error(apiError(e, 'Could not delete the view'))), onSuccess: () => state.setViewId(null) })
+  const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/views/${id}`), ...optimistic<number>(qc, dropFrom((id) => id, 'saved-views'), (e) => toast.error(apiError(e, tx('common:couldNotDeleteTheView')))), onSuccess: () => state.setViewId(null) })
   const apply = (v: SavedViewRow) => {
     const { __tab, __extras, ...filters } = v.filters ?? {}
     const snap: TableSnapshot = { tab: __tab, extras: __extras, filters, sort: v.sort?.field, order: v.sort?.order === 'desc' ? 'desc' : 'asc', columns: v.visible_columns ?? undefined }
@@ -129,7 +130,7 @@ export function ViewsMenu({ state }: { state: TableState }) {
     <>
       <Popover align="right" panelClassName="w-72 max-h-96 overflow-y-auto p-1.5" trigger={
         <Button variant="outline" size="sm" className={cn(active && 'border-primary/50 text-primary')}>
-          <Star className={cn('h-3.5 w-3.5 sm:mr-1.5', active && 'fill-current')} /><span className="hidden max-w-[140px] truncate sm:inline">{active?.name || 'Views'}</span>
+          <Star className={cn('h-3.5 w-3.5 sm:mr-1.5', active && 'fill-current')} /><span className="hidden max-w-[140px] truncate sm:inline">{active?.name || tx('common:views')}</span>
         </Button>
       }>
         {(close) => (
@@ -137,24 +138,24 @@ export function ViewsMenu({ state }: { state: TableState }) {
             {views.map((v) => (
               <div key={v.id} className={cn('flex items-center rounded-md hover:bg-gray-50', active?.id === v.id && 'bg-primary/5')}>
                 <button className="flex-1 truncate px-2.5 py-2 text-left text-sm" onClick={() => { apply(v); close() }}>{v.name}</button>
-                <button className="p-1.5 text-gray-300 hover:text-red-600" aria-label={`Delete view ${v.name}`} onClick={() => remove.mutate(v.id)}><Trash2 className="h-3.5 w-3.5" /></button>
+                <button className="p-1.5 text-gray-300 hover:text-red-600" aria-label={tx('common:deleteViewName', { name: v.name })} onClick={() => remove.mutate(v.id)}><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
             {views.length > 0 && <div className="my-1 h-px bg-gray-100" />}
-            <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-gray-50" onClick={() => { setSaving(true); close() }}><Save className="h-3.5 w-3.5" /> Save current view…</button>
-            <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-gray-50" onClick={() => { state.saveAsDefault(); toast.success('This view now opens by default'); close() }}>
-              <Star className="h-3.5 w-3.5" /> Open this view by default
+            <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-gray-50" onClick={() => { setSaving(true); close() }}><Save className="h-3.5 w-3.5" />{' '}{tx('common:saveCurrentView')}</button>
+            <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-gray-50" onClick={() => { state.saveAsDefault(); toast.success(tx('common:thisViewNowOpensByDefault')); close() }}>
+              <Star className="h-3.5 w-3.5" />{' '}{tx('common:openThisViewByDefault')}
             </button>
           </>
         )}
       </Popover>
       {saving && (
-        <Modal title="Save view" size="sm" onClose={() => setSaving(false)} footer={<>
-          <Button variant="outline" onClick={() => setSaving(false)}>Cancel</Button>
-          <Button disabled={!name.trim() || save.isPending} loading={save.isPending} onClick={() => save.mutate(name.trim())}>Save</Button>
+        <Modal title={tx('common:saveView')} size="sm" onClose={() => setSaving(false)} footer={<>
+          <Button variant="outline" onClick={() => setSaving(false)}>{tx('common:cancel')}</Button>
+          <Button disabled={!name.trim() || save.isPending} loading={save.isPending} onClick={() => save.mutate(name.trim())}>{tx('common:save')}</Button>
         </>}>
-          <Input autoFocus placeholder="e.g. My team" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) save.mutate(name.trim()) }} />
-          <p className="mt-2 text-xs text-gray-400">Saves the tab, filters, sort and columns. Only you can see it.</p>
+          <Input autoFocus placeholder={tx('table:eGMyTeam')} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) save.mutate(name.trim()) }} />
+          <p className="mt-2 text-xs text-gray-400">{tx('common:savesTheTabFiltersSortAnd')}</p>
         </Modal>
       )}
     </>
@@ -164,7 +165,7 @@ export function ViewsMenu({ state }: { state: TableState }) {
 /** "⋮" menu of on/off switches (Show archived, Show trash…). */
 export function MoreMenu({ toggles, children }: { toggles?: { id: string; label: string; value: boolean; onChange: (v: boolean) => void }[]; children?: ReactNode }) {
   return (
-    <Popover align="right" panelClassName="w-56 p-2" trigger={<Button variant="outline" size="sm" aria-label="More options"><MoreVertical className="h-3.5 w-3.5" /></Button>}>
+    <Popover align="right" panelClassName="w-56 p-2" trigger={<Button variant="outline" size="sm" aria-label={tx('common:moreOptions')}><MoreVertical className="h-3.5 w-3.5" /></Button>}>
       {toggles?.map((t) => (
         <label key={t.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1.5 text-sm hover:bg-gray-50">
           <input type="checkbox" className="h-4 w-4 accent-primary" checked={t.value} onChange={(e) => t.onChange(e.target.checked)} />{t.label}

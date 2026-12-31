@@ -1,5 +1,6 @@
 import { ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 const phone = () => window.matchMedia('(max-width: 639px)')
@@ -13,6 +14,7 @@ export function useIsPhone() {
 export default function BottomSheet({ title, label, action, onClose, children, className }: {
   title?: ReactNode; label?: string; action?: ReactNode; onClose: () => void; children: ReactNode; className?: string
 }) {
+  const { t } = useTranslation()
   const panel = useRef<HTMLDivElement>(null)
   const [closing, setClosing] = useState(false)
   const [drag, setDrag] = useState(0)
@@ -41,7 +43,7 @@ export default function BottomSheet({ title, label, action, onClose, children, c
   return createPortal(
     <div data-sheet className={cn('fixed inset-0 z-[92] flex items-end justify-center bg-gray-950/50 dark:bg-black/60', closing ? 'opacity-0 transition-opacity duration-150' : 'animate-fade-in')}
       onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) close() }}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : 'Menu')} tabIndex={-1}
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : t('menu'))} tabIndex={-1}
         style={closing ? { transform: 'translateY(100%)' } : drag ? { transform: `translateY(${drag}px)` } : undefined}
         className={cn('flex max-h-[82dvh] w-full max-w-xl flex-col rounded-t-3xl border-t bg-white shadow-pop outline-none', from.current === null && 'transition-transform duration-150', !closing && 'animate-sheet-in', className)}>
         <div className="shrink-0 touch-none select-none px-5 pb-2 pt-2.5"

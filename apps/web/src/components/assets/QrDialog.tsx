@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import Modal from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
@@ -30,8 +31,8 @@ export default function QrDialog({ id, label, onClose }: { id: number; label: st
     w.print()
   }
   return (
-    <Modal size="sm" title="QR label" subtitle={label} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Close</Button><Button disabled={!svg} onClick={print}>Print</Button></>}>
-      <div className="mx-auto w-56" aria-label={`QR code linking to ${url}`} dangerouslySetInnerHTML={{ __html: svg }} />
+    <Modal size="sm" title={tx('assets:qrLabel')} subtitle={label} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>{tx('common:close2')}</Button><Button disabled={!svg} onClick={print}>{tx('assets:print')}</Button></>}>
+      <div className="mx-auto w-56" aria-label={tx('assets:qrCodeLinkingToUrl', { url })} dangerouslySetInnerHTML={{ __html: svg }} />
       <p className="mt-2 break-all text-center text-xs text-gray-500">{url}</p>
     </Modal>
   )

@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useState } from 'react'
 import { Check, Search } from 'lucide-react'
 import {
@@ -46,7 +47,7 @@ export default function IconPicker({ value, onChange, disabled }: Props) {
             <span className="text-gray-700">{value}</span>
           </>
         ) : (
-          <span className="text-gray-400">Choose an icon...</span>
+          <span className="text-gray-400">{tx('table:chooseAnIcon')}</span>
         )}
       </button>
 
@@ -57,7 +58,7 @@ export default function IconPicker({ value, onChange, disabled }: Props) {
             <input
               autoFocus
               className="w-full text-sm outline-none"
-              placeholder="Search icons..."
+              placeholder={tx('table:searchIcons')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -80,7 +81,7 @@ export default function IconPicker({ value, onChange, disabled }: Props) {
               )
             })}
             {filtered.length === 0 && (
-              <p className="col-span-6 px-2 py-3 text-center text-sm text-gray-400">No icons match</p>
+              <p className="col-span-6 px-2 py-3 text-center text-sm text-gray-400">{tx('table:noIconsMatch')}</p>
             )}
           </div>
         </div>

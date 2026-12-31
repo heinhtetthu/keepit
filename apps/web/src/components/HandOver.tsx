@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { AtSign } from 'lucide-react'
 import { useEmployees } from '@workspace/core'
 import { Field } from '@/components/assets/shared'
@@ -16,18 +17,18 @@ export default function HandOver({ accounts, leaving, value, onChange, canManage
       <div className="flex items-start gap-2.5 text-sm text-amber-900">
         <AtSign className="mt-0.5 h-4 w-4 shrink-0" />
         <div className="min-w-0 space-y-0.5">
-          <p className="font-medium">Responsible for {accounts.length} shared account{accounts.length === 1 ? '' : 's'}</p>
-          {alone.length > 0 && <p className="break-words text-xs">Nobody else looks after {alone.map((a) => `${a.name} (${a.email})`).join(', ')}.</p>}
-          {shared.map((a) => <p key={a.id} className="break-words text-xs">{a.name} ({a.email}) is also looked after by {a.others.join(', ')}.</p>)}
+          <p className="font-medium">{tx('assets:responsibleForCountSharedAccounts', { count: accounts.length })}</p>
+          {alone.length > 0 && <p className="break-words text-xs">{tx('assets:nobodyElseLooksAfterValue', { value: alone.map((a) => `${a.name} (${a.email})`).join(', ') })}</p>}
+          {shared.map((a) => <p key={a.id} className="break-words text-xs">{tx('assets:nameEmailIsAlsoLookedAfter', { name: a.name, email: a.email, others: a.others.join(', ') })}</p>)}
         </div>
       </div>
       {canManage ? (
-        <Field label={alone.length ? 'Who takes over?' : 'Who takes over? (optional)'}
-          hint={value ? 'Takes this person\'s place on every account above. Others stay.' : alone.length ? 'Without someone, accounts nobody else looks after show under Nobody responsible.' : 'The others keep looking after them.'}>
-          <Combobox value={value ? String(value) : null} onChange={(v) => onChange(v ? Number(v) : null)} placeholder="Choose an employee…" searchPlaceholder="Search by name or email…"
+        <Field label={alone.length ? tx('assets:whoTakesOver') : tx('assets:whoTakesOverOptional')}
+          hint={value ? tx('assets:takesThisPersonsPlaceOnEvery') : alone.length ? tx('assets:withoutSomeoneAccountsNobodyElseLooks') : tx('assets:theOthersKeepLookingAfterThem')}>
+          <Combobox value={value ? String(value) : null} onChange={(v) => onChange(v ? Number(v) : null)} placeholder={tx('assets:chooseAnEmployee')} searchPlaceholder={tx('assets:searchByNameOrEmail')}
             options={people.filter((p) => p.id !== leaving).map((p) => ({ value: String(p.id), label: p.name, sublabel: p.title || undefined, keywords: p.email ?? '' }))} />
         </Field>
-      ) : <p className="text-xs text-amber-900">Ask someone who manages employees to choose who takes over.</p>}
+      ) : <p className="text-xs text-amber-900">{tx('assets:askSomeoneWhoManagesEmployeesTo')}</p>}
     </div>
   )
 }

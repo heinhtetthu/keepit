@@ -1,3 +1,5 @@
+import { tx } from '@/i18n'
+import { writeDate } from '@workspace/core'
 import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { useAuthStore } from '@/store/auth'
@@ -22,13 +24,13 @@ export interface BillingOverview {
 }
 
 export const money = (amount: number, currency = 'MMK') => `${currency} ${amount.toLocaleString('en-US')}`
-export const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+export const day = (iso: string | null | undefined) => (iso ? writeDate(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 export const STATUS_BADGE: Record<PaymentStatus, { label: string; variant: 'warning' | 'success' | 'destructive' | 'secondary' }> = {
-  pending: { label: 'Waiting for review', variant: 'warning' },
-  approved: { label: 'Approved', variant: 'success' },
-  rejected: { label: 'Not accepted', variant: 'destructive' },
-  cancelled: { label: 'Cancelled', variant: 'secondary' },
+  pending: { label: tx('billing:waitingForReview'), variant: 'warning' },
+  approved: { label: tx('billing:approved'), variant: 'success' },
+  rejected: { label: tx('billing:notAccepted'), variant: 'destructive' },
+  cancelled: { label: tx('billing:cancelled'), variant: 'secondary' },
 }
 
 /** Price, payment methods and this workspace's payments (GET /billing). */

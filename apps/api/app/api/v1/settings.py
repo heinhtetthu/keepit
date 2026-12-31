@@ -8,10 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_permission, get_current_user
 from app.services.clock import app_today
 from datetime import timedelta
+from typing import Literal
 from app.core.config import get_settings
 from app.db.session import current_workspace_id, get_db
 from app.models.settings import SystemSetting
 from app.services.audit import log_audit
+from app.services.texts import SETTING, workspace_language
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -36,6 +38,7 @@ DEFAULT_TIMEZONES = [
 class AppSettings(BaseModel):
     app_name: str
     timezone: str
+    language: str = "en"  # of Telegram messages and invitations
     telegram_configured: bool
     frontend_url: str | None = None
     version: str = ""
@@ -45,6 +48,7 @@ class AppSettings(BaseModel):
 class SettingsUpdate(BaseModel):
     app_name: str | None = Field(default=None, min_length=1, max_length=100)
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    language: Literal["en", "my"] | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -72,6 +76,7 @@ async def _read_settings(db: AsyncSession) -> AppSettings:
     return AppSettings(
         app_name=await _read_setting(db, "app_name", s.APP_NAME),
         timezone=await _read_setting(db, "timezone", s.TIMEZONE),
+        language=await workspace_language(db),
         telegram_configured=configured_bots is not None,
         frontend_url=s.FRONTEND_URL,
         version=VERSION,
@@ -91,7 +96,7 @@ async def update_app_settings(
     actor=Depends(require_permission("settings.edit")),
 ):
     db.sync_session.info.pop("zones", None)  # app/services/clock.py
-    for key, value in (("app_name", data.app_name), ("timezone", data.timezone)):
+    for key, value in (("app_name", data.app_name), ("timezone", data.timezone), (SETTING, data.language)):
         if value:
             row = (await db.execute(select(SystemSetting).where(
                 SystemSetting.workspace_id == current_workspace_id(db), SystemSetting.key == key))).scalar_one_or_none()

@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
@@ -6,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
 import { enterSession } from '@/lib/workspaces'
+import { keepLanguage } from '@/store/language'
 
 interface Invitation { email: string; name: string; workspace_name: string; existing_account: boolean; mfa: boolean }
 
@@ -22,22 +25,23 @@ export default function AcceptInvite() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (!token) { setLoadError('This link is missing its token. Open the link from the email again.'); return }
+    if (!token) { setLoadError(tx('account:thisLinkIsMissingItsToken')); return }
     api.get(`/auth/invitations/${encodeURIComponent(token)}`)
       .then((r) => setInvite(r.data))
-      .catch((err) => setLoadError(err?.response?.data?.error?.message || 'This invitation link is invalid or has expired.'))
+      .catch((err) => setLoadError(err?.response?.data?.error?.message || tx('account:thisInvitationLinkIsInvalidOr')))
   }, [token])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!invite?.existing_account && password !== confirm) return setError('Passwords do not match')
+    if (!invite?.existing_account && password !== confirm) return setError(tx('account:passwordsDoNotMatch'))
     setBusy(true)
     try {
       const r = await api.post('/auth/invitations/accept', { token, password, otp: otp || undefined })
+      if (!invite?.existing_account) keepLanguage()
       await enterSession(r.data.access_token)
     } catch (err: any) {
-      setError(err?.response?.data?.error?.message || 'Could not accept the invitation')
+      setError(err?.response?.data?.error?.message || tx('account:couldNotAcceptTheInvitation'))
       setBusy(false)
     }
   }
@@ -45,40 +49,40 @@ export default function AcceptInvite() {
   return (
     <AuthLayout>
       <div>
-        <AuthHeading title="Accept your invitation"
-          subtitle={invite ? <>Join <span className="font-medium text-gray-900">{invite.workspace_name}</span> as {invite.email}</> : undefined} />
+        <AuthHeading title={tx('account:acceptYourInvitation')}
+          subtitle={invite ? <><Rich k="account:joinWorkspaceNameAsEmail" v={{ workspace_name: invite.workspace_name, email: invite.email }} c={{ s: <span className="font-medium text-gray-900" /> }} /></> : undefined} />
       </div>
       <div>
         {loadError ? (
           <div className="space-y-3">
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{loadError}</p>
-            <p className="text-sm"><Link className="text-primary hover:underline" to="/login">Go to sign in</Link></p>
+            <p className="text-sm"><Link className="text-primary hover:underline" to="/login">{tx('account:goToSignIn')}</Link></p>
           </div>
-        ) : !invite ? <p className="text-sm text-gray-500">Loading…</p> : (
+        ) : !invite ? <p className="text-sm text-gray-500">{tx('common:loading')}</p> : (
           <form className="space-y-4" onSubmit={submit}>
             {error && <p className="animate-pop-in rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             {invite.existing_account ? (<>
               <p className="flex items-start gap-2 rounded-lg bg-primary-soft p-3 text-sm text-gray-700">
                 <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                You already use Keepit with this email. Confirm your password to add {invite.workspace_name} to your workspaces; you can switch between them from your account menu.
+                {tx('account:youAlreadyUseKeepitWithThis', { workspace_name: invite.workspace_name })}
               </p>
-              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Your Keepit password</span>
+              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">{tx('account:yourKeepitPassword')}</span>
                 <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
               </label>
               {invite.mfa && (
-                <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Authenticator or recovery code</span>
+                <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">{tx('account:authenticatorOrRecoveryCode')}</span>
                   <Input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" required />
                 </label>
               )}
-              <Button className="w-full" disabled={busy}>{busy ? 'Joining…' : `Join ${invite.workspace_name}`}</Button>
-              <p className="text-center text-xs text-gray-500">Forgot it? <Link className="text-primary hover:underline" to="/login">Reset your password</Link> from the sign-in page, then open this link again.</p>
+              <Button className="w-full" disabled={busy}>{busy ? tx('account:joining') : tx('account:joinWorkspaceName', { workspace_name: invite.workspace_name })}</Button>
+              <p className="text-center text-xs text-gray-500"><Rich k="account:forgotItResetYourPasswordFrom" c={{ a: <Link className="text-primary hover:underline" to="/login" /> }} /></p>
             </>) : (<>
-              <p className="text-sm text-gray-600">Choose a password. You will sign in with {invite.email}.</p>
-              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Password</span>
-                <Input type="password" autoComplete="new-password" placeholder="10 or more characters" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus /></label>
-              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">Repeat password</span>
+              <p className="text-sm text-gray-600">{tx('account:chooseAPasswordYouWillSign', { email: invite.email })}</p>
+              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">{tx('account:password')}</span>
+                <Input type="password" autoComplete="new-password" placeholder={tx('account:n10OrMoreCharacters')} minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus /></label>
+              <label className="block space-y-2"><span className="block text-sm font-medium text-gray-800">{tx('account:repeatPassword')}</span>
                 <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></label>
-              <Button className="w-full" disabled={busy}>{busy ? 'Joining…' : 'Join workspace'}</Button>
+              <Button className="w-full" disabled={busy}>{busy ? tx('account:joining') : tx('account:joinWorkspace')}</Button>
             </>)}
           </form>
         )}

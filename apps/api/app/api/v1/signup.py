@@ -1,4 +1,6 @@
 """Self-service sign-up (public). See app/services/signup.py."""
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,10 +26,13 @@ class SignupIn(BaseModel):
     accept_terms: bool
     # The "Last updated" date of the terms shown on the form; stale tabs are asked to reload.
     terms_version: str | None = Field(default=None, max_length=20)
+    # The language the page is read in: the email is written in it.
+    language: Literal["en", "my"] = "en"
 
 
 class ConfirmIn(BaseModel):
     token: str = Field(min_length=20, max_length=200)
+    language: Literal["en", "my"] = "en"
 
 
 @router.post("")
@@ -43,7 +48,7 @@ async def signup(data: SignupIn, request: Request, db: AsyncSession = DB):
     await limit(db, f"signup-ip:{client_ip(request)}", maximum=10, seconds=3600)
     await limit(db, f"signup-email:{data.email.lower()}", maximum=3, seconds=3600)
     await signup_service.start_signup(db, email=data.email, name=data.name, company_name=data.company_name, password=data.password,
-                                      terms_version=LEGAL_VERSION)
+                                      terms_version=LEGAL_VERSION, language=data.language)
     return {"message": f"Check {data.email} for a link to confirm your email and create your workspace."}
 
 
@@ -52,7 +57,7 @@ async def confirm(data: ConfirmIn, request: Request, response: Response, db: Asy
     """Open the emailed link: creates the workspace and signs its owner in."""
     _check_origin(request)
     await limit(db, f"signup-confirm-ip:{client_ip(request)}", maximum=30)
-    user = await signup_service.confirm_signup(db, data.token)
+    user = await signup_service.confirm_signup(db, data.token, data.language)
     tokens = await auth_service.start_session(db, user, "sign-up")
     _set_refresh_cookie(response, tokens["refresh_token"])
     if request.headers.get("x-renewly-client") == "browser":

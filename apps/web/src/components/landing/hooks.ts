@@ -21,6 +21,7 @@ export const SECTIONS = [
   { id: 'tour', label: 'Tour', menu: true },
   { id: 'search', label: 'Search', menu: false },
   { id: 'renewals', label: 'Renewals', menu: false },
+  { id: 'languages', label: 'Languages', menu: false },
   { id: 'features', label: 'Features', menu: true },
   { id: 'clips', label: 'In action', menu: false },
   { id: 'how', label: 'How it works', menu: true },

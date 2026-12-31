@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { userKey } from '@/store/auth'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -67,42 +68,42 @@ export default function Renewals() {
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><BellRing className="h-5 w-5 text-gray-600" /></div>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">Renewals &amp; Reminders</h1>
-            <p className="truncate text-sm text-gray-500">See what renews next and choose when Telegram reminds your team.</p>
+            <h1 className="text-xl sm:truncate font-semibold tracking-tight text-gray-900 sm:text-2xl">{tx('renewals:renewalsReminders')}</h1>
+            <p className="truncate text-sm text-gray-500">{tx('renewals:seeWhatRenewsNextAndChoose')}</p>
           </div>
         </div>
       </div>
 
       {canSeeRecords && (
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          <Stat icon={TriangleAlert} label="Overdue" value={s?.overdue} tone="red" hint="Past the renewal date" onClick={() => pickTab('overdue')} active={section === 'upcoming' && t.tab === 'overdue'} />
-          <Stat icon={AlarmClock} label="Due this week" value={s?.week} tone="amber" hint="Next 7 days" onClick={() => pickTab('week')} active={section === 'upcoming' && t.tab === 'week'} />
-          <Stat icon={CalendarRange} label="Due in 30 days" value={s?.month} tone="sky" hint="Including this week" onClick={() => pickTab('month')} active={section === 'upcoming' && t.tab === 'month'} />
-          <Stat icon={Repeat} label="Auto-renew on" value={s?.auto_renew_on} tone="emerald" hint={`Of ${(upcoming.data?.items.length ?? 0)} listed`} onClick={() => pickTab('auto')} active={section === 'upcoming' && t.tab === 'auto'} />
+          <Stat icon={TriangleAlert} label={tx('common:overdue')} value={s?.overdue} tone="red" hint={tx('renewals:pastTheRenewalDate')} onClick={() => pickTab('overdue')} active={section === 'upcoming' && t.tab === 'overdue'} />
+          <Stat icon={AlarmClock} label={tx('renewals:dueThisWeek2')} value={s?.week} tone="amber" hint={tx('common:next7Days')} onClick={() => pickTab('week')} active={section === 'upcoming' && t.tab === 'week'} />
+          <Stat icon={CalendarRange} label={tx('renewals:dueIn30Days')} value={s?.month} tone="sky" hint={tx('renewals:includingThisWeek')} onClick={() => pickTab('month')} active={section === 'upcoming' && t.tab === 'month'} />
+          <Stat icon={Repeat} label={tx('common:autoRenewOn')} value={s?.auto_renew_on} tone="emerald" hint={tx('renewals:ofCountListed', { count: upcoming.data?.items.length ?? 0 })} onClick={() => pickTab('auto')} active={section === 'upcoming' && t.tab === 'auto'} />
         </div>
       )}
 
-      <div className="-mx-1 flex gap-1 border-b px-1" role="tablist">
-        {canSeeRecords && <SectionTab active={section === 'upcoming'} onClick={() => go({ tab: 'upcoming' })} icon={CalendarRange} label="Upcoming" count={upcoming.data ? upcoming.data.summary.window + upcoming.data.summary.overdue : undefined} />}
-        <SectionTab active={section === 'rules'} onClick={() => go({ tab: 'rules' })} icon={ListChecks} label="Rules & messages" count={rules ? activeRules : undefined} />
+      <div className="-mx-1 flex gap-1 shrink-0 overflow-x-auto overflow-y-hidden border-b px-1" role="tablist">
+        {canSeeRecords && <SectionTab active={section === 'upcoming'} onClick={() => go({ tab: 'upcoming' })} icon={CalendarRange} label={tx('renewals:upcoming')} count={upcoming.data ? upcoming.data.summary.window + upcoming.data.summary.overdue : undefined} />}
+        <SectionTab active={section === 'rules'} onClick={() => go({ tab: 'rules' })} icon={ListChecks} label={tx('renewals:rulesMessages')} count={rules ? activeRules : undefined} />
       </div>
 
       {section === 'upcoming' ? (
         <UpcomingRenewals state={t} data={upcoming.data} loading={upcoming.isLoading} fetching={upcoming.isFetching}
-          error={upcoming.error ? apiError(upcoming.error, 'Could not load upcoming renewals.') : null}
+          error={upcoming.error ? apiError(upcoming.error, tx('renewals:couldNotLoadUpcomingRenewals')) : null}
           windowDays={windowDays} onWindow={setWindow} recordTypes={types} canRenew={hasPermission('record.edit')}
           onRules={(id) => go({ tab: 'rules', type: id })}
           onRenewed={() => { qc.invalidateQueries({ queryKey: ['renewals-upcoming'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }) }} />
       ) : rulesLoading || typesLoading ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-gray-100" />)}</div>
       ) : rulesError ? (
-        <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">Could not load reminder rules.</div>
+        <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{tx('renewals:couldNotLoadReminderRules')}</div>
       ) : !selected ? (
-        <div className="rounded-xl border bg-white"><EmptyRows icon={<ListChecks className="h-9 w-9" />} title="No record types yet" hint="Create a record type with a renewal or expiry date, then set up its reminders here." /></div>
+        <div className="rounded-xl border bg-white"><EmptyRows icon={<ListChecks className="h-9 w-9" />} title={tx('renewals:noRecordTypesYet')} hint={tx('renewals:createARecordTypeWithA')} /></div>
       ) : (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
           {/* Type picker: chips on phones, a list on wide screens */}
-          <nav aria-label="Record types" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+          <nav aria-label={tx('renewals:recordTypes')} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
             {types.map((rt) => {
               const list = rulesByType.get(rt.id) || []
               const on = list.filter((r) => r.active).length
@@ -114,8 +115,8 @@ export default function Renewals() {
                   <TypeIcon icon={rt.icon} className={cn('h-4 w-4 shrink-0', active ? 'text-primary' : 'text-gray-400')} />
                   <span className="min-w-0 flex-1 truncate font-medium">{rt.name}</span>
                   {!rt.reminder_field_id
-                    ? <span className="rounded-full bg-amber-50 px-1.5 text-[10px] font-medium text-amber-700">Set up</span>
-                    : <span className={cn('rounded-full px-1.5 text-[11px] font-semibold tabular-nums', on ? 'bg-primary/10 text-primary' : 'bg-gray-100 text-gray-400')} title={`${on} active of ${list.length}`}>{on}</span>}
+                    ? <span className="rounded-full bg-amber-50 px-1.5 text-[10px] font-medium text-amber-700">{tx('renewals:setUp')}</span>
+                    : <span className={cn('rounded-full px-1.5 text-[11px] font-semibold tabular-nums', on ? 'bg-primary/10 text-primary' : 'bg-gray-100 text-gray-400')} title={tx('renewals:onActiveOfCount', { on, count: list.length })}>{on}</span>}
                 </button>
               )
             })}
@@ -139,7 +140,7 @@ function Stat({ icon: Icon, label, value, hint, tone, onClick, active }: {
       className={cn('card-hover press flex min-w-0 items-center gap-3 rounded-xl border bg-white p-3 text-left sm:p-4', active && 'border-primary/50 ring-2 ring-primary/15')}>
       <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10', TONES[tone])}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
       <span className="min-w-0">
-        <span className="block truncate text-xs font-medium text-gray-500">{label}</span>
+        <span className="block text-xs font-medium text-gray-500 sm:truncate">{label}</span>
         <span className="block text-xl font-semibold tabular-nums text-gray-900 animate-pop-in sm:text-2xl" key={value ?? 'x'}>{value ?? '-'}</span>
         <span className="hidden truncate text-[11px] text-gray-400 sm:block">{hint}</span>
       </span>

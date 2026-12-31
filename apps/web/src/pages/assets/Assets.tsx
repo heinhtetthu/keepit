@@ -1,3 +1,5 @@
+import { tx, shown, shownOptions, locale } from '@/i18n'
+import Rich from '@/i18n/Rich'
 import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -31,24 +33,24 @@ import type { FilterState } from '@/components/FilterBar'
 type Tab = 'all' | 'assigned' | 'available' | 'borrowed' | 'repair_needed' | 'in_repair' | 'warranty' | 'replace' | 'written_off'
 type Counts = NonNullable<ReturnType<typeof useAssetTabCounts>['data']>
 const TABS: { id: Tab; label: string; count: keyof Counts; tone?: string; params: Record<string, string> }[] = [
-  { id: 'all', label: 'All', count: 'total', params: {} },
-  { id: 'assigned', label: 'In use', count: 'assigned', params: { assignment_status: 'Assigned' } },
-  { id: 'available', label: 'Available', count: 'available', params: { assignment_status: 'Unassigned', condition_status: 'Operational' } },
-  { id: 'borrowed', label: 'Borrowed', count: 'borrowed', params: { assignment_status: 'Borrowed' } },
-  { id: 'repair_needed', label: 'Repair needed', count: 'repair_needed', tone: 'text-orange-700', params: { condition_status: 'Repair Needed' } },
-  { id: 'in_repair', label: 'In repair', count: 'in_repair', tone: 'text-amber-700', params: { condition_status: 'In Repair' } },
-  { id: 'warranty', label: 'Warranty ending', count: 'warranty_expiring', tone: 'text-amber-700', params: { warranty: 'expiring' } },
-  { id: 'replace', label: 'Replace soon', count: 'replacement_due', tone: 'text-amber-700', params: { lifecycle: 'due,soon' } },
-  { id: 'written_off', label: 'Written-off', count: 'written_off', params: { condition_status: 'Written-Off' } },
+  { id: 'all', label: tx('common:all'), count: 'total', params: {} },
+  { id: 'assigned', label: tx('assets:inUse'), count: 'assigned', params: { assignment_status: 'Assigned' } },
+  { id: 'available', label: tx('assets:available'), count: 'available', params: { assignment_status: 'Unassigned', condition_status: 'Operational' } },
+  { id: 'borrowed', label: tx('common:borrowed'), count: 'borrowed', params: { assignment_status: 'Borrowed' } },
+  { id: 'repair_needed', label: tx('assets:repairNeeded'), count: 'repair_needed', tone: 'text-orange-700', params: { condition_status: 'Repair Needed' } },
+  { id: 'in_repair', label: tx('assets:inRepair'), count: 'in_repair', tone: 'text-amber-700', params: { condition_status: 'In Repair' } },
+  { id: 'warranty', label: tx('assets:warrantyEnding'), count: 'warranty_expiring', tone: 'text-amber-700', params: { warranty: 'expiring' } },
+  { id: 'replace', label: tx('assets:replaceSoon'), count: 'replacement_due', tone: 'text-amber-700', params: { lifecycle: 'due,soon' } },
+  { id: 'written_off', label: tx('assets:writtenOff'), count: 'written_off', params: { condition_status: 'Written-Off' } },
 ]
-const WARRANTY = [{ value: 'active', label: 'Active' }, { value: 'expiring', label: 'Ending in 90 days' }, { value: 'expired', label: 'Expired' }, { value: 'none', label: 'No warranty' }]
+const WARRANTY = [{ value: 'active', label: tx('common:active') }, { value: 'expiring', label: tx('assets:endingIn90Days') }, { value: 'expired', label: tx('common:expired') }, { value: 'none', label: tx('assets:noWarranty') }]
 
 /** Logs an asset can be filtered and sorted by the length of. */
 const HISTORY = [
-  { id: 'assignments', label: 'Times assigned', help: 'Everyone who had it, the current holder included.' },
-  { id: 'repairs', label: 'Repairs', help: 'Entries in the repair log.' },
-  { id: 'maintenance', label: 'Maintenance checks', help: 'Entries in the maintenance log.' },
-  { id: 'borrows', label: 'Times lent', help: 'Entries in the borrow log.' },
+  { id: 'assignments', label: tx('assets:timesAssigned'), help: tx('assets:everyoneWhoHadItTheCurrent') },
+  { id: 'repairs', label: tx('common:repairs'), help: tx('assets:entriesInTheRepairLog') },
+  { id: 'maintenance', label: tx('common:maintenanceChecks'), help: tx('assets:entriesInTheMaintenanceLog') },
+  { id: 'borrows', label: tx('common:timesLent'), help: tx('assets:entriesInTheBorrowLog') },
 ] as const
 
 /** Panel filters → asset API parameters. */
@@ -72,51 +74,51 @@ function specParams(f: FilterState): string | undefined {
   return Object.keys(out).length ? JSON.stringify(out) : undefined
 }
 
-const STAGES = [{ value: 'due', label: 'Due for replacement' }, { value: 'soon', label: 'Replace within 6 months' }, { value: 'in_service', label: 'In service' }, { value: 'unknown', label: 'No useful life set' }]
+const STAGES = [{ value: 'due', label: tx('assets:dueForReplacement') }, { value: 'soon', label: tx('assets:replaceWithin6Months') }, { value: 'in_service', label: tx('assets:inService') }, { value: 'unknown', label: tx('assets:noUsefulLifeSet') }]
 
 const dash = <span className="text-gray-400">-</span>
 /** Assigned and borrowed assets are with a person, not at a location. */
-const withHolder = (a: Asset) => (a.assignment_status === 'Assigned' ? a.employee?.name ?? 'the holder' : a.assignment_status === 'Borrowed' ? a.borrower_name ?? 'the borrower' : null)
+const withHolder = (a: Asset) => (a.assignment_status === 'Assigned' ? a.employee?.name ?? tx('assets:theHolder') : a.assignment_status === 'Borrowed' ? a.borrower_name ?? tx('assets:theBorrower') : null)
 const COLUMNS: Column<Asset>[] = [
-  { id: 'asset', label: 'Asset', sort: 'brand', locked: true, render: (a) => <TitleCell title={[a.brand, a.model].filter(Boolean).join(' ') || a.asset_type} sub={a.serial_number ?? undefined} /> },
-  { id: 'asset_type', label: 'Type', sort: 'asset_type', render: (a) => a.other_type_name || a.asset_type },
-  { id: 'holder', label: 'Holder', sort: 'holder', render: (a) => a.employee
+  { id: 'asset', label: tx('common:asset'), sort: 'brand', locked: true, render: (a) => <TitleCell title={[a.brand, a.model].filter(Boolean).join(' ') || a.asset_type} sub={a.serial_number ?? undefined} /> },
+  { id: 'asset_type', label: tx('common:type'), sort: 'asset_type', render: (a) => a.other_type_name || a.asset_type },
+  { id: 'holder', label: tx('common:holder'), sort: 'holder', render: (a) => a.employee
     ? <Link className="hover:text-primary hover:underline" to={`/employees/${a.employee.id}`} onClick={(e) => e.stopPropagation()}>{a.employee.name}</Link> : dash },
-  { id: 'status', label: 'Status', sort: 'assignment_status', render: (a) => (
+  { id: 'status', label: tx('common:status'), sort: 'assignment_status', render: (a) => (
     <div className="flex gap-1"><AssignmentBadge status={a.assignment_status} />{a.condition_status !== 'Operational' && <ConditionBadge status={a.condition_status} reason={a.write_off_reason} />}</div>) },
-  { id: 'location', label: 'Location', sort: 'location', render: (a) => withHolder(a) ? <span className="text-gray-500">With {withHolder(a)}</span> : a.location || dash },
-  { id: 'warranty', label: 'Warranty', sort: 'warranty_end_date', render: (a) => {
+  { id: 'location', label: tx('common:location'), sort: 'location', render: (a) => withHolder(a) ? <span className="text-gray-500">{tx('assets:withWithHolder', { withHolder: withHolder(a) })}</span> : a.location || dash },
+  { id: 'warranty', label: tx('common:warranty'), sort: 'warranty_end_date', render: (a) => {
     if (!a.warranty_end_date) return dash
     const left = daysUntil(a.warranty_end_date)
     return <span className={cn('tabular-nums', left !== null && left < 0 ? 'text-gray-400 line-through decoration-gray-300' : left !== null && left <= 90 ? 'font-medium text-amber-700' : 'text-gray-700')}>{formatDate(a.warranty_end_date)}</span>
   } },
-  { id: 'brand', label: 'Brand', sort: 'brand', render: (a) => a.brand || dash },
-  { id: 'model', label: 'Model', sort: 'model', render: (a) => a.model || dash },
-  { id: 'serial', label: 'Serial / product no.', sort: 'serial_number', render: (a) => <span className="font-mono text-xs">{a.serial_number || '-'}</span> },
-  { id: 'condition', label: 'Condition', sort: 'condition_status', render: (a) => <ConditionBadge status={a.condition_status} /> },
-  { id: 'business_unit', label: 'Business unit', render: (a) => (a.employee?.business_units ?? []).join(', ') || dash },
-  { id: 'supplier', label: 'Supplier', sort: 'supplier', render: (a) => a.supplier || dash },
-  { id: 'purchase_date', label: 'Purchased', sort: 'purchase_date', render: (a) => <span className="tabular-nums">{formatDate(a.purchase_date)}</span> },
-  { id: 'purchase_cost', label: 'Cost', sort: 'purchase_cost', align: 'right', render: (a) => a.purchase_cost != null
-    ? <>{Number(a.purchase_cost).toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.currency && <span className="text-gray-400"> {a.currency}</span>}</> : dash },
-  { id: 'created_at', label: 'Added', sort: 'created_at', render: (a) => <span className="tabular-nums">{formatDate(a.created_at)}</span> },
-  { id: 'replacement_due', label: 'Replacement due', sort: 'replacement_due', render: (a) => a.replacement_due
+  { id: 'brand', label: tx('assets:brand'), sort: 'brand', render: (a) => a.brand || dash },
+  { id: 'model', label: tx('assets:model'), sort: 'model', render: (a) => a.model || dash },
+  { id: 'serial', label: tx('assets:serialProductNo'), sort: 'serial_number', render: (a) => <span className="font-mono text-xs">{a.serial_number || '-'}</span> },
+  { id: 'condition', label: tx('common:condition'), sort: 'condition_status', render: (a) => <ConditionBadge status={a.condition_status} /> },
+  { id: 'business_unit', label: tx('common:businessUnit'), render: (a) => (a.employee?.business_units ?? []).join(', ') || dash },
+  { id: 'supplier', label: tx('assets:supplier'), sort: 'supplier', render: (a) => a.supplier || dash },
+  { id: 'purchase_date', label: tx('assets:purchased'), sort: 'purchase_date', render: (a) => <span className="tabular-nums">{formatDate(a.purchase_date)}</span> },
+  { id: 'purchase_cost', label: tx('common:cost'), sort: 'purchase_cost', align: 'right', render: (a) => a.purchase_cost != null
+    ? <>{Number(a.purchase_cost).toLocaleString(locale(), { maximumFractionDigits: 2 })}{a.currency && <span className="text-gray-400"> {a.currency}</span>}</> : dash },
+  { id: 'created_at', label: tx('assets:added'), sort: 'created_at', render: (a) => <span className="tabular-nums">{formatDate(a.created_at)}</span> },
+  { id: 'replacement_due', label: tx('assets:replacementDue'), sort: 'replacement_due', render: (a) => a.replacement_due
     ? <span className={cn('tabular-nums', lifecycleStage(a).tone)}>{formatDate(a.replacement_due)}</span> : dash },
   ...HISTORY.map((h): Column<Asset> => ({ id: h.id, label: h.label, sort: h.id, align: 'right', render: (a) => a.log_counts?.[h.id] || dash })),
-  { id: 'write_off_reason', label: 'Write-off reason', sort: 'write_off_reason', render: (a) => a.write_off_reason || (a.condition_status === 'Written-Off' ? <span className="text-gray-400">No reason</span> : dash) },
-  { id: 'written_off_on', label: 'Written off on', sort: 'written_off_on', render: (a) => a.written_off_on ? <span className="tabular-nums">{formatDate(a.written_off_on)}</span> : dash },
-  { id: 'lifecycle', label: 'Lifecycle', render: (a) => <span className={lifecycleStage(a).tone}>{lifecycleStage(a).label}</span> },
-  { id: 'book_value', label: 'Book value', align: 'right', render: (a) => {
+  { id: 'write_off_reason', label: tx('assets:writeOffReason'), sort: 'write_off_reason', render: (a) => a.write_off_reason || (a.condition_status === 'Written-Off' ? <span className="text-gray-400">{tx('assets:noReason')}</span> : dash) },
+  { id: 'written_off_on', label: tx('assets:writtenOffOn'), sort: 'written_off_on', render: (a) => a.written_off_on ? <span className="tabular-nums">{formatDate(a.written_off_on)}</span> : dash },
+  { id: 'lifecycle', label: tx('assets:lifecycle'), render: (a) => <span className={lifecycleStage(a).tone}>{lifecycleStage(a).label}</span> },
+  { id: 'book_value', label: tx('assets:bookValue'), align: 'right', render: (a) => {
     const v = bookValue(a)
-    return v == null ? dash : <>{v.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.currency && <span className="text-gray-400"> {a.currency}</span>}</>
+    return v == null ? dash : <>{v.toLocaleString(locale(), { maximumFractionDigits: 2 })}{a.currency && <span className="text-gray-400"> {a.currency}</span>}</>
   } },
 ]
 const SORTS: SortDef[] = [
-  { id: 'created_at', label: 'Recently added', kind: 'date' }, { id: 'brand', label: 'Asset (brand)' }, { id: 'asset_type', label: 'Type' },
-  { id: 'holder', label: 'Holder' }, { id: 'assignment_status', label: 'Assignment' }, { id: 'condition_status', label: 'Condition' },
-  { id: 'location', label: 'Location' }, { id: 'supplier', label: 'Supplier' }, { id: 'warranty_end_date', label: 'Warranty end', kind: 'date' },
-  { id: 'purchase_date', label: 'Purchase date', kind: 'date' }, { id: 'purchase_cost', label: 'Cost', kind: 'number' }, { id: 'updated_at', label: 'Last updated', kind: 'date' },
-  { id: 'replacement_due', label: 'Replacement due', kind: 'date' }, { id: 'written_off_on', label: 'Written off on', kind: 'date' },
+  { id: 'created_at', label: tx('common:recentlyAdded'), kind: 'date' }, { id: 'brand', label: tx('assets:assetBrand') }, { id: 'asset_type', label: tx('common:type') },
+  { id: 'holder', label: tx('common:holder') }, { id: 'assignment_status', label: tx('assets:assignment') }, { id: 'condition_status', label: tx('common:condition') },
+  { id: 'location', label: tx('common:location') }, { id: 'supplier', label: tx('assets:supplier') }, { id: 'warranty_end_date', label: tx('assets:warrantyEnd'), kind: 'date' },
+  { id: 'purchase_date', label: tx('assets:purchaseDate'), kind: 'date' }, { id: 'purchase_cost', label: tx('common:cost'), kind: 'number' }, { id: 'updated_at', label: tx('common:lastUpdated'), kind: 'date' },
+  { id: 'replacement_due', label: tx('assets:replacementDue'), kind: 'date' }, { id: 'written_off_on', label: tx('assets:writtenOffOn'), kind: 'date' },
   ...HISTORY.map((h): SortDef => ({ id: h.id, label: h.label, kind: 'number' })),
 ]
 
@@ -153,23 +155,23 @@ export default function Assets() {
   const fields = useMemo(() => {
     const names = (k: 'asset_type' | 'brand' | 'vendor' | 'location' | 'write_off_reason') => (ref?.[k] ?? []).map((r) => r.path)
     return [
-      filterField('asset_type', 'Type', 'select', names('asset_type')),
-      filterField('brand', 'Brand', 'select', names('brand')),
-      filterField('model', 'Model', 'text'),
-      filterField('assignment_status', 'Assignment', 'select', [...ASSIGNMENT_STATUSES]),
-      filterField('condition_status', 'Condition', 'select', [...CONDITION_STATUSES]),
+      filterField('asset_type', tx('common:type'), 'select', names('asset_type')),
+      filterField('brand', tx('assets:brand'), 'select', names('brand')),
+      filterField('model', tx('assets:model'), 'text'),
+      filterField('assignment_status', tx('assets:assignment'), 'select', shownOptions(ASSIGNMENT_STATUSES)),
+      filterField('condition_status', tx('common:condition'), 'select', shownOptions(CONDITION_STATUSES)),
       ...HISTORY.map((h) => filterField(h.id, h.label, 'count', [], 0, h.help)),
-      filterField('write_off_reason', 'Write-off reason', 'select', [...names('write_off_reason'), { value: 'none', label: 'No reason given' }]),
-      filterField('holder', 'Holder', 'select', employees.map((e) => ({ value: String(e.id), label: e.active ? e.name : `${e.name} (inactive)` }))),
-      filterField('business_unit', 'Business unit', 'business_unit'),
-      filterField('location', 'Location', 'select', names('location'), 0, 'A place also finds everything inside it.'),
-      filterField('supplier', 'Supplier', 'select', names('vendor')),
-      filterField('warranty', 'Warranty', 'select', WARRANTY),
-      filterField('warranty_end_date', 'Warranty ends', 'date'),
-      filterField('purchase_date', 'Purchased', 'date'),
-      filterField('purchase_cost', 'Purchase cost', 'currency'),
-      filterField('open_repair', 'Has an open repair', 'boolean'),
-      filterField('lifecycle', 'Lifecycle', 'select', STAGES),
+      filterField('write_off_reason', tx('assets:writeOffReason'), 'select', [...names('write_off_reason'), { value: 'none', label: tx('assets:noReasonGiven') }]),
+      filterField('holder', tx('common:holder'), 'select', employees.map((e) => ({ value: String(e.id), label: e.active ? e.name : tx('common:nameInactive', { name: e.name }) }))),
+      filterField('business_unit', tx('common:businessUnit'), 'business_unit'),
+      filterField('location', tx('common:location'), 'select', names('location'), 0, tx('assets:aPlaceAlsoFindsEverythingInside')),
+      filterField('supplier', tx('assets:supplier'), 'select', names('vendor')),
+      filterField('warranty', tx('common:warranty'), 'select', WARRANTY),
+      filterField('warranty_end_date', tx('assets:warrantyEnds'), 'date'),
+      filterField('purchase_date', tx('assets:purchased'), 'date'),
+      filterField('purchase_cost', tx('assets:purchaseCost'), 'currency'),
+      filterField('open_repair', tx('assets:hasAnOpenRepair'), 'boolean'),
+      filterField('lifecycle', tx('assets:lifecycle'), 'select', STAGES),
       // One filter per specification field, from your spec lists and the values in use.
       ...specKeys.map((k) => filterField(`spec_${k}`, specLabel(k), 'select',
         [...new Set([...(((ref as unknown as Record<string, { name: string }[]>)?.[`spec:${k}`]) ?? []).map((i) => i.name), ...(usedSpecs[k] ?? [])])])),
@@ -194,15 +196,15 @@ export default function Assets() {
 
   const rowMenu = (a: Asset): ReactNode => (
     <RowMenu items={trash ? [
-      { label: 'Restore', onSelect: () => restore.mutate(a.id, { onSuccess: () => toast.success('Asset restored'), onError: (e) => toast.error(errorMessage(e)) }), hidden: !can('asset.delete') },
+      { label: tx('common:restore'), onSelect: () => restore.mutate(a.id, { onSuccess: () => toast.success(tx('assets:assetRestored')), onError: (e) => toast.error(errorMessage(e)) }), hidden: !can('asset.delete') },
     ] : [
-      { label: 'Open', onSelect: () => navigate(`/assets/${a.id}`) },
-      { label: a.employee ? 'Reassign' : 'Assign', icon: <UserPlus />, onSelect: () => setAssignId(a.id), hidden: !can('asset.edit') || a.assignment_status === 'Borrowed' || a.condition_status === 'Written-Off' },
-      { label: 'Unassign', icon: <UserMinus />, onSelect: () => setFreeing(a), hidden: !can('asset.edit') || !a.employee || a.assignment_status === 'Borrowed' },
-      { label: 'Upload documents', icon: <FileUp />, onSelect: () => setUploadFor(a), hidden: !can('document.upload') },
-      { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalkOn(a) },
-      { label: a.condition_status === 'Written-Off' ? 'Write-off reason' : 'Write off', icon: <Archive />, onSelect: () => setWritingOff(a), hidden: !can('asset.edit') },
-      { label: 'Move to trash', icon: <Trash2 />, danger: true, divider: true, hidden: !can('asset.delete'), onSelect: () => confirm('Delete asset', `Move ${a.display_name} to trash? You can restore it later.`, () => remove.mutateAsync(a.id).then(() => toast.success('Moved to trash')), 'Delete') },
+      { label: tx('common:open'), onSelect: () => navigate(`/assets/${a.id}`) },
+      { label: a.employee ? tx('common:reassign') : tx('common:assign'), icon: <UserPlus />, onSelect: () => setAssignId(a.id), hidden: !can('asset.edit') || a.assignment_status === 'Borrowed' || a.condition_status === 'Written-Off' },
+      { label: tx('common:unassign'), icon: <UserMinus />, onSelect: () => setFreeing(a), hidden: !can('asset.edit') || !a.employee || a.assignment_status === 'Borrowed' },
+      { label: tx('common:uploadDocuments'), icon: <FileUp />, onSelect: () => setUploadFor(a), hidden: !can('document.upload') },
+      { label: tx('common:commentsTasks'), icon: <MessageSquare />, onSelect: () => setTalkOn(a) },
+      { label: a.condition_status === 'Written-Off' ? tx('assets:writeOffReason') : tx('assets:writeOff'), icon: <Archive />, onSelect: () => setWritingOff(a), hidden: !can('asset.edit') },
+      { label: tx('common:moveToTrash'), icon: <Trash2 />, danger: true, divider: true, hidden: !can('asset.delete'), onSelect: () => confirm(tx('assets:deleteAsset'), tx('assets:moveDisplayNameToTrashYou', { display_name: a.display_name }), () => remove.mutateAsync(a.id).then(() => toast.success(tx('common:movedToTrash'))), tx('common:delete')) },
     ]} />
   )
 
@@ -212,24 +214,24 @@ export default function Assets() {
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><Laptop className="h-5 w-5 text-gray-600" /></div>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{trash ? 'Assets in trash' : 'Assets'}</h1>
-            <p className="truncate text-sm text-gray-500">{trash ? 'Restore anything deleted by mistake.' : 'Every device, who holds it, and its repair and borrow history.'}</p>
+            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{trash ? tx('assets:assetsInTrash') : tx('common:assets')}</h1>
+            <p className="truncate text-sm text-gray-500">{trash ? tx('common:restoreAnythingDeletedByMistake') : tx('assets:everyDeviceWhoHoldsItAnd')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {trash && <Button variant="outline" size="sm" onClick={() => t.setExtra('trash', false)}>Back to assets</Button>}
-          {can('asset.create') && !trash && <Button variant="outline" size="sm" onClick={() => setDialog('import')}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span></Button>}
-          {can('asset.create') && !trash && <Button size="sm" onClick={() => setDialog('add')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add asset</span></Button>}
+          {trash && <Button variant="outline" size="sm" onClick={() => t.setExtra('trash', false)}>{tx('assets:backToAssets')}</Button>}
+          {can('asset.create') && !trash && <Button variant="outline" size="sm" onClick={() => setDialog('import')}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('common:import')}</span></Button>}
+          {can('asset.create') && !trash && <Button size="sm" onClick={() => setDialog('add')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('assets:addAsset')}</span></Button>}
         </div>
       </div>
 
       {!trash && <TableTabs tabs={TABS.map((x) => ({ id: x.id, label: x.label, count: counts?.[x.count], tone: x.tone }))} value={t.tab}
         onChange={(id) => { t.setTab(id); setSelected([]); if (id === 'warranty') t.setSort('warranty_end_date', 'asc') }} />}
 
-      <TableToolbar state={t} searchPlaceholder="Brand, model, serial, holder…" filterFields={fields} sorts={SORTS} columns={COLUMNS}
+      <TableToolbar state={t} searchPlaceholder={tx('assets:brandModelSerialHolder')} filterFields={fields} sorts={SORTS} columns={COLUMNS}
         more={<MoreMenu toggles={[
-          { id: 'writtenOff', label: 'Show written-off', value: !!t.extras.writtenOff, onChange: (v) => t.setExtra('writtenOff', v) },
-          { id: 'trash', label: 'Show trash', value: trash, onChange: (v) => t.setExtra('trash', v) },
+          { id: 'writtenOff', label: tx('assets:showWrittenOff'), value: !!t.extras.writtenOff, onChange: (v) => t.setExtra('writtenOff', v) },
+          { id: 'trash', label: tx('common:showTrash'), value: trash, onChange: (v) => t.setExtra('trash', v) },
         ]} />} />
 
       <DataTable rows={items} rowKey={(a) => a.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
@@ -237,17 +239,17 @@ export default function Assets() {
         onRowClick={(a) => navigate(`/assets/${a.id}`)} rowClassName={(a) => a.condition_status === 'Written-Off' && 'opacity-60'}
         selected={trash ? undefined : selected} onSelectedChange={trash || !can('asset.edit') ? undefined : (ids) => setSelected(ids as number[])}
         actions={rowMenu}
-        empty={<EmptyRows icon={<Laptop className="h-9 w-9" />} title={trash ? 'Trash is empty' : 'No assets match'}
-          hint={!trash && !filtered && can('asset.create') ? 'Add your first asset or import a CSV.' : !trash ? 'Try another tab or clear the filters.' : undefined} />}
-        pager={{ page: t.page, pages: data?.total_pages ?? 1, total: data?.total ?? 0, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'assets' }} />
+        empty={<EmptyRows icon={<Laptop className="h-9 w-9" />} title={trash ? tx('common:trashIsEmpty') : tx('assets:noAssetsMatch')}
+          hint={!trash && !filtered && can('asset.create') ? tx('assets:addYourFirstAssetOrImport') : !trash ? tx('common:tryAnotherTabOrClearThe') : undefined} />}
+        pager={{ page: t.page, pages: data?.total_pages ?? 1, total: data?.total ?? 0, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('assets:assets') }} />
 
       {selected.length > 0 && can('asset.edit') && !trash && (
         <div className="fixed bottom-20 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-sheet-up flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur lg:bottom-4">
-          <span className="mr-1 text-sm font-semibold">{selected.length} selected</span>
-          <Button size="sm" onClick={() => navigate(`/quick-actions?tab=assign&assets=${selected.join(',')}`)}><UserPlus className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Assign…</span></Button>
-          <Button size="sm" variant="outline" onClick={() => setDialog('bulk')}><Pencil className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Bulk edit</span></Button>
-          <Button size="sm" variant="outline" onClick={() => setWritingOff('selected')}><Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Write off</span></Button>
-          <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>Clear</Button>
+          <span className="mr-1 text-sm font-semibold">{tx('common:countSelected', { count: selected.length })}</span>
+          <Button size="sm" onClick={() => navigate(`/quick-actions?tab=assign&assets=${selected.join(',')}`)}><UserPlus className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('assets:assign')}</span></Button>
+          <Button size="sm" variant="outline" onClick={() => setDialog('bulk')}><Pencil className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('assets:bulkEdit')}</span></Button>
+          <Button size="sm" variant="outline" onClick={() => setWritingOff('selected')}><Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('assets:writeOff')}</span></Button>
+          <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>{tx('common:clear')}</Button>
         </div>
       )}
 
@@ -283,26 +285,26 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       warranty_end_date: o.warranty_end_date || o.warranty || null, notes: o.notes || null,
       specs: Object.fromEntries(Object.entries(o).filter(([k, v]) => !CORE_COLS.includes(k) && v)),
     })).filter((r) => r.asset_type)
-    if (!items.length) setError('No rows with an asset_type column were found.')
+    if (!items.length) setError(tx('assets:noRowsWithAnAssetType'))
     setRows(items as AssetCreate[])
   }
   const sample = useMemo(() => URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' })), [])
   return (
-    <Modal size="lg" title="Import assets from CSV" onClose={onClose} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancel</Button>
+    <Modal size="lg" title={tx('assets:importAssetsFromCSV')} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
       <Button disabled={!rows.length || m.isPending} loading={m.isPending} onClick={() => m.mutate(rows, {
-        onSuccess: (r) => { toast.success(`Imported ${r.created} asset(s)${r.skipped ? `, skipped ${r.skipped} duplicate serial(s)` : ''}`); onClose() },
+        onSuccess: (r) => { toast.success(r.skipped ? tx('assets:importedCreatedAssetSSkippedSkipped', { created: r.created, skipped: r.skipped }) : tx('assets:importedCreatedAssetS', { created: r.created })); onClose() },
         onError: (e) => toast.error(errorMessage(e)),
-      })}>{m.isPending ? 'Importing…' : `Import ${rows.length || ''}`}</Button>
+      })}>{m.isPending ? tx('common:importing') : tx('assets:importCount', { count: rows.length || '' })}</Button>
     </>}>
       <div className="space-y-3 text-sm">
-        <p className="text-gray-600">One asset per row. Required column: <code>asset_type</code>. Other columns become specifications (cpu, ram…). Rows whose serial already exists are skipped.</p>
-        <a href={sample} download="assets-template.csv" className="inline-flex items-center gap-1 text-primary hover:underline"><Download className="h-4 w-4" />Download template</a>
-        <Field label="CSV file"><input type="file" className="block w-full min-w-0 text-sm" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && parse(e.target.files[0])} /></Field>
+        <p className="text-gray-600"><Rich k="assets:oneAssetPerRowRequiredColumn" c={{ code: <code /> }} /></p>
+        <a href={sample} download="assets-template.csv" className="inline-flex items-center gap-1 text-primary hover:underline"><Download className="h-4 w-4" />{tx('assets:downloadTemplate')}</a>
+        <Field label={tx('assets:csvFile')}><input type="file" className="block w-full min-w-0 text-sm" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && parse(e.target.files[0])} /></Field>
         {error && <p className="text-red-600">{error}</p>}
         {rows.length > 0 && (
           <div className="max-h-56 overflow-auto rounded border">
-            <table className="w-full text-xs"><thead className="sticky top-0 bg-gray-50"><tr>{['Type', 'Brand', 'Model', 'Serial', 'Specs'].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}</tr></thead>
+            <table className="w-full text-xs"><thead className="sticky top-0 bg-gray-50"><tr>{[tx('common:type'), tx('assets:brand'), tx('assets:model'), tx('assets:serial'), tx('assets:specs')].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}</tr></thead>
               <tbody>{rows.slice(0, 50).map((r, i) => <tr key={i} className="border-t"><td className="px-2 py-1">{r.asset_type}</td><td className="px-2 py-1">{r.brand}</td><td className="px-2 py-1">{r.model}</td><td className="px-2 py-1">{r.serial_number}</td><td className="px-2 py-1 text-gray-500">{Object.keys(r.specs ?? {}).join(', ')}</td></tr>)}</tbody>
             </table>
           </div>
@@ -318,17 +320,17 @@ function BulkEditDialog({ ids, onClose }: { ids: number[]; onClose: () => void }
   const needsReason = f.condition_status === 'Written-Off' && !f.write_off_reason
   const m = useAssetMutation((a, _: void) => a.assets.bulkUpdate({ ids, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) }))
   return (
-    <Modal title={`Edit ${ids.length} asset(s)`} onClose={onClose} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!Object.values(f).some(Boolean) || needsReason || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, { onSuccess: () => { toast.success('Assets updated'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Apply</Button>
+    <Modal title={tx('assets:editCountAssetS', { count: ids.length })} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+      <Button disabled={!Object.values(f).some(Boolean) || needsReason || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, { onSuccess: () => { toast.success(tx('assets:assetsUpdated')); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>{tx('assets:apply')}</Button>
     </>}>
       <div className="space-y-3">
-        <p className="text-sm text-gray-500">Only the fields you fill in are changed.</p>
-        <Field label="Location"><Select value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })}><option value="">Keep</option>{(ref?.location ?? []).map((l) => <option key={l.id}>{l.path}</option>)}</Select></Field>
-        <Field label="Condition"><Select value={f.condition_status} onChange={(e) => setF({ ...f, condition_status: e.target.value, write_off_reason: '' })}><option value="">Keep</option>{CONDITION_STATUSES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-        {f.condition_status === 'Written-Off' && <div className="space-y-1.5"><p className="text-xs font-medium text-gray-600">What happened?<span className="text-red-500"> *</span></p>
+        <p className="text-sm text-gray-500">{tx('assets:onlyTheFieldsYouFillIn')}</p>
+        <Field label={tx('common:location')}><Select value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })}><option value="">{tx('assets:keep')}</option>{(ref?.location ?? []).map((l) => <option key={l.id}>{l.path}</option>)}</Select></Field>
+        <Field label={tx('common:condition')}><Select value={f.condition_status} onChange={(e) => setF({ ...f, condition_status: e.target.value, write_off_reason: '' })}><option value="">{tx('assets:keep')}</option>{CONDITION_STATUSES.map((c) => <option key={c} value={c}>{shown(c)}</option>)}</Select></Field>
+        {f.condition_status === 'Written-Off' && <div className="space-y-1.5"><p className="text-xs font-medium text-gray-600">{tx('assets:whatHappened')}<span className="text-red-500"> *</span></p>
           <ReasonPicker value={f.write_off_reason || null} onChange={(v) => setF({ ...f, write_off_reason: v ?? '' })} /></div>}
-        <Field label="Supplier"><Select value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })}><option value="">Keep</option>{(ref?.vendor ?? []).map((l) => <option key={l.id}>{l.name}</option>)}</Select></Field>
+        <Field label={tx('assets:supplier')}><Select value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })}><option value="">{tx('assets:keep')}</option>{(ref?.vendor ?? []).map((l) => <option key={l.id}>{l.name}</option>)}</Select></Field>
       </div>
     </Modal>
   )

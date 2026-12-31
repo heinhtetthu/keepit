@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { said } from '@/i18n'
 let refreshPromise: Promise<string> | null = null
 
 // NOTE: no default Content-Type here. axios sets application/json automatically
@@ -37,7 +38,7 @@ api.interceptors.response.use(
     // FastAPI returns {"detail": {"error": {...}}} - normalize for the UI readers.
     const body = error.response?.data
     if (body && typeof body === 'object' && body?.detail?.error?.message) {
-      error.response.data = { error: body.detail.error }
+      error.response.data = { error: { ...body.detail.error, message: said(body.detail.error.message) } }
     }
     // The plan does not include this: open the upgrade dialog (components/UpgradeDialog.tsx).
     if (status === 402 && error.response?.data?.error?.code === 'UPGRADE_REQUIRED') {

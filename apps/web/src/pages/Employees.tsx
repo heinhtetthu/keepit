@@ -1,3 +1,5 @@
+import { tx, shownOptions, said } from '@/i18n'
+import Rich from '@/i18n/Rich'
 import { useSessionState } from '@/lib/session-state'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -44,7 +46,6 @@ export type EmployeesSection = 'employees' | 'units' | 'departments' | 'shared'
 
 const apiMsg = (err: any, fallback: string) => err?.response?.data?.error?.message || err?.response?.data?.detail || fallback
 const dash = <span className="text-gray-400">-</span>
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 function useEmployeesAll() {
   return useQuery<Employee[]>({
@@ -79,7 +80,7 @@ export default function EmployeesPanel({ show = 'employees' }: { show?: Employee
 /* ---------------------------------------------------------------- directory */
 
 type Tab = 'active' | 'resigned' | 'all'
-const TABS: { id: Tab; label: string }[] = [{ id: 'active', label: 'Active' }, { id: 'resigned', label: 'Resigned' }, { id: 'all', label: 'All' }]
+const TABS: { id: Tab; label: string }[] = [{ id: 'active', label: tx('people:active') }, { id: 'resigned', label: tx('people:resigned') }, { id: 'all', label: tx('common:all') }]
 
 /** An employee with what they hold and have held. */
 type Row = Employee & { stats?: EmployeeStats }
@@ -88,38 +89,38 @@ const total = (e: Row) => Object.values(e.stats?.assignments ?? {}).reduce((n, x
 const mostOfOne = (e: Row, types: string[] = []) => Math.max(0, ...Object.entries(e.stats?.assignments ?? {}).filter(([t]) => !types.length || types.includes(t)).map(([, n]) => n))
 
 const COLUMNS: Column<Row>[] = [
-  { id: 'name', label: 'Name', sort: 'name', locked: true, render: (e) => (
+  { id: 'name', label: tx('common:name'), sort: 'name', locked: true, render: (e) => (
     <div className="flex min-w-0 items-center gap-2.5">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{e.name.charAt(0).toUpperCase()}</span>
       <TitleCell title={<Link to={`/employees/${e.id}`} className="hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.name}</Link>} />
     </div>
   ) },
-  { id: 'title', label: 'Title', sort: 'title', render: (e) => e.title || dash },
-  { id: 'department', label: 'Department', sort: 'department', render: (e) => e.department || dash },
-  { id: 'business_units', label: 'Business units', render: (e) => (e.business_units || []).length ? (
+  { id: 'title', label: tx('people:title'), sort: 'title', render: (e) => e.title || dash },
+  { id: 'department', label: tx('people:department'), sort: 'department', render: (e) => e.department || dash },
+  { id: 'business_units', label: tx('people:businessUnits'), render: (e) => (e.business_units || []).length ? (
     <div className="flex gap-1">{e.business_units.map((u) => <span key={u} className="inline-flex items-center whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">{u}</span>)}</div>
   ) : dash },
-  { id: 'country', label: 'Country', sort: 'country', render: (e) => e.country || dash },
-  { id: 'email', label: 'Email', sort: 'email', render: (e) => e.email
+  { id: 'country', label: tx('people:country'), sort: 'country', render: (e) => e.country || dash },
+  { id: 'email', label: tx('people:email'), sort: 'email', render: (e) => e.email
     ? <a href={`mailto:${e.email}`} className="hover:text-primary hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.email}</a> : dash },
-  { id: 'phone', label: 'Phone', render: (e) => e.phone
+  { id: 'phone', label: tx('people:phone'), render: (e) => e.phone
     ? <a href={`tel:${e.phone}`} className="hover:text-primary hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.phone}</a> : dash },
-  { id: 'region', label: 'Region', sort: 'regions', render: (e) => (e.regions ?? []).join(', ') || dash },
-  { id: 'assets', label: 'Assets now', sort: 'assets', align: 'right', render: (e) => e.stats?.assets || dash },
-  { id: 'seats', label: 'License seats', sort: 'seats', align: 'right', render: (e) => e.stats?.seats || dash },
-  { id: 'assignments', label: 'Assets ever assigned', sort: 'assignments', align: 'right', render: (e) => total(e) || dash },
-  { id: 'same_type', label: 'Assigned by type', sort: 'same_type', render: (e) => Object.entries(e.stats?.assignments ?? {}).sort((a, b) => b[1] - a[1])
+  { id: 'region', label: tx('people:region'), sort: 'regions', render: (e) => (e.regions ?? []).join(', ') || dash },
+  { id: 'assets', label: tx('people:assetsNow'), sort: 'assets', align: 'right', render: (e) => e.stats?.assets || dash },
+  { id: 'seats', label: tx('people:licenseSeats'), sort: 'seats', align: 'right', render: (e) => e.stats?.seats || dash },
+  { id: 'assignments', label: tx('people:assetsEverAssigned'), sort: 'assignments', align: 'right', render: (e) => total(e) || dash },
+  { id: 'same_type', label: tx('people:assignedByType'), sort: 'same_type', render: (e) => Object.entries(e.stats?.assignments ?? {}).sort((a, b) => b[1] - a[1])
     .map(([type, n]) => (n > 1 ? `${type} ×${n}` : type)).join(', ') || dash },
-  { id: 'gender', label: 'Gender', sort: 'gender', render: (e) => e.gender || dash },
-  { id: 'joined', label: 'Joined', sort: 'join_date', render: (e) => e.join_date ? <span className="tabular-nums">{formatDate(e.join_date)}</span> : dash },
-  { id: 'resigned', label: 'Resigned', sort: 'resignation_date', render: (e) => e.resignation_date ? <span className="tabular-nums">{formatDate(e.resignation_date)}</span> : dash },
-  { id: 'status', label: 'Status', sort: 'status', render: (e) => <Badge variant={e.active ? 'success' : 'secondary'}>{e.active ? 'Active' : 'Resigned'}</Badge> },
+  { id: 'gender', label: tx('people:gender'), sort: 'gender', render: (e) => e.gender || dash },
+  { id: 'joined', label: tx('people:joined'), sort: 'join_date', render: (e) => e.join_date ? <span className="tabular-nums">{formatDate(e.join_date)}</span> : dash },
+  { id: 'resigned', label: tx('people:resigned'), sort: 'resignation_date', render: (e) => e.resignation_date ? <span className="tabular-nums">{formatDate(e.resignation_date)}</span> : dash },
+  { id: 'status', label: tx('common:status'), sort: 'status', render: (e) => <Badge variant={e.active ? 'success' : 'secondary'}>{e.active ? tx('people:active') : tx('people:resigned')}</Badge> },
 ]
 const SORTS: SortDef[] = [
-  { id: 'name', label: 'Name' }, { id: 'title', label: 'Title' }, { id: 'department', label: 'Department' }, { id: 'country', label: 'Country' },
-  { id: 'join_date', label: 'Joined', kind: 'date' }, { id: 'resignation_date', label: 'Resigned', kind: 'date' }, { id: 'created_at', label: 'Recently added', kind: 'date' },
-  { id: 'assets', label: 'Assets now', kind: 'number' }, { id: 'seats', label: 'License seats', kind: 'number' },
-  { id: 'assignments', label: 'Assets ever assigned', kind: 'number' }, { id: 'same_type', label: 'Most of one asset type', kind: 'number' },
+  { id: 'name', label: tx('common:name') }, { id: 'title', label: tx('people:title') }, { id: 'department', label: tx('people:department') }, { id: 'country', label: tx('people:country') },
+  { id: 'join_date', label: tx('people:joined'), kind: 'date' }, { id: 'resignation_date', label: tx('people:resigned'), kind: 'date' }, { id: 'created_at', label: tx('common:recentlyAdded'), kind: 'date' },
+  { id: 'assets', label: tx('people:assetsNow'), kind: 'number' }, { id: 'seats', label: tx('people:licenseSeats'), kind: 'number' },
+  { id: 'assignments', label: tx('people:assetsEverAssigned'), kind: 'number' }, { id: 'same_type', label: tx('people:mostOfOneAssetType'), kind: 'number' },
 ]
 
 /** Value of one employee for filtering and sorting in the browser. */
@@ -172,22 +173,22 @@ function EmployeeDirectory() {
   const sorts = useMemo(() => SORTS.filter((c) => (['assets', 'assignments', 'same_type'].includes(c.id) ? seesAssets : c.id === 'seats' ? seesRecords : true)), [seesAssets, seesRecords])
 
   const fields = useMemo(() => [
-    filterField('department', 'Department', 'select', [...new Set([...departments.map((d) => d.name), ...distinct(all, (e) => e.department)])]),
-    filterField('business_unit', 'Business unit', 'business_unit'),
-    filterField('country', 'Country', 'select', distinct(all, (e) => e.country)),
-    filterField('region', 'Region', 'select', [...new Set([...(ref?.region ?? []).map((r) => r.path), ...all.flatMap((e) => e.regions ?? [])])], 0, 'A region also finds everything inside it.'),
+    filterField('department', tx('people:department'), 'select', [...new Set([...departments.map((d) => d.name), ...distinct(all, (e) => e.department)])]),
+    filterField('business_unit', tx('common:businessUnit'), 'business_unit'),
+    filterField('country', tx('people:country'), 'select', distinct(all, (e) => e.country)),
+    filterField('region', tx('people:region'), 'select', [...new Set([...(ref?.region ?? []).map((r) => r.path), ...all.flatMap((e) => e.regions ?? [])])], 0, tx('people:aRegionAlsoFindsEverythingInside')),
     ...(seesAssets ? [
-      filterField('same_type', 'Times assigned the same asset type', 'count', [], 0, 'For example, 2 or more finds people who had more than one laptop. Choose a type below to look at that type only.'),
-      filterField('had_type', 'Asset types they had', 'select', [...new Set(all.flatMap((e) => Object.keys(e.stats?.assignments ?? {})))].sort()),
-      filterField('assignments', 'Assets ever assigned', 'count', [], 0, 'Every assignment in their history, current ones included.'),
-      filterField('assets', 'Assets they have now', 'count'),
+      filterField('same_type', tx('people:timesAssignedTheSameAssetType'), 'count', [], 0, tx('people:forExample2OrMoreFinds')),
+      filterField('had_type', tx('people:assetTypesTheyHad'), 'select', [...new Set(all.flatMap((e) => Object.keys(e.stats?.assignments ?? {})))].sort()),
+      filterField('assignments', tx('people:assetsEverAssigned'), 'count', [], 0, tx('people:everyAssignmentInTheirHistoryCurrent')),
+      filterField('assets', tx('people:assetsTheyHaveNow'), 'count'),
     ] : []),
-    ...(seesRecords ? [filterField('seats', 'License seats', 'count', [], 0, 'Licenses they hold now.')] : []),
-    filterField('title', 'Title', 'select', distinct(all, (e) => e.title)),
-    filterField('gender', 'Gender', 'select', [...GENDERS]),
-    filterField('join_date', 'Joined', 'date'),
-    filterField('resignation_date', 'Resigned', 'date'),
-    filterField('status', 'Status', 'select', ['Active', 'Resigned']),
+    ...(seesRecords ? [filterField('seats', tx('people:licenseSeats'), 'count', [], 0, tx('people:licensesTheyHoldNow'))] : []),
+    filterField('title', tx('people:title'), 'select', distinct(all, (e) => e.title)),
+    filterField('gender', tx('people:gender'), 'select', shownOptions(GENDERS)),
+    filterField('join_date', tx('people:joined'), 'date'),
+    filterField('resignation_date', tx('people:resigned'), 'date'),
+    filterField('status', tx('common:status'), 'select', [{ value: 'Active', label: tx('people:active') }, { value: 'Resigned', label: tx('people:resigned') }]),
   ], [all, departments, ref, seesAssets, seesRecords])
 
   const counts = useMemo(() => ({ active: all.filter((e) => e.active).length, resigned: all.filter((e) => !e.active).length, all: all.length }), [all])
@@ -200,19 +201,19 @@ function EmployeeDirectory() {
   const bulkUpdate = useMutation({
     mutationFn: async (arg: { ids: number[]; business_units?: string[]; department?: string; active?: boolean }) => (await api.post('/employees/bulk', arg)).data as { updated: number },
     ...optimistic<{ ids: number[]; business_units?: string[]; department?: string; active?: boolean }>(qc,
-      [{ key: ['employees'], update: (old, { ids, ...change }) => patchRows(old, ids, (e) => ({ ...e, ...change })) }], (err) => toast.error(apiMsg(err, 'Bulk update failed'))),
-    onSuccess: (d) => { invalidate(); setSelected([]); setBulkBu(''); setBulkDept(''); toast.success(`Updated ${plural(d.updated, 'employee')}`) },
+      [{ key: ['employees'], update: (old, { ids, ...change }) => patchRows(old, ids, (e) => ({ ...e, ...change })) }], (err) => toast.error(apiMsg(err, tx('people:bulkUpdateFailed')))),
+    onSuccess: (d) => { invalidate(); setSelected([]); setBulkBu(''); setBulkDept(''); toast.success(tx('people:updatedPlural', { plural: tx('people:countEmployees', { count: d.updated }) })) },
   })
 
   const rowMenu = (e: Employee): ReactNode => (
-    <RowMenu label={`Actions for ${e.name}`} items={[
-      { label: 'Open profile', icon: <UserRound />, onSelect: () => navigate(`/employees/${e.id}`) },
-      { label: 'Edit', icon: <Pencil />, onSelect: () => setEditing(e), hidden: !canManage },
-      { label: 'Upload documents', icon: <FileUp />, onSelect: () => setUploadFor(e), hidden: !canUpload },
-      { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalkOn(e) },
-      { label: 'Release seats…', icon: <UserMinus />, onSelect: () => setOffboarding(e), hidden: !canRelease },
-      { label: 'Delete', icon: <Trash2 />, danger: true, divider: true, hidden: !canManage, onSelect: () =>
-        confirm('Delete employee', `Delete ${e.name}? Assignment history keeps the name.`, () => remove.mutateAsync(e.id).then(() => toast.success(`${e.name} deleted`)), 'Delete') },
+    <RowMenu label={tx('people:actionsForName', { name: e.name })} items={[
+      { label: tx('people:openProfile'), icon: <UserRound />, onSelect: () => navigate(`/employees/${e.id}`) },
+      { label: tx('common:edit'), icon: <Pencil />, onSelect: () => setEditing(e), hidden: !canManage },
+      { label: tx('common:uploadDocuments'), icon: <FileUp />, onSelect: () => setUploadFor(e), hidden: !canUpload },
+      { label: tx('common:commentsTasks'), icon: <MessageSquare />, onSelect: () => setTalkOn(e) },
+      { label: tx('people:releaseSeats'), icon: <UserMinus />, onSelect: () => setOffboarding(e), hidden: !canRelease },
+      { label: tx('common:delete'), icon: <Trash2 />, danger: true, divider: true, hidden: !canManage, onSelect: () =>
+        confirm(tx('people:deleteEmployee'), tx('people:deleteNameAssignmentHistoryKeepsThe', { name: e.name }), () => remove.mutateAsync(e.id).then(() => toast.success(tx('people:nameDeleted', { name: e.name }))), tx('common:delete')) },
     ]} />
   )
 
@@ -221,10 +222,10 @@ function EmployeeDirectory() {
       <TableTabs tabs={TABS.map((x) => ({ id: x.id, label: x.label, count: employees ? counts[x.id] : null }))} value={t.tab}
         onChange={(id) => { t.setTab(id); setSelected([]) }} />
 
-      <TableToolbar state={t} searchPlaceholder="Name, email, department, country…" filterFields={fields} sorts={sorts} columns={columns}
+      <TableToolbar state={t} searchPlaceholder={tx('people:nameEmailDepartmentCountry')} filterFields={fields} sorts={sorts} columns={columns}
         actions={canManage && <>
-          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span></Button>
-          <Button size="sm" onClick={() => setEditing('new')}><UserPlus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add employee</span></Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('common:import')}</span></Button>
+          <Button size="sm" onClick={() => setEditing('new')}><UserPlus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('people:addEmployee')}</span></Button>
         </>} />
 
       <DataTable rows={view.rows} rowKey={(e) => e.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
@@ -232,9 +233,9 @@ function EmployeeDirectory() {
         onRowClick={(e) => navigate(`/employees/${e.id}`)} rowClassName={(e) => !e.active && 'opacity-70'}
         selected={canManage ? selected : undefined} onSelectedChange={canManage ? (ids) => setSelected(ids as number[]) : undefined}
         actions={rowMenu}
-        empty={<EmptyRows icon={<Users className="h-9 w-9" />} title={all.length === 0 ? 'No employees yet' : 'No employees match'}
-          hint={all.length === 0 && canManage ? 'Use Import (CSV/XLSX) for your one-time batch, or add them one by one.' : filtered || t.tab !== 'all' ? 'Try another tab or clear the filters.' : undefined} />}
-        pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'employees' }} />
+        empty={<EmptyRows icon={<Users className="h-9 w-9" />} title={all.length === 0 ? tx('people:noEmployeesYet') : tx('people:noEmployeesMatch')}
+          hint={all.length === 0 && canManage ? tx('people:useImportCSVXLSXForYour') : filtered || t.tab !== 'all' ? tx('common:tryAnotherTabOrClearThe') : undefined} />}
+        pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('people:employees') }} />
 
       {uploadFor && <UploadDialog link={{ entity_type: 'employee', entity_id: uploadFor.id }} linkLabel={uploadFor.name} onClose={() => setUploadFor(null)} />}
       {talkOn && <DiscussionDialog item={{ entity_type: 'employee', entity_id: talkOn.id, label: talkOn.name }} onClose={() => setTalkOn(null)} />}
@@ -242,29 +243,29 @@ function EmployeeDirectory() {
       {/* Bulk actions: floating bar while rows are selected */}
       {selected.length > 0 && canManage && (
         <div className="fixed bottom-20 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-sheet-up flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur lg:bottom-4">
-          <span className="mr-1 text-sm font-semibold">{selected.length} selected</span>
+          <span className="mr-1 text-sm font-semibold">{tx('common:countSelected', { count: selected.length })}</span>
           <div className="flex items-center gap-1">
-            <Select className="h-8 max-w-[150px] text-xs" value={bulkBu} onChange={(e) => setBulkBu(e.target.value)} aria-label="Business unit to set">
-              <option value="">Business unit…</option>
+            <Select className="h-8 max-w-[150px] text-xs" value={bulkBu} onChange={(e) => setBulkBu(e.target.value)} aria-label={tx('people:businessUnitToSet')}>
+              <option value="">{tx('people:businessUnit')}</option>
               {businessUnits.map((b) => <option key={b.id} value={b.name}>{b.name}</option>)}
             </Select>
-            <Button size="sm" variant="outline" disabled={!bulkBu || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, business_units: [bulkBu] })}>Set</Button>
+            <Button size="sm" variant="outline" disabled={!bulkBu || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, business_units: [bulkBu] })}>{tx('people:set')}</Button>
           </div>
           <div className="flex items-center gap-1">
-            <Select className="h-8 max-w-[150px] text-xs" value={bulkDept} onChange={(e) => setBulkDept(e.target.value)} aria-label="Department to set">
-              <option value="">Department…</option>
+            <Select className="h-8 max-w-[150px] text-xs" value={bulkDept} onChange={(e) => setBulkDept(e.target.value)} aria-label={tx('people:departmentToSet')}>
+              <option value="">{tx('people:department2')}</option>
               {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
             </Select>
-            <Button size="sm" variant="outline" disabled={!bulkDept || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, department: bulkDept })}>Set</Button>
+            <Button size="sm" variant="outline" disabled={!bulkDept || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, department: bulkDept })}>{tx('people:set')}</Button>
           </div>
-          <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: true })}>Activate</Button>
-          <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: false })}>Deactivate</Button>
+          <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: true })}>{tx('people:activate')}</Button>
+          <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: false })}>{tx('people:deactivate')}</Button>
           <Button size="sm" variant="outline" className="text-red-600 hover:bg-red-50" disabled={bulkDelete.isPending}
-            onClick={() => confirm('Delete employees', `Delete ${plural(selected.length, 'selected employee')}? Existing assignment history keeps the name snapshots.`,
-              () => bulkDelete.mutateAsync(selected).then((d) => { invalidate(); setSelected([]); toast.success(`Deleted ${plural(d.deleted, 'employee')}`) }), 'Delete')}>
-            <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Delete</span>
+            onClick={() => confirm(tx('people:deleteEmployees'), tx('people:deletePluralExistingAssignmentHistoryKeeps', { plural: tx('people:countSelectedEmployees', { count: selected.length }) }),
+              () => bulkDelete.mutateAsync(selected).then((d) => { invalidate(); setSelected([]); toast.success(tx('people:deletedPlural', { plural: tx('people:countEmployees', { count: d.deleted }) })) }), tx('common:delete'))}>
+            <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('common:delete')}</span>
           </Button>
-          <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>Clear</Button>
+          <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>{tx('common:clear')}</Button>
         </div>
       )}
 
@@ -304,27 +305,27 @@ function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true)
-    try { await fn(); toast.success(ok); return true } catch (e) { toast.error(apiMsg(e, `Could not save the ${lower}`)); return false } finally { setBusy(false) }
+    try { await fn(); toast.success(ok); return true } catch (e) { toast.error(apiMsg(e, tx('people:couldNotSaveTheLower', { lower }))); return false } finally { setBusy(false) }
   }
-  const add = async () => { const name = adding.trim(); if (name && await run(() => onSave(null, { name }), `${noun} ${name} added`)) setAdding('') }
+  const add = async () => { const name = adding.trim(); if (name && await run(() => onSave(null, { name }), tx('people:nounNameAdded', { noun, name }))) setAdding('') }
   const rename = async () => {
     if (!editing) return
     const name = editing.name.trim()
     const before = rows.find((r) => r.id === editing.id)?.name
     if (!name || name === before) { setEditing(null); return }
-    if (await run(() => onSave(editing.id, { name }), `${noun} renamed`)) setEditing(null)
+    if (await run(() => onSave(editing.id, { name }), tx('people:nounRenamed', { noun }))) setEditing(null)
   }
 
   const columns: Column<MasterRow>[] = [
-    { id: 'name', label: 'Name', locked: true, render: (r) => editing?.id === r.id ? (
+    { id: 'name', label: tx('common:name'), locked: true, render: (r) => editing?.id === r.id ? (
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void rename() }} onClick={(e) => e.stopPropagation()}>
         <Input autoFocus className="h-8 max-w-xs" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-          onBlur={() => void rename()} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null) }} aria-label={`Rename ${r.name}`} />
+          onBlur={() => void rename()} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null) }} aria-label={tx('people:renameName', { name: r.name })} />
       </form>
     ) : <span className="font-medium text-gray-900">{r.name}</span> },
-    { id: 'employees', label: 'Employees', align: 'right', render: (r) => r.employees },
-    ...(withActive ? [{ id: 'active', label: 'Active', align: 'right' as const, render: (r: MasterRow) => (
-      <Switch checked={r.active} label={`${r.name} active`} onChange={(v) => void run(() => onSave(r.id, { active: v }), `${r.name} ${v ? 'activated' : 'deactivated'}`)} />
+    { id: 'employees', label: tx('common:employees'), align: 'right', render: (r) => r.employees },
+    ...(withActive ? [{ id: 'active', label: tx('common:active'), align: 'right' as const, render: (r: MasterRow) => (
+      <Switch checked={r.active} label={tx('people:nameActive', { name: r.name })} onChange={(v) => void run(() => onSave(r.id, { active: v }), v ? tx('people:nameActivated', { name: r.name }) : tx('people:nameDeactivated', { name: r.name }))} />
     ) }] : []),
   ]
 
@@ -333,29 +334,29 @@ function MasterListTable({ listKey, noun, icon, rows, loading, error, withActive
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <Input className="h-9 pl-9" placeholder={`Search ${lower}s…`} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={`Search ${lower}s`} />
+          <Input className="h-9 pl-9" placeholder={tx('people:searchLowerS', { lower })} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={tx('people:searchLowerS2', { lower })} />
         </div>
         <span className="text-sm text-gray-500">{rows.length} {rows.length === 1 ? lower : `${lower}s`}</span>
-        {!showAdd && <Button size="sm" className="ml-auto" onClick={() => setShowAdd(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />Add {lower}</Button>}
+        {!showAdd && <Button size="sm" className="ml-auto" onClick={() => setShowAdd(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />{tx('people:addLower', { lower })}</Button>}
       </div>
       {showAdd && (
         <form className="flex animate-pop-in items-center gap-2 rounded-xl border border-primary/30 bg-primary-soft/40 p-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
-          <Input autoFocus className="h-9 flex-1 bg-white" placeholder={`New ${lower} name`} value={adding} onChange={(e) => setAdding(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Escape') { setShowAdd(false); setAdding('') } }} aria-label={`New ${lower} name`} />
-          <Button type="submit" size="sm" disabled={!adding.trim() || busy}>Add</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => { setShowAdd(false); setAdding('') }}>Cancel</Button>
+          <Input autoFocus className="h-9 flex-1 bg-white" placeholder={tx('people:newLowerName', { lower })} value={adding} onChange={(e) => setAdding(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setShowAdd(false); setAdding('') } }} aria-label={tx('people:newLowerName', { lower })} />
+          <Button type="submit" size="sm" disabled={!adding.trim() || busy}>{tx('common:add')}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setShowAdd(false); setAdding('') }}>{tx('common:cancel')}</Button>
         </form>
       )}
       <DataTable rows={shown} rowKey={(r) => r.id} columns={columns} loading={loading} error={error ? errorMessage(error) : null} dense
         rowClassName={(r) => !r.active && 'opacity-60'}
         actions={(r) => (
           <div className="flex justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100">
-            <button className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label={`Rename ${r.name}`} title="Rename" onClick={() => setEditing({ id: r.id, name: r.name })}><Pencil className="h-3.5 w-3.5" /></button>
-            <button className="rounded-md p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${r.name}`} title="Delete"
-              onClick={() => confirm(`Delete ${lower}`, <>Delete <b>{r.name}</b>? {deleteNote}</>, () => onDelete(r.id).then(() => toast.success(`${r.name} deleted`)), 'Delete')}><Trash2 className="h-3.5 w-3.5" /></button>
+            <button className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" aria-label={tx('people:renameName', { name: r.name })} title={tx('people:rename')} onClick={() => setEditing({ id: r.id, name: r.name })}><Pencil className="h-3.5 w-3.5" /></button>
+            <button className="rounded-md p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600" aria-label={tx('people:deleteName', { name: r.name })} title={tx('common:delete')}
+              onClick={() => confirm(tx('people:deleteLower', { lower }), <><Rich k="people:deleteNameDeleteNote" v={{ name: r.name, deleteNote }} c={{ b: <b /> }} /></>, () => onDelete(r.id).then(() => toast.success(tx('people:nameDeleted', { name: r.name }))), tx('common:delete'))}><Trash2 className="h-3.5 w-3.5" /></button>
           </div>
         )}
-        empty={<EmptyRows icon={icon} title={rows.length ? `No ${lower}s match` : `No ${lower}s yet`} hint={rows.length ? 'Clear the search.' : `Use Add ${lower} to create the first one.`} />} />
+        empty={<EmptyRows icon={icon} title={rows.length ? tx('people:noLowerSMatch', { lower }) : tx('people:noLowerSYet', { lower })} hint={rows.length ? tx('people:clearTheSearch') : tx('people:useAddLowerToCreateThe', { lower })} />} />
       {confirmDialog}
     </div>
   )
@@ -367,10 +368,10 @@ function BusinessUnitsTable() {
   const { data: employees = [] } = useEmployeesAll()
   const rows = useMemo(() => units.map((u) => ({ id: u.id, name: u.name, active: u.active, employees: employees.filter((e) => (e.business_units || []).includes(u.name)).length })), [units, employees])
   return (
-    <MasterListTable listKey="business-units" noun="Business unit" icon={<Building2 className="h-9 w-9" />} rows={rows} loading={isLoading} error={error} withActive
+    <MasterListTable listKey="business-units" noun={tx('common:businessUnit')} icon={<Building2 className="h-9 w-9" />} rows={rows} loading={isLoading} error={error} withActive
       onSave={async (id, payload) => { await (id ? api.put(`/business-units/${id}`, payload) : api.post('/business-units', payload)); invalidate() }}
       onDelete={async (id) => { await api.delete(`/business-units/${id}`); invalidate() }}
-      deleteNote="Values already stored on records and employees keep the name as free text." />
+      deleteNote={tx('people:valuesKeepTheName')} />
   )
 }
 
@@ -379,10 +380,10 @@ function DepartmentsTable() {
   const { data: departments = [], isLoading, error } = useDepartments()
   const rows = useMemo(() => departments.map((d) => ({ id: d.id, name: d.name, active: true, employees: d.employee_count })), [departments])
   return (
-    <MasterListTable listKey="departments" noun="Department" icon={<Network className="h-9 w-9" />} rows={rows} loading={isLoading} error={error}
+    <MasterListTable listKey="departments" noun={tx('people:department')} icon={<Network className="h-9 w-9" />} rows={rows} loading={isLoading} error={error}
       onSave={async (id, payload) => { await (id ? api.put(`/departments/${id}`, payload) : api.post('/departments', payload)); invalidate() }}
       onDelete={async (id) => { await api.delete(`/departments/${id}`); invalidate() }}
-      deleteNote="Employees keep the department name as free text. Renaming a department updates every employee in it." />
+      deleteNote={tx('people:employeesKeepTheDepartment')} />
   )
 }
 
@@ -390,7 +391,7 @@ function DepartmentsTable() {
 
 const IMPORT_FIELDS = ['name', 'business_units', 'department', 'country', 'email', 'title', 'phone', 'join_date'] as const
 const IMPORT_LABEL: Record<(typeof IMPORT_FIELDS)[number], string> = {
-  name: 'Name', business_units: 'Business unit', department: 'Department', country: 'Country', email: 'Email', title: 'Title', phone: 'Phone', join_date: 'Join date',
+  name: 'Name', business_units: tx('common:businessUnit'), department: tx('people:department'), country: tx('people:country'), email: tx('people:email'), title: tx('people:title'), phone: tx('people:phone'), join_date: tx('people:joinDate'),
 }
 const TEMPLATE_HREF = 'data:text/csv;charset=utf-8,' + encodeURIComponent('Name,Business Unit,Department,Country,Email,Title\nExample Person,Javelin,Finance,Myanmar,example@example.com,Manager\n')
 
@@ -411,7 +412,7 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
       return api.post('/employees/import-file?preview=true', fd)
     },
     onSuccess: (res) => { setImportPreview(res.data); setImportMap(res.data.mapping || {}); setImportError('') },
-    onError: (err: any) => setImportError(apiMsg(err, 'Could not read that file')),
+    onError: (err: any) => setImportError(apiMsg(err, tx('people:couldNotReadThatFile'))),
   })
   const importRun = useMutation({
     mutationFn: async () => {
@@ -427,7 +428,7 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
       setImportResult({ created: d.created, updated: d.updated, skipped: d.skipped, errors: d.errors || [], total_rows: d.total_rows ?? 0 })
       setImportError('')
     },
-    onError: (err: any) => setImportError(apiMsg(err, 'Import failed')),
+    onError: (err: any) => setImportError(apiMsg(err, tx('common:importFailed'))),
   })
   const pickFile = (f: File | null) => {
     setImportFile(f); setImportPreview(null); setImportResult(null); setImportError('')
@@ -439,11 +440,11 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
       <Card className="max-h-[92vh] w-full max-w-lg overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Import employees</CardTitle>
-            <button onClick={onClose} className="rounded p-1 text-gray-400 hover:bg-gray-100" aria-label="Close"><X className="h-4 w-4" /></button>
+            <CardTitle className="text-base">{tx('people:importEmployees')}</CardTitle>
+            <button onClick={onClose} className="rounded p-1 text-gray-400 hover:bg-gray-100" aria-label={tx('common:close2')}><X className="h-4 w-4" /></button>
           </div>
           <ol className="mt-3 flex items-center gap-1.5 text-[11px]">
-            {[{ n: 1, label: 'Upload file' }, { n: 2, label: 'Map & preview' }, { n: 3, label: 'Done' }].map((s, i) => {
+            {[{ n: 1, label: tx('people:uploadFile') }, { n: 2, label: tx('people:mapPreview') }, { n: 3, label: tx('common:done') }].map((s, i) => {
               const state = importResult ? 3 : importPreview ? 2 : 1
               const active = s.n === state
               const complete = s.n < state
@@ -462,18 +463,15 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-sm text-gray-500">
-            Drop a spreadsheet below or click to browse. Columns are matched automatically and you can adjust the mapping before
-            importing. The file needs a <strong>Name</strong> column; <strong>Business Unit</strong>, <strong>Department</strong>,{' '}
-            <strong>Country</strong>, <strong>Email</strong> and <strong>Title</strong> are optional. Existing names (case-insensitive) are
-            updated, new ones created. New department names are added to the department list.
+            <Rich k="people:dropASpreadsheetBelowOrClick" c={{ strong: <strong /> }} />
           </p>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs text-gray-400">.csv, .xlsx, .xlsm, max 5 MB</span>
-            <a className="inline-flex items-center text-xs text-primary hover:underline" href={TEMPLATE_HREF} download="employees-import-template.csv">
-              <Download className="mr-1 h-3.5 w-3.5" /> Download CSV template
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="text-xs text-gray-400">{tx('people:csvXlsxXlsmMax5MB')}</span>
+            <a className="inline-flex items-center whitespace-nowrap text-xs text-primary hover:underline" href={TEMPLATE_HREF} download="employees-import-template.csv">
+              <Download className="mr-1 h-3.5 w-3.5" />{' '}{tx('people:downloadCSVTemplate')}
             </a>
           </div>
-          <div role="button" tabIndex={0} aria-label="Upload employee file"
+          <div role="button" tabIndex={0} aria-label={tx('people:uploadEmployeeFile')}
             className={cn('block cursor-pointer rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors',
               dragOver ? 'scale-[1.01] border-primary bg-primary/10' : 'border-gray-300 hover:border-primary/40 hover:bg-primary/5')}
             onClick={() => document.getElementById('emp-import-file')?.click()}
@@ -486,23 +484,23 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
               <FileSpreadsheet className={cn('h-6 w-6', dragOver ? 'text-primary' : 'text-gray-400')} />
             </div>
             <span className="mt-3 block text-sm">
-              {dragOver ? <strong className="text-primary">Drop to upload</strong> : importFile ? <strong>{importFile.name}</strong> : 'Drag a .csv / .xlsx here, or click to browse'}
+              {dragOver ? <strong className="text-primary">{tx('people:dropToUpload')}</strong> : importFile ? <strong>{importFile.name}</strong> : tx('people:dragACsvXlsxHereOr')}
             </span>
-            {!importFile && <span className="mt-1 block text-xs text-gray-400">First row must contain column headers</span>}
+            {!importFile && <span className="mt-1 block text-xs text-gray-400">{tx('people:firstRowMustContainColumnHeaders')}</span>}
           </div>
 
-          {previewMutation.isPending && <p className="mt-3 text-sm text-gray-500">Reading file…</p>}
+          {previewMutation.isPending && <p className="mt-3 text-sm text-gray-500">{tx('people:readingFile')}</p>}
           {importError && <p className="mt-3 text-sm text-red-700">{importError}</p>}
 
           {importPreview && (
             <div className="mt-3 space-y-2 rounded-lg border bg-gray-50/60 p-3 text-sm">
-              <p className="text-xs text-gray-500">{plural(importPreview.total_rows, 'data row')} detected. Adjust the column mapping if needed:</p>
+              <p className="text-xs text-gray-500">{tx('people:pluralDetectedAdjustTheColumnMapping', { plural: tx('people:countDataRows', { count: importPreview.total_rows }) })}</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {IMPORT_FIELDS.map((field) => (
                   <label key={field} className="flex items-center gap-2 text-xs">
                     <span className="w-24 shrink-0 font-medium text-gray-600">{IMPORT_LABEL[field]}{field === 'name' && <span className="text-red-500"> *</span>}</span>
                     <Select className="h-8 min-w-0 flex-1 text-xs" value={importMap[field] ?? ''} onChange={(e) => setImportMap({ ...importMap, [field]: e.target.value || null })}>
-                      <option value="">(not imported)</option>
+                      <option value="">{tx('people:notImported')}</option>
                       {importPreview.columns.map((c, i) => <option key={`${c}-${i}`} value={c}>{c}</option>)}
                     </Select>
                   </label>
@@ -512,12 +510,12 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
                 <div className="max-h-64 overflow-auto overscroll-contain">
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 z-10 border-b bg-white text-left text-gray-400">
-                      <tr><th className="py-1 pr-2">Name</th><th className="py-1 pr-2">Business unit</th><th className="py-1 pr-2">Department</th><th className="py-1 pr-2">Country</th><th className="py-1">Email</th></tr>
+                      <tr><th className="py-1 pr-2">{tx('common:name')}</th><th className="py-1 pr-2">{tx('common:businessUnit')}</th><th className="py-1 pr-2">{tx('people:department')}</th><th className="py-1 pr-2">{tx('people:country')}</th><th className="py-1">{tx('people:email')}</th></tr>
                     </thead>
                     <tbody className="divide-y">
                       {importPreview.preview_rows.map((r, i) => (
                         <tr key={i}>
-                          <td className="max-w-[140px] truncate py-1 pr-2">{r.name || <span className="text-red-500">(missing)</span>}</td>
+                          <td className="max-w-[140px] truncate py-1 pr-2">{r.name || <span className="text-red-500">{tx('people:missing')}</span>}</td>
                           <td className="py-1 pr-2">{(r.business_units || []).join(' / ') || '-'}</td>
                           <td className="py-1 pr-2">{r.department || '-'}</td>
                           <td className="py-1 pr-2">{r.country || '-'}</td>
@@ -533,15 +531,15 @@ function ImportEmployeesDialog({ onClose, onImported }: { onClose: () => void; o
 
           {importResult && (
             <div className="mt-3 text-sm">
-              <p className="text-green-700">Imported: {importResult.created} created, {importResult.updated} updated, {importResult.skipped} skipped (of {importResult.total_rows} rows).</p>
-              {importResult.errors.length > 0 && <ul className="mt-1 list-inside list-disc text-xs text-gray-500">{importResult.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
+              <p className="text-green-700">{tx('people:importedCreatedCreatedUpdatedUpdatedSkipped', { created: importResult.created, updated: importResult.updated, skipped: importResult.skipped, total_rows: importResult.total_rows })}</p>
+              {importResult.errors.length > 0 && <ul className="mt-1 list-inside list-disc text-xs text-gray-500">{importResult.errors.map((e, i) => <li key={i}>{said(e)}</li>)}</ul>}
             </div>
           )}
 
           <div className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>{importResult ? 'Close' : 'Cancel'}</Button>
+            <Button variant="outline" onClick={onClose}>{importResult ? tx('common:close2') : tx('common:cancel')}</Button>
             <Button onClick={() => importRun.mutate()} disabled={!importFile || previewMutation.isPending || importRun.isPending || !!importResult || !importMap.name}>
-              {importRun.isPending ? 'Importing…' : importPreview ? `Import ${importPreview.total_rows} rows` : 'Import'}
+              {importRun.isPending ? importPreview ? tx('common:importing') : tx('common:importing') : importPreview ? tx('people:importTotalRowsRows', { total_rows: importPreview.total_rows }) : tx('common:import')}
             </Button>
           </div>
         </CardContent>

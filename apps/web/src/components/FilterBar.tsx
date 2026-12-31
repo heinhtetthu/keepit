@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { locale, tx } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -30,7 +32,7 @@ const KIND: Record<string, Kind> = {
   count: 'count',
 }
 const COUNTS: { label: string; value: { gte?: string; lte?: string } }[] = [
-  { label: 'None', value: { lte: '0' } }, ...[1, 2, 3, 5].map((n) => ({ label: `${n} or more`, value: { gte: String(n) } })),
+  { label: tx('common:none'), value: { lte: '0' } }, ...[1, 2, 3, 5].map((n) => ({ label: tx('table:countOrMore', { count: n }), value: { gte: String(n) } })),
 ]
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
 const RENEWED = [7, 30, 60, 90, 180, 365]
@@ -41,12 +43,12 @@ const iso = (offset: number) => {
   return d.toLocaleDateString('en-CA')
 }
 const DATE_PRESETS: { label: string; value: () => object }[] = [
-  { label: 'Overdue', value: () => ({ lt: iso(0) }) },
-  { label: 'Next 7 days', value: () => ({ gte: iso(0), lte: iso(7) }) },
-  { label: 'Next 30 days', value: () => ({ gte: iso(0), lte: iso(30) }) },
-  { label: 'Next 90 days', value: () => ({ gte: iso(0), lte: iso(90) }) },
-  { label: 'Last 30 days', value: () => ({ gte: iso(-30), lte: iso(0) }) },
-  { label: 'This year', value: () => ({ gte: `${iso(0).slice(0, 4)}-01-01`, lte: `${iso(0).slice(0, 4)}-12-31` }) },
+  { label: tx('common:overdue'), value: () => ({ lt: iso(0) }) },
+  { label: tx('common:next7Days'), value: () => ({ gte: iso(0), lte: iso(7) }) },
+  { label: tx('common:next30Days'), value: () => ({ gte: iso(0), lte: iso(30) }) },
+  { label: tx('table:next90Days'), value: () => ({ gte: iso(0), lte: iso(90) }) },
+  { label: tx('table:last30Days'), value: () => ({ gte: iso(-30), lte: iso(0) }) },
+  { label: tx('table:thisYear'), value: () => ({ gte: `${iso(0).slice(0, 4)}-01-01`, lte: `${iso(0).slice(0, 4)}-12-31` }) },
 ]
 
 const isMeta = (k: string) => k === '__logic' || k === '__tab'
@@ -80,23 +82,23 @@ function useChoiceOptions(field: RecordField, enabled: boolean): string[] {
 }
 
 function describe(field: RecordField | undefined, slug: string, v: any): string {
-  if (slug === '__renewed_days') return `Renewed in last ${v} days`
+  if (slug === '__renewed_days') return tx('table:renewedInLastValueDays', { value: v })
   if (!field) return slug
-  if (v?.isEmpty) return `${field.name} is empty`
-  if (v?.notEmpty) return `${field.name} is set`
+  if (v?.isEmpty) return tx('table:nameIsEmpty', { name: field.name })
+  if (v?.notEmpty) return tx('table:nameIsSet', { name: field.name })
   const kind = KIND[field.field_type]
   if (kind === 'choice') {
     const vals = choiceValues(v).map((x) => field.options?.find((o) => o.value === x)?.label || x)
     return `${field.name}: ${vals.length > 2 ? `${vals.slice(0, 2).join(', ')} +${vals.length - 2}` : vals.join(', ')}`
   }
-  if (kind === 'boolean') return `${field.name}: ${v === true ? 'Yes' : 'No'}`
-  if (kind === 'text') return `${field.name} contains "${v}"`
+  if (kind === 'boolean') return `${field.name}: ${v === true ? tx('common:yes') : tx('common:no')}`
+  if (kind === 'text') return tx('table:nameContains', { name: field.name, value: v })
   if (kind === 'count') {
     const { gte, lte } = v
-    return `${field.name}: ${COUNTS.find((c) => same(c.value, v))?.label.toLowerCase() ?? (gte && lte ? (gte === lte ? gte : `${gte} to ${lte}`) : gte ? `${gte} or more` : `${lte} or fewer`)}`
+    return `${field.name}: ${COUNTS.find((c) => same(c.value, v))?.label.toLowerCase() ?? (gte && lte ? (gte === lte ? gte : tx('table:fromTo', { from: gte, to: lte })) : gte ? tx('table:gteOrMore', { gte }) : tx('table:lteOrFewer', { lte }))}`
   }
   const fmt = (x: string) => (kind === 'date' ? String(x).slice(0, 10) : x)
-  if (v?.lt) return `${field.name} before ${fmt(v.lt)}`
+  if (v?.lt) return tx('table:nameBefore', { name: field.name, date: fmt(v.lt) })
   if (v?.gte && v?.lte) return `${field.name} ${fmt(v.gte)} - ${fmt(v.lte)}`
   if (v?.gte) return `${field.name} ≥ ${fmt(v.gte)}`
   if (v?.lte) return `${field.name} ≤ ${fmt(v.lte)}`
@@ -114,7 +116,7 @@ export function ActiveFilters({ fields, value, onChange, simple }: { fields: Rec
           {describe(fields.find((f) => f.slug === slug), slug, v)}
           <button
             className="rounded-full p-0.5 text-gray-400 hover:bg-white hover:text-red-600"
-            aria-label="Remove filter"
+            aria-label={tx('table:removeFilter')}
             onClick={() => { const next = { ...value }; delete next[slug]; onChange(next) }}
           ><X className="h-3.5 w-3.5" /></button>
         </span>
@@ -123,12 +125,12 @@ export function ActiveFilters({ fields, value, onChange, simple }: { fields: Rec
         <button
           className="rounded-full px-2 py-1 text-xs text-gray-500 hover:text-gray-900"
           onClick={() => onChange(value.__logic === 'or' ? { ...value, __logic: 'and' } : { ...value, __logic: 'or' })}
-          title="Switch between matching all filters and matching any filter"
+          title={tx('table:switchBetweenMatchingAllFiltersAnd')}
         >
-          Match <b>{value.__logic === 'or' ? 'any' : 'all'}</b>
+          <Rich k={value.__logic === 'or' ? 'table:matchAnyOf' : 'table:matchAllOf'} c={{ b: <b /> }} />
         </button>
       )}
-      <button className="px-2 py-1 text-xs text-gray-500 hover:text-red-600" onClick={() => onChange({})}>Clear all</button>
+      <button className="px-2 py-1 text-xs text-gray-500 hover:text-red-600" onClick={() => onChange({})}>{tx('table:clearAll')}</button>
     </div>
   )
 }
@@ -148,7 +150,7 @@ export default function FilterButton({ fields, value, onChange, showRenewed, sim
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={cn(count > 0 && 'border-primary/50 text-primary')}>
         <SlidersHorizontal className="h-3.5 w-3.5 sm:mr-1.5" />
-        <span className="max-sm:sr-only">Filters</span>
+        <span className="max-sm:sr-only">{tx('table:filters')}</span>
         {count > 0 && <span className="ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{count}</span>}
       </Button>
       {open && <FilterPanel fields={fields} value={value} showRenewed={showRenewed} simple={simple} onClose={() => setOpen(false)} onApply={(f) => { onChange(f); setOpen(false) }} />}
@@ -189,27 +191,27 @@ function FilterPanel({ fields, value, onApply, onClose, showRenewed, simple }: {
         className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label="Filters"
+        aria-label={tx('table:filters')}
       >
         <header className="flex items-center justify-between border-b px-5 py-4">
-          <h2 className="text-base font-semibold">Filters</h2>
-          <button onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100" aria-label="Close"><X className="h-5 w-5" /></button>
+          <h2 className="text-base font-semibold">{tx('table:filters')}</h2>
+          <button onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100" aria-label={tx('common:close2')}><X className="h-5 w-5" /></button>
         </header>
         <div className="flex-1 overflow-y-auto">
           {filterable.length > 6 && (
             <div className="sticky top-0 z-10 border-b bg-white px-5 py-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a field" className="h-9 pl-9" />
+                <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder={tx('table:findAField')} className="h-9 pl-9" />
               </div>
             </div>
           )}
           {showRenewed && !find && (
-            <Section title="Renewed recently" icon={<RefreshCw className="h-3.5 w-3.5" />} active={isSet(draft.__renewed_days)} onClear={() => set('__renewed_days', null)}>
+            <Section title={tx('table:renewedRecently')} icon={<RefreshCw className="h-3.5 w-3.5" />} active={isSet(draft.__renewed_days)} onClear={() => set('__renewed_days', null)}>
               <div className="flex flex-wrap gap-1.5">
                 {RENEWED.map((d) => (
                   <Pill key={d} on={draft.__renewed_days === d} onClick={() => set('__renewed_days', draft.__renewed_days === d ? null : d)}>
-                    {d < 365 ? `Last ${d} days` : 'Last year'}
+                    {d < 365 ? tx('table:lastDateDays', { date: d }) : tx('table:lastYear')}
                   </Pill>
                 ))}
               </div>
@@ -218,20 +220,20 @@ function FilterPanel({ fields, value, onApply, onClose, showRenewed, simple }: {
           {shown.map((f) => (
             <FieldSection key={f.id} field={f} value={draft[f.slug]} simple={simple} onChange={(v) => set(f.slug, v)} />
           ))}
-          {!shown.length && <p className="px-5 py-10 text-center text-sm text-gray-400">No fields match.</p>}
+          {!shown.length && <p className="px-5 py-10 text-center text-sm text-gray-400">{tx('table:noFieldsMatch')}</p>}
         </div>
         <footer className="flex items-center gap-2 border-t bg-gray-50 px-5 py-3">
           {filterCount(draft) > 1 && !simple && (
             <div className="mr-auto flex rounded-md border bg-white p-0.5 text-xs">
               {(['and', 'or'] as const).map((m) => (
                 <button key={m} onClick={() => setDraft({ ...draft, __logic: m })} className={cn('rounded px-2 py-1', (draft.__logic ?? 'and') === m ? 'bg-gray-900 text-white' : 'text-gray-500')}>
-                  {m === 'and' ? 'Match all' : 'Match any'}
+                  {m === 'and' ? tx('table:matchAll') : tx('table:matchAny')}
                 </button>
               ))}
             </div>
           )}
-          <Button variant="ghost" className={cn((filterCount(draft) <= 1 || simple) && 'mr-auto')} onClick={() => setDraft({})}>Clear all</Button>
-          <Button onClick={() => onApply(draft)}>Show results</Button>
+          <Button variant="ghost" className={cn((filterCount(draft) <= 1 || simple) && 'mr-auto')} onClick={() => setDraft({})}>{tx('table:clearAll')}</Button>
+          <Button onClick={() => onApply(draft)}>{tx('table:showResults')}</Button>
         </footer>
       </aside>
     </div>,
@@ -244,7 +246,7 @@ function Section({ title, icon, active, onClear, children }: { title: string; ic
     <section className="border-b px-5 py-4 last:border-0">
       <div className="mb-2.5 flex items-center justify-between">
         <h3 className={cn('flex items-center gap-1.5 text-sm font-medium', active ? 'text-primary' : 'text-gray-800')}>{icon}{title}</h3>
-        {active && <button onClick={onClear} className="text-xs text-gray-400 hover:text-red-600">Clear</button>}
+        {active && <button onClick={onClear} className="text-xs text-gray-400 hover:text-red-600">{tx('common:clear')}</button>}
       </div>
       {children}
     </section>
@@ -271,8 +273,8 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
 
   const emptyToggles = (
     <div className="mt-2 flex gap-1.5">
-      <Pill on={emptyMode === 'empty'} onClick={() => onChange(emptyMode === 'empty' ? null : { isEmpty: true })}>Is empty</Pill>
-      <Pill on={emptyMode === 'set'} onClick={() => onChange(emptyMode === 'set' ? null : { notEmpty: true })}>Has a value</Pill>
+      <Pill on={emptyMode === 'empty'} onClick={() => onChange(emptyMode === 'empty' ? null : { isEmpty: true })}>{tx('table:isEmpty')}</Pill>
+      <Pill on={emptyMode === 'set'} onClick={() => onChange(emptyMode === 'set' ? null : { notEmpty: true })}>{tx('table:hasAValue')}</Pill>
     </div>
   )
 
@@ -288,7 +290,7 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
       <div className="rounded-lg border">
         <div className="relative border-b">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${field.name.toLowerCase()}`} className="h-9 w-full rounded-t-lg pl-9 pr-3 text-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('table:searchName', { name: locale() ? field.name : field.name.toLowerCase() })} className="h-9 w-full rounded-t-lg pl-9 pr-3 text-sm outline-none" />
         </div>
         <div className="max-h-48 overflow-y-auto py-1">
           {visible.map((o) => (
@@ -297,19 +299,19 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
               <span className="min-w-0 break-words">{label(o)}</span>
             </label>
           ))}
-          {!visible.length && <p className="px-3 py-3 text-center text-xs text-gray-400">No matches</p>}
+          {!visible.length && <p className="px-3 py-3 text-center text-xs text-gray-400">{tx('common:noMatches2')}</p>}
         </div>
       </div>
     ) : options.length ? (
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => <Pill key={o} on={selected.includes(o)} onClick={() => toggle(o)}>{label(o)}</Pill>)}
       </div>
-    ) : <p className="text-xs text-gray-400">No options yet.</p>
+    ) : <p className="text-xs text-gray-400">{tx('table:noOptionsYet')}</p>
   } else if (kind === 'boolean') {
     control = (
       <div className="flex gap-1.5">
-        <Pill on={value === true} onClick={() => onChange(value === true ? null : true)}>Yes</Pill>
-        <Pill on={!!value?.notTrue || value === false} onClick={() => onChange(value?.notTrue || value === false ? null : { notTrue: true })}>No</Pill>
+        <Pill on={value === true} onClick={() => onChange(value === true ? null : true)}>{tx('common:yes')}</Pill>
+        <Pill on={!!value?.notTrue || value === false} onClick={() => onChange(value?.notTrue || value === false ? null : { notTrue: true })}>{tx('common:no')}</Pill>
       </div>
     )
   } else if (kind === 'date' || kind === 'number' || kind === 'count') {
@@ -338,15 +340,15 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
           </div>
         )}
         <div className="flex items-center gap-2">
-          <Input type={kind === 'date' ? 'date' : 'number'} step={kind === 'count' ? 1 : 'any'} min={kind === 'count' ? 0 : undefined} className="h-9 min-w-0" value={cur.gte ?? ''} onChange={(e) => bound('gte', e.target.value)} aria-label={`${field.name} from`} placeholder="Min" />
+          <Input type={kind === 'date' ? 'date' : 'number'} step={kind === 'count' ? 1 : 'any'} min={kind === 'count' ? 0 : undefined} className="h-9 min-w-0" value={cur.gte ?? ''} onChange={(e) => bound('gte', e.target.value)} aria-label={tx('table:nameFrom', { name: field.name })} placeholder={tx('table:min')} />
           <span className="text-gray-400">-</span>
-          <Input type={kind === 'date' ? 'date' : 'number'} step={kind === 'count' ? 1 : 'any'} min={kind === 'count' ? 0 : undefined} className="h-9 min-w-0" value={cur.lte ?? ''} onChange={(e) => bound('lte', e.target.value)} aria-label={`${field.name} to`} placeholder="Max" />
+          <Input type={kind === 'date' ? 'date' : 'number'} step={kind === 'count' ? 1 : 'any'} min={kind === 'count' ? 0 : undefined} className="h-9 min-w-0" value={cur.lte ?? ''} onChange={(e) => bound('lte', e.target.value)} aria-label={tx('table:nameTo', { name: field.name })} placeholder={tx('table:max')} />
         </div>
       </div>
     )
   } else {
     control = (
-      <Input className="h-9" placeholder="Contains…" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || null)} />
+      <Input className="h-9" placeholder={tx('table:contains')} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || null)} />
     )
   }
 

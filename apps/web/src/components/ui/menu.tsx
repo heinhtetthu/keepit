@@ -1,5 +1,6 @@
 import { ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { MoreHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import BottomSheet, { useIsPhone } from './sheet'
@@ -15,7 +16,9 @@ export interface MenuItem {
 
 /** "⋯" row menu rendered in a portal so table scroll containers never clip it.
     On phones it comes up from the bottom. */
-export default function RowMenu({ items, label = 'Actions' }: { items: MenuItem[]; label?: string }) {
+export default function RowMenu({ items, label: givenLabel }: { items: MenuItem[]; label?: string }) {
+  const { t } = useTranslation()
+  const label = givenLabel ?? t('actions')
   const [open, setOpen] = useState(false)
   const phone = useIsPhone()
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)

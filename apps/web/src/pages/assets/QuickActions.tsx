@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, Laptop, Zap } from 'lucide-react'
@@ -16,17 +17,17 @@ type Tab = 'assign' | 'reassign' | 'offboard'
 
 const dash = <span className="text-gray-400">-</span>
 const ASSET_COLUMNS: Column<Asset>[] = [
-  { id: 'asset', label: 'Asset', sort: 'brand', locked: true, render: (a) => <TitleCell title={[a.brand, a.model].filter(Boolean).join(' ') || a.asset_type} sub={a.serial_number ?? undefined} /> },
-  { id: 'asset_type', label: 'Type', sort: 'asset_type', render: (a) => a.other_type_name || a.asset_type },
-  { id: 'serial', label: 'Serial / product no.', sort: 'serial_number', render: (a) => <span className="font-mono text-xs">{a.serial_number || '-'}</span> },
-  { id: 'location', label: 'Location', sort: 'location', render: (a) => a.location || dash },
-  { id: 'supplier', label: 'Supplier', sort: 'supplier', render: (a) => a.supplier || dash },
-  { id: 'warranty', label: 'Warranty', sort: 'warranty_end_date', render: (a) => a.warranty_end_date ? <span className="tabular-nums">{formatDate(a.warranty_end_date)}</span> : dash },
-  { id: 'purchase_date', label: 'Purchased', sort: 'purchase_date', render: (a) => a.purchase_date ? <span className="tabular-nums">{formatDate(a.purchase_date)}</span> : dash },
+  { id: 'asset', label: tx('common:asset'), sort: 'brand', locked: true, render: (a) => <TitleCell title={[a.brand, a.model].filter(Boolean).join(' ') || a.asset_type} sub={a.serial_number ?? undefined} /> },
+  { id: 'asset_type', label: tx('common:type'), sort: 'asset_type', render: (a) => a.other_type_name || a.asset_type },
+  { id: 'serial', label: tx('assets:serialProductNo'), sort: 'serial_number', render: (a) => <span className="font-mono text-xs">{a.serial_number || '-'}</span> },
+  { id: 'location', label: tx('common:location'), sort: 'location', render: (a) => a.location || dash },
+  { id: 'supplier', label: tx('assets:supplier'), sort: 'supplier', render: (a) => a.supplier || dash },
+  { id: 'warranty', label: tx('common:warranty'), sort: 'warranty_end_date', render: (a) => a.warranty_end_date ? <span className="tabular-nums">{formatDate(a.warranty_end_date)}</span> : dash },
+  { id: 'purchase_date', label: tx('assets:purchased'), sort: 'purchase_date', render: (a) => a.purchase_date ? <span className="tabular-nums">{formatDate(a.purchase_date)}</span> : dash },
 ]
 const ASSET_SORTS: SortDef[] = [
-  { id: 'brand', label: 'Asset (brand)' }, { id: 'asset_type', label: 'Type' }, { id: 'serial_number', label: 'Serial' }, { id: 'location', label: 'Location' },
-  { id: 'supplier', label: 'Supplier' }, { id: 'warranty_end_date', label: 'Warranty end', kind: 'date' }, { id: 'purchase_date', label: 'Purchase date', kind: 'date' },
+  { id: 'brand', label: tx('assets:assetBrand') }, { id: 'asset_type', label: tx('common:type') }, { id: 'serial_number', label: tx('assets:serial') }, { id: 'location', label: tx('common:location') },
+  { id: 'supplier', label: tx('assets:supplier') }, { id: 'warranty_end_date', label: tx('assets:warrantyEnd'), kind: 'date' }, { id: 'purchase_date', label: tx('assets:purchaseDate'), kind: 'date' },
 ]
 
 function useAssetFilterFields() {
@@ -34,10 +35,10 @@ function useAssetFilterFields() {
   return useMemo(() => {
     const names = (k: 'asset_type' | 'brand' | 'location' | 'vendor') => (ref?.[k] ?? []).map((r) => r.path)
     return [
-      filterField('asset_type', 'Type', 'select', names('asset_type')),
-      filterField('brand', 'Brand', 'select', names('brand')),
-      filterField('location', 'Location', 'select', names('location')),
-      filterField('supplier', 'Supplier', 'select', names('vendor')),
+      filterField('asset_type', tx('common:type'), 'select', names('asset_type')),
+      filterField('brand', tx('assets:brand'), 'select', names('brand')),
+      filterField('location', tx('common:location'), 'select', names('location')),
+      filterField('supplier', tx('assets:supplier'), 'select', names('vendor')),
     ]
   }, [ref])
 }
@@ -48,8 +49,8 @@ export default function QuickActions() {
   const can = useCan()
   // Assigning and reassigning are asset work; offboarding is for anyone who can act on assets, seats or people.
   const tabs = [
-    ...(can('asset.edit') ? [{ id: 'assign', label: 'Quick assign' }, { id: 'reassign', label: 'Reassign' }] : []),
-    ...(can('asset.edit') || can('record.edit') || can('employee.manage') ? [{ id: 'offboard', label: 'Offboarding' }] : []),
+    ...(can('asset.edit') ? [{ id: 'assign', label: tx('assets:quickAssign') }, { id: 'reassign', label: tx('common:reassign') }] : []),
+    ...(can('asset.edit') || can('record.edit') || can('employee.manage') ? [{ id: 'offboard', label: tx('assets:offboarding') }] : []),
   ]
   const asked = sp.get('tab') as Tab | null
   const tab = (tabs.some((t) => t.id === asked) ? asked : tabs[0]?.id) as Tab
@@ -59,8 +60,8 @@ export default function QuickActions() {
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><Zap className="h-5 w-5 text-gray-600" /></div>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">Quick actions</h1>
-            <p className="truncate text-sm text-gray-500">Common people workflows in one place.</p>
+            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{tx('assets:quickActions')}</h1>
+            <p className="truncate text-sm text-gray-500">{tx('assets:commonPeopleWorkflowsInOnePlace')}</p>
           </div>
         </div>
       </div>
@@ -87,20 +88,20 @@ function QuickAssign({ preselected }: { preselected: number[] }) {
   return (
     <>
       <Card className="shrink-0"><CardContent className="flex flex-wrap items-end gap-3 p-4">
-        <Field label="Employee" className="min-w-[240px] flex-1"><EmployeePicker value={employeeId} onChange={setEmployeeId} /></Field>
+        <Field label={tx('common:employee')} className="min-w-[240px] flex-1"><EmployeePicker value={employeeId} onChange={setEmployeeId} /></Field>
         <Button disabled={!employeeId || !picked.length || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
-          onSuccess: (r) => { toast.success(`Assigned ${r.updated} asset(s)`); setPicked([]) }, onError: (e) => toast.error(errorMessage(e)),
-        })}>Assign {picked.length || ''} asset(s)</Button>
+          onSuccess: (r) => { toast.success(tx('assets:assignedUpdatedAssetS', { updated: r.updated })); setPicked([]) }, onError: (e) => toast.error(errorMessage(e)),
+        })}>{picked.length ? tx('assets:assignCountAssetS', { count: picked.length }) : tx('assets:assignAssetS')}</Button>
       </CardContent></Card>
-      <TableToolbar state={t} searchPlaceholder="Brand, model, serial…" filterFields={fields} sorts={ASSET_SORTS} columns={ASSET_COLUMNS}>
-        {picked.length > 0 && <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setPicked([])}>Clear {picked.length} selected</Button>}
+      <TableToolbar state={t} searchPlaceholder={tx('assets:brandModelSerial')} filterFields={fields} sorts={ASSET_SORTS} columns={ASSET_COLUMNS}>
+        {picked.length > 0 && <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setPicked([])}>{tx('assets:clearCountSelected', { count: picked.length })}</Button>}
       </TableToolbar>
       <DataTable rows={data?.items ?? []} rowKey={(a) => a.id} columns={ASSET_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading && !data} fetching={isFetching} error={error ? errorMessage(error) : null}
         selected={picked} onSelectedChange={(ids) => setPicked(ids as number[])}
         onRowClick={(a) => setPicked((p) => p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id])}
-        empty={<EmptyRows icon={<Laptop className="h-9 w-9" />} title="No available assets" hint="Only unassigned, operational assets can be assigned here." />}
-        pager={{ page: t.page, pages: data?.total_pages ?? 1, total: data?.total ?? 0, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'available assets' }} />
+        empty={<EmptyRows icon={<Laptop className="h-9 w-9" />} title={tx('assets:noAvailableAssets')} hint={tx('assets:onlyUnassignedOperationalAssetsCanBe')} />}
+        pager={{ page: t.page, pages: data?.total_pages ?? 1, total: data?.total ?? 0, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('assets:availableAssets') }} />
     </>
   )
 }
@@ -120,24 +121,24 @@ function Reassign() {
     <>
       <Card className="shrink-0"><CardContent className="space-y-4 p-4">
         <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr_auto]">
-          <Field label="From"><EmployeePicker includeInactive value={from} onChange={(v) => { setFrom(v); setPicked([]); t.setPage(1) }} /></Field>
+          <Field label={tx('assets:from')}><EmployeePicker includeInactive value={from} onChange={(v) => { setFrom(v); setPicked([]); t.setPage(1) }} /></Field>
           <ArrowRight className="mx-auto mb-3 hidden h-4 w-4 text-gray-400 sm:block" />
-          <Field label="To (empty = unassign)"><EmployeePicker value={to} onChange={setTo} /></Field>
+          <Field label={tx('assets:toEmptyUnassign')}><EmployeePicker value={to} onChange={setTo} /></Field>
           <Button disabled={!picked.length || from === to || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
-            onSuccess: (r) => { toast.success(`Moved ${r.updated} asset(s)`); setPicked([]) }, onError: (e) => toast.error(errorMessage(e)),
-          })}>{to ? 'Transfer' : 'Unassign'} {picked.length || ''} asset(s)</Button>
+            onSuccess: (r) => { toast.success(tx('assets:movedUpdatedAssetS', { updated: r.updated })); setPicked([]) }, onError: (e) => toast.error(errorMessage(e)),
+          })}>{to ? (picked.length ? tx('assets:transferCountAssetS', { count: picked.length }) : tx('assets:transferAssetS')) : (picked.length ? tx('assets:unassignCountAssetS', { count: picked.length }) : tx('assets:unassignAssetS'))}</Button>
         </div>
       </CardContent></Card>
       {from ? (
         <>
-          <TableToolbar state={t} searchPlaceholder="Brand, model, serial…" filterFields={fields} sorts={ASSET_SORTS} columns={ASSET_COLUMNS} />
+          <TableToolbar state={t} searchPlaceholder={tx('assets:brandModelSerial')} filterFields={fields} sorts={ASSET_SORTS} columns={ASSET_COLUMNS} />
           <DataTable rows={view.rows} rowKey={(a) => a.id} columns={ASSET_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
             loading={isLoading && !data} selected={picked} onSelectedChange={(ids) => setPicked(ids as number[])}
             onRowClick={(a) => setPicked((p) => p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id])}
-            empty={<EmptyRows icon={<Laptop className="h-9 w-9" />} title={assets.length ? 'No assets match' : 'This employee holds no assets'} hint={assets.length ? undefined : ''} />}
-            pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'assets' }} />
+            empty={<EmptyRows icon={<Laptop className="h-9 w-9" />} title={assets.length ? tx('assets:noAssetsMatch') : tx('assets:thisEmployeeHoldsNoAssets')} hint={assets.length ? undefined : ''} />}
+            pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('assets:assets') }} />
         </>
-      ) : <p className="text-sm text-gray-500">Pick who the assets are moving from to see what they hold.</p>}
+      ) : <p className="text-sm text-gray-500">{tx('assets:pickWhoTheAssetsAreMoving')}</p>}
     </>
   )
 }
@@ -158,21 +159,21 @@ function Offboard() {
   return (
     <Card><CardContent className="space-y-4 p-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Employee" className="sm:col-span-2"><EmployeePicker value={employeeId} onChange={(id) => { setEmployeeId(id); setOpts({ ...opts, hand_over_to: null }) }} /></Field>
-        <Field label="Last day"><Input type="date" value={opts.effective_date} onChange={(e) => setOpts({ ...opts, effective_date: e.target.value })} /></Field>
+        <Field label={tx('common:employee')} className="sm:col-span-2"><EmployeePicker value={employeeId} onChange={(id) => { setEmployeeId(id); setOpts({ ...opts, hand_over_to: null }) }} /></Field>
+        <Field label={tx('common:lastDay')}><Input type="date" value={opts.effective_date} onChange={(e) => setOpts({ ...opts, effective_date: e.target.value })} /></Field>
       </div>
       {data && <div className="space-y-2">
-        {check('return_assets', 'Return all held assets', data.assets.length, can('asset.edit'))}
-        {check('close_borrows', 'Close open borrows', openBorrows.length, can('asset.edit'))}
-        {check('release_seats', 'Release license seats', data.seats.length, can('record.edit'))}
-        {check('deactivate', 'Deactivate employee and set resignation date', null, can('employee.manage'))}
+        {check('return_assets', tx('assets:returnAllHeldAssets'), data.assets.length, can('asset.edit'))}
+        {check('close_borrows', tx('assets:closeOpenBorrows'), openBorrows.length, can('asset.edit'))}
+        {check('release_seats', tx('assets:releaseLicenseSeats'), data.seats.length, can('record.edit'))}
+        {check('deactivate', tx('assets:deactivateEmployeeAndSetResignationDate'), null, can('employee.manage'))}
         {data.shared_accounts.length > 0 && <HandOver accounts={data.shared_accounts} leaving={data.employee.id} value={opts.hand_over_to ?? null} onChange={(id) => setOpts({ ...opts, hand_over_to: id })} canManage={can('employee.manage')} />}
-        {data.assets.length > 0 && <p className="text-xs text-gray-500">Assets: {data.assets.map((a) => a.display_name).join(', ')}</p>}
+        {data.assets.length > 0 && <p className="text-xs text-gray-500">{tx('assets:assetsValue', { value: data.assets.map((a) => a.display_name).join(', ') })}</p>}
       </div>}
       <div className="flex justify-end"><Button variant="destructive" disabled={!employeeId || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
-        onSuccess: (r) => { toast.success(`Offboarded: ${r.assets_returned} asset(s) returned, ${r.borrows_closed} borrow(s) closed, ${r.seats_released} seat(s) released${r.shared_accounts_handed_over ? `, ${r.shared_accounts_handed_over} shared account(s) handed over` : ''}`); setEmployeeId(null); setOpts({ ...opts, hand_over_to: null }) },
+        onSuccess: (r) => { toast.success(r.shared_accounts_handed_over ? tx('assets:offboardedAssetsReturnedAssetSReturned', { assets_returned: r.assets_returned, borrows_closed: r.borrows_closed, seats_released: r.seats_released, shared_accounts_handed_over: r.shared_accounts_handed_over }) : tx('assets:offboardedAssetsReturnedAssetSReturned2', { assets_returned: r.assets_returned, borrows_closed: r.borrows_closed, seats_released: r.seats_released })); setEmployeeId(null); setOpts({ ...opts, hand_over_to: null }) },
         onError: (e) => toast.error(errorMessage(e)),
-      })}><Check className="mr-1.5 h-4 w-4" />Complete offboarding</Button></div>
+      })}><Check className="mr-1.5 h-4 w-4" />{tx('assets:completeOffboarding')}</Button></div>
     </CardContent></Card>
   )
 }

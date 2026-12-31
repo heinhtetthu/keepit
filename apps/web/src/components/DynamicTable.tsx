@@ -1,3 +1,4 @@
+import { shown, tx, locale } from '@/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, Archive, Columns3, Copy, Eye, Pencil, RefreshCw, UserMinus, UserPlus } from 'lucide-react'
 import { useAuthStore } from '../store/auth'
@@ -96,20 +97,20 @@ export function ColumnPicker({ configuredFields, visibleSlugs, toggleColumn }: {
       align="right"
       panelClassName="p-1.5 w-60 max-h-80 overflow-y-auto"
       trigger={
-        <Button variant="outline" size="sm" title="Choose columns">
+        <Button variant="outline" size="sm" title={tx('common:chooseColumns')}>
           <Columns3 className="h-3.5 w-3.5 sm:mr-1.5" />
-          <span className="max-sm:sr-only">Columns</span>
+          <span className="max-sm:sr-only">{tx('common:columns')}</span>
         </Button>
       }
     >
-      <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Show columns</p>
+      <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{tx('common:showColumns')}</p>
       {configuredFields.map((field) => (
         <label key={field.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-gray-50 cursor-pointer">
           <input type="checkbox" className="h-4 w-4 accent-primary" checked={visibleSlugs.includes(field.slug)} onChange={() => toggleColumn(field.slug)} />
           <span className="truncate">{field.name}</span>
         </label>
       ))}
-      {configuredFields.length === 0 && <p className="p-2 text-xs text-gray-400">No extra columns for this type.</p>}
+      {configuredFields.length === 0 && <p className="p-2 text-xs text-gray-400">{tx('records:noExtraColumnsForThisType')}</p>}
     </Popover>
   )
 }
@@ -122,10 +123,10 @@ function daysUntil(dateStr: string | null, today?: string): number | null {
 
 function formatValue(field: RecordField, value: any): string {
   if (value === null || value === undefined || value === '') return ''
-  if (field.field_type === 'boolean') return value ? 'Yes' : 'No'
+  if (field.field_type === 'boolean') return value ? tx('common:yes') : tx('common:no')
   if (Array.isArray(value)) return value.join(', ')
   if (field.field_type === 'date' && typeof value === 'string') return value.slice(0, 10)
-  if (['currency', 'decimal'].includes(field.field_type) && typeof value === 'number') return value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  if (['currency', 'decimal'].includes(field.field_type) && typeof value === 'number') return value.toLocaleString(locale(), { maximumFractionDigits: 2 })
   return String(value)
 }
 
@@ -133,17 +134,17 @@ export function Expiry({ date, today, autoRenew }: { date: string | null; today?
   if (!date) return <span className="text-gray-300">-</span>
   const days = daysUntil(date, today)
   const tone = days === null ? 'text-gray-500' : days < 0 ? 'text-red-600' : days <= 7 ? 'text-orange-600' : days <= 30 ? 'text-amber-600' : 'text-gray-500'
-  const label = days === null ? '' : days < 0 ? `${-days}d overdue` : days === 0 ? 'today' : `in ${days}d`
+  const label = days === null ? '' : days < 0 ? tx('records:daysOverdueShort', { days: -days }) : days === 0 ? tx('common:today') : tx('records:inDaysD', { days })
   return (
     <span className="flex min-w-0 flex-col leading-tight">
       <TruncatedText text={date.slice(0, 10)} className="text-gray-900 tabular-nums" />
       <TruncatedText
-        text={`${label}${autoRenew === true ? ' · auto-renews' : ''}${autoRenew === false && days !== null && days <= 30 ? ' · renew manually' : ''}`}
+        text={`${label}${autoRenew === true ? ` ${tx('records:autoRenews')}` : ''}${autoRenew === false && days !== null && days <= 30 ? ` ${tx('records:renewManually')}` : ''}`}
         className={cn('text-xs', tone)}
       >
         {label}
-        {autoRenew === true && <span className="text-gray-400"> · auto</span>}
-        {autoRenew === false && days !== null && days <= 30 && <span className="font-medium text-amber-700"> · renew manually</span>}
+        {autoRenew === true && <span className="text-gray-400">{' '}{tx('records:auto')}</span>}
+        {autoRenew === false && days !== null && days <= 30 && <span className="font-medium text-amber-700">{' '}{tx('records:renewManually')}</span>}
       </TruncatedText>
     </span>
   )
@@ -183,7 +184,7 @@ const PHONE_WEIGHT_PX = 105
 
 function defaultWeight(key: string, field?: RecordField): number {
   if (key === '__primary') return 2.4
-  if (key === '__expiry') return 1.1
+  if (key === '__expiry') return 1.45
   switch (field?.field_type) {
     case 'long_text': return 1.6
     case 'text': case 'email': case 'url': case 'employee': return 1.4
@@ -231,7 +232,7 @@ export default function DynamicTable({
   ]
   const { weights, saved, save } = useColumnWidths(recordType, cols)
   const [live, setLive] = useState<number[] | null>(null) // weights while dragging
-  const shown = live && live.length === weights.length ? live : weights
+  const visible = live && live.length === weights.length ? live : weights
 
   const tableRef = useRef<HTMLTableElement>(null)
   const [tableWidth, setTableWidth] = useState(0)
@@ -244,17 +245,17 @@ export default function DynamicTable({
     ro.observe(host)
     return () => ro.disconnect()
   }, [])
-  const total = shown.reduce((a, b) => a + b, 0) || 1
+  const total = visible.reduce((a, b) => a + b, 0) || 1
   const phone = tableWidth > 0 && tableWidth < PHONE_PX
   const available = Math.max(1, tableWidth - SELECT_PX - ACTIONS_PX, phone ? Math.round(total * PHONE_WEIGHT_PX) : 0)
-  const px = shown.map((w) => Math.floor((available * w) / total))
+  const px = visible.map((w) => Math.floor((available * w) / total))
 
   /** Drag the border between column i and i+1: they trade width, the total stays the same. */
   const startResize = (i: number, e: React.PointerEvent) => {
     e.preventDefault()
     e.stopPropagation()
     const startX = e.clientX
-    const base = [...shown]
+    const base = [...visible]
     const pair = base[i] + base[i + 1]
     const minW = Math.min((MIN_COL_PX / available) * total, pair / 2)
     let latest = base
@@ -293,9 +294,9 @@ export default function DynamicTable({
     if (field.field_type === 'boolean') {
       const on = v === true || v === 'true'
       if (onToggle && canEdit && !record.archived) {
-        return <Switch checked={on} onChange={(next) => onToggle(record, field, next)} label={`${field.name}: ${on ? 'on' : 'off'}`} />
+        return <Switch checked={on} onChange={(next) => onToggle(record, field, next)} label={`${field.name}: ${on ? tx('common:on') : tx('common:off')}`} />
       }
-      return <span className={on ? 'text-emerald-700' : 'text-gray-400'}>{on ? 'On' : 'Off'}</span>
+      return <span className={on ? 'text-emerald-700' : 'text-gray-400'}>{on ? tx('common:on') : tx('common:off')}</span>
     }
     if (field.id === sf.cost?.id && v !== null && v !== undefined && v !== '') {
       const cur = sf.currency ? record.values?.[sf.currency.slug] : null
@@ -317,8 +318,8 @@ export default function DynamicTable({
   }
 
   const header = (c: Col) => {
-    if (c.key === '__primary') return { slug: tracked && sf.assignee ? sf.assignee.slug : 'name', label: tracked ? 'Holder' : 'Name', disabled: false }
-    if (c.key === '__expiry') return { slug: sf.expiry?.slug || '', label: 'Expires', disabled: !sf.expiry }
+    if (c.key === '__primary') return { slug: tracked && sf.assignee ? sf.assignee.slug : 'name', label: tracked ? tx('common:holder') : tx('common:name'), disabled: false }
+    if (c.key === '__expiry') return { slug: sf.expiry?.slug || '', label: tx('common:expires'), disabled: !sf.expiry }
     const f = c.field!
     return { slug: f.slug, label: f.name, disabled: f.sortable === false || ['long_text', 'multi_select'].includes(f.field_type) }
   }
@@ -339,7 +340,7 @@ export default function DynamicTable({
               checked={allSelected}
               ref={(el) => { if (el) el.indeterminate = someSelected && !allSelected }}
               onChange={toggleAll}
-              aria-label="Select all on this page"
+              aria-label={tx('common:selectAllOnThisPage')}
             />
           </th>
           {cols.map((c, i) => {
@@ -356,8 +357,8 @@ export default function DynamicTable({
                   <span
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label={`Resize ${h.label} column`}
-                    title="Drag to resize · double-click to reset"
+                    aria-label={tx('records:resizeLabelColumn', { label: h.label })}
+                    title={tx('records:dragToResizeDoubleClickTo')}
                     onPointerDown={(e) => startResize(i, e)}
                     onDoubleClick={() => save({})}
                     onClick={(e) => e.stopPropagation()}
@@ -369,7 +370,7 @@ export default function DynamicTable({
               >{h.label}</SortTh>
             )
           })}
-          <th className="px-2 py-2.5"><span className="sr-only">Actions</span></th>
+          <th className="px-2 py-2.5"><span className="sr-only">{tx('common:actions2')}</span></th>
         </tr>
       </thead>
       <tbody className="divide-y divide-gray-100">
@@ -386,14 +387,14 @@ export default function DynamicTable({
               onClick={() => onView(record)}
             >
               <td className="pl-4 pr-1 py-2.5" onClick={(e) => e.stopPropagation()}>
-                <input type="checkbox" className="h-4 w-4 cursor-pointer accent-primary" checked={selected} onChange={() => toggleRow(record.id)} aria-label={`Select ${record.name}`} />
+                <input type="checkbox" className="h-4 w-4 cursor-pointer accent-primary" checked={selected} onChange={() => toggleRow(record.id)} aria-label={tx('records:selectName', { name: record.name })} />
               </td>
               <td className="overflow-hidden px-3 py-2.5">
                 {tracked ? (
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={holder} />
                     <div className="min-w-0 flex-1">
-                      <TruncatedText text={holder || 'Unassigned'} className={cn('font-medium', holder ? 'text-gray-900' : 'italic text-gray-400')} />
+                      <TruncatedText text={holder || tx('records:unassigned')} className={cn('font-medium', holder ? 'text-gray-900' : 'italic text-gray-400')} />
                       <TruncatedText text={String(sub)} className="text-xs text-gray-500" />
                     </div>
                   </div>
@@ -401,7 +402,7 @@ export default function DynamicTable({
                   <div className="min-w-0">
                     <TruncatedText text={record.name} className="font-medium text-gray-900" />
                     {(record.status !== 'active' || record.archived) && (
-                      <p className="text-xs capitalize text-gray-500">{record.archived ? 'Archived' : record.status}</p>
+                      <p className="text-xs capitalize text-gray-500">{record.archived ? tx('records:archived') : shown(record.status)}</p>
                     )}
                   </div>
                 )}
@@ -418,13 +419,13 @@ export default function DynamicTable({
               )}
               <td className="px-2 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                 <RowMenu items={[
-                  { label: 'Open', icon: <Eye />, onSelect: () => onView(record) },
-                  { label: holder ? 'Reassign' : 'Assign', icon: <UserPlus />, onSelect: () => onSeatAction?.('reassign', record), hidden: !tracked || !canEdit || record.archived || !onSeatAction },
-                  { label: 'Swap with…', icon: <ArrowLeftRight />, onSelect: () => onSeatAction?.('swap', record), hidden: !tracked || !canEdit || record.archived || !onSeatAction },
-                  { label: 'Unassign', icon: <UserMinus />, onSelect: () => onSeatAction?.('unassign', record), hidden: !tracked || !canEdit || record.archived || !holder || !onSeatAction },
-                  { label: 'Edit', icon: <Pencil />, onSelect: () => onEdit(record), hidden: !canEdit || record.archived, divider: tracked },
-                  { label: 'Duplicate', icon: <Copy />, onSelect: () => onDuplicate?.(record), hidden: !canCreate || !onDuplicate || record.archived },
-                  { label: 'Archive', icon: <Archive />, onSelect: () => onArchive?.(record), hidden: !canDelete || !onArchive || record.archived, danger: true, divider: true },
+                  { label: tx('common:open'), icon: <Eye />, onSelect: () => onView(record) },
+                  { label: holder ? tx('common:reassign') : tx('common:assign'), icon: <UserPlus />, onSelect: () => onSeatAction?.('reassign', record), hidden: !tracked || !canEdit || record.archived || !onSeatAction },
+                  { label: tx('records:swapWith'), icon: <ArrowLeftRight />, onSelect: () => onSeatAction?.('swap', record), hidden: !tracked || !canEdit || record.archived || !onSeatAction },
+                  { label: tx('common:unassign'), icon: <UserMinus />, onSelect: () => onSeatAction?.('unassign', record), hidden: !tracked || !canEdit || record.archived || !holder || !onSeatAction },
+                  { label: tx('common:edit'), icon: <Pencil />, onSelect: () => onEdit(record), hidden: !canEdit || record.archived, divider: tracked },
+                  { label: tx('records:duplicate'), icon: <Copy />, onSelect: () => onDuplicate?.(record), hidden: !canCreate || !onDuplicate || record.archived },
+                  { label: tx('records:archive'), icon: <Archive />, onSelect: () => onArchive?.(record), hidden: !canDelete || !onArchive || record.archived, danger: true, divider: true },
                 ]} />
               </td>
             </tr>
@@ -434,8 +435,8 @@ export default function DynamicTable({
           <tr>
             <td colSpan={cols.length + 2} className="px-4 py-16 text-center">
               <RefreshCw className="mx-auto mb-2 h-5 w-5 text-gray-300" />
-              <p className="text-sm font-medium text-gray-600">Nothing here</p>
-              <p className="mt-1 text-xs text-gray-400">Try another tab, clear the search, or add a record.</p>
+              <p className="text-sm font-medium text-gray-600">{tx('common:nothingHere')}</p>
+              <p className="mt-1 text-xs text-gray-400">{tx('records:tryAnotherTabClearTheSearch')}</p>
             </td>
           </tr>
         )}

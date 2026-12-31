@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, X, Check, Search } from 'lucide-react'
 import { fieldClass } from '@/components/ui/input'
@@ -18,7 +19,7 @@ interface Props {
 /** Searchable single- or multi-select. Clicking anywhere outside collapses it and keeps the picks.
     It holds no <button> elements: a surrounding <label> forwards clicks to the first button inside,
     which used to remove the first chosen option. */
-export default function SearchableSelect({ options, value, onChange, multiple, placeholder = 'Select…', disabled, className }: Props) {
+export default function SearchableSelect({ options, value, onChange, multiple, placeholder = tx('table:select'), disabled, className }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -73,7 +74,7 @@ export default function SearchableSelect({ options, value, onChange, multiple, p
           <span key={v} className="inline-flex animate-pop-in items-center gap-1 rounded-md bg-primary-soft py-0.5 pl-2 pr-1 text-xs font-medium text-primary">
             {labelOf(v)}
             {!disabled && (
-              <span role="button" tabIndex={-1} aria-label={`Remove ${labelOf(v)}`} className="rounded p-0.5 hover:bg-primary/15"
+              <span role="button" tabIndex={-1} aria-label={tx('table:removeLabelOf', { labelOf: labelOf(v) })} className="rounded p-0.5 hover:bg-primary/15"
                 onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); remove(v) }}>
                 <X className="h-3 w-3" />
               </span>
@@ -87,11 +88,11 @@ export default function SearchableSelect({ options, value, onChange, multiple, p
         <div data-floating="true" className="absolute z-50 mt-1 w-full min-w-[14rem] animate-pop-in overflow-hidden rounded-xl border bg-white shadow-pop">
           <div className="relative border-b">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input autoFocus className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-gray-900 outline-none" placeholder="Search…"
+            <input autoFocus className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-gray-900 outline-none" placeholder={tx('common:search2')}
               value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <ul role="listbox" aria-multiselectable={multiple || undefined} className="max-h-56 overflow-y-auto p-1">
-            {filtered.length === 0 && <li className="px-3 py-4 text-center text-sm text-gray-400">No matches</li>}
+            {filtered.length === 0 && <li className="px-3 py-4 text-center text-sm text-gray-400">{tx('common:noMatches2')}</li>}
             {filtered.map((o, i) => {
               const isSel = selected.includes(o.value)
               return (
@@ -106,8 +107,8 @@ export default function SearchableSelect({ options, value, onChange, multiple, p
           </ul>
           {multiple && selected.length > 0 && (
             <div className="flex items-center justify-between border-t px-3 py-1.5 text-xs text-gray-500">
-              <span>{selected.length} selected</span>
-              <span role="button" tabIndex={-1} className="cursor-pointer font-medium text-primary hover:underline" onClick={close}>Done</span>
+              <span>{tx('common:countSelected', { count: selected.length })}</span>
+              <span role="button" tabIndex={-1} className="cursor-pointer font-medium text-primary hover:underline" onClick={close}>{tx('common:done')}</span>
             </div>
           )}
         </div>

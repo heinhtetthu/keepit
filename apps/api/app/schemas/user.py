@@ -130,6 +130,8 @@ class CurrentUser(BaseModel):
     is_owner: bool = False
     # light | dark | system: the person's own, in every workspace.
     theme: str = "light"
+    # en | my: the person's own, in every workspace.
+    language: str = "en"
     # Keepit staff: may open the platform console (only from the staff workspace).
     is_platform_admin: bool = False
     # Keepit's owner: adds and removes platform admins.

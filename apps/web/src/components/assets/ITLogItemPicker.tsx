@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, PackagePlus, Search } from 'lucide-react'
@@ -14,7 +15,7 @@ const optionOf = (a: Pick<Asset, 'id' | 'asset_type' | 'other_type_name' | 'bran
   id: a.id,
   group: a.other_type_name || a.asset_type,
   title: [a.brand, a.model].filter(Boolean).join(' ') || a.display_name,
-  sub: a.serial_number ? `S/N ${a.serial_number}` : 'No serial number',
+  sub: a.serial_number ? `S/N ${a.serial_number}` : tx('logs:noSerialNumber'),
   keywords: `${a.asset_type} ${a.other_type_name ?? ''} ${a.brand ?? ''} ${a.model ?? ''} ${a.serial_number ?? ''}`.toLowerCase(),
 })
 
@@ -88,8 +89,8 @@ export default function ITLogItemPicker({ value, onChange, current }: {
         className={cn(fieldClass, 'cursor-pointer select-none items-center gap-2.5 pl-3 pr-2.5 text-left outline-none focus-visible:border-primary focus-visible:shadow-glow', open && 'border-primary shadow-glow')}>
         <span className="min-w-0 flex-1 truncate">
           {selected ? <>{selected.title}<span className="text-gray-400"> · {selected.group} · {selected.sub}</span></>
-            : value?.kind === 'other' ? 'Other (not in the list)'
-              : <span className="text-gray-400">Pick an asset or Other…</span>}
+            : value?.kind === 'other' ? tx('logs:otherNotInTheList')
+              : <span className="text-gray-400">{tx('logs:pickAnAssetOrOther')}</span>}
         </span>
         <ChevronDown className={cn('ml-1 h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200', open && 'rotate-180 text-primary')} />
       </div>
@@ -99,11 +100,11 @@ export default function ITLogItemPicker({ value, onChange, current }: {
           style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 300) - 8)), width: Math.min(Math.max(rect.width, 300), window.innerWidth - 16), ...(below ? { top: rect.bottom + 4 } : { bottom: window.innerHeight - rect.top + 4 }) }}>
           <div className="relative border-b">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search type, brand, model or serial…" className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-gray-900 outline-none" />
+            <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('logs:searchTypeBrandModelOrSerial')} className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-gray-900 outline-none" />
           </div>
           <ul role="listbox" className="max-h-72 overflow-y-auto p-1">
-            {isLoading && <li className="px-3 py-4 text-center text-sm text-gray-400">Loading assets…</li>}
-            {!isLoading && !shown.length && <li className="px-3 py-3 text-center text-sm text-gray-400">{needle ? 'No available asset matches' : 'No assets are available to lend'}</li>}
+            {isLoading && <li className="px-3 py-4 text-center text-sm text-gray-400">{tx('logs:loadingAssets')}</li>}
+            {!isLoading && !shown.length && <li className="px-3 py-3 text-center text-sm text-gray-400">{needle ? tx('logs:noAvailableAssetMatches') : tx('logs:noAssetsAreAvailableToLend')}</li>}
             {shown.map((o, i) => (
               <li key={o.id} role="option" aria-selected={selected?.id === o.id}>
                 {(i === 0 || shown[i - 1].group !== o.group) && <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{o.group}</div>}
@@ -121,7 +122,7 @@ export default function ITLogItemPicker({ value, onChange, current }: {
               <button type="button" onMouseEnter={() => setActive(shown.length)} onClick={() => pick(shown.length)}
                 className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors', active === shown.length && 'bg-gray-100')}>
                 <PackagePlus className="h-4 w-4 shrink-0 text-gray-400" />
-                <span className="flex-1">Other (not in the list)</span>
+                <span className="flex-1">{tx('logs:otherNotInTheList')}</span>
                 {value?.kind === 'other' && <Check className="h-4 w-4 shrink-0 text-primary" />}
               </button>
             </li>

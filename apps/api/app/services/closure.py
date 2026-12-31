@@ -26,6 +26,7 @@ from app.models.workspace import Workspace
 from app.services.data_export import ensure_owner
 from app.services.email import send_email
 from app.services.identity import system_scope
+from app.services.texts import N_, email_html, language_of, tr
 
 logger = logging.getLogger("worker.closure")
 
@@ -66,10 +67,10 @@ async def close_workspace(db: AsyncSession, user: User, password: str) -> Worksp
                     details=f"Closed by the owner; deleted for good after {ws.delete_after.date().isoformat()} unless reopened")
     from app.services.billing import notify_workspace_admins
     await notify_workspace_admins(
-        db, ws.id, "Your Keepit workspace is closed",
-        f"{user.name} closed {ws.name}. Nobody can use it now, and reminders have stopped. All its data will be deleted for good "
-        f"on {ws.delete_after.date().isoformat()}. Until then the owner can sign in and reopen it, or download an export of everything.",
-        link_path="/")
+        db, ws.id, N_("Your Keepit workspace is closed"),
+        [N_("{who} closed {workspace}. Nobody can use it now, and reminders have stopped. All its data will be deleted for good "
+            "on {day}. Until then the owner can sign in and reopen it, or download an export of everything.")],
+        link_path="/", who=user.name, workspace=ws.name, day=ws.delete_after.date().isoformat())
     return ws
 
 
@@ -86,8 +87,9 @@ async def reopen_workspace(db: AsyncSession, user: User) -> Workspace:
     from app.services.audit import log_audit
     await log_audit(db, "workspace.reopen", "workspace", ws.id, ws.name, user_id=user.id, details="Reopened by the owner")
     from app.services.billing import notify_workspace_admins
-    await notify_workspace_admins(db, ws.id, "Your Keepit workspace is open again",
-                                  f"{user.name} reopened {ws.name}. Everything is back, exactly as it was.", link_path="/")
+    await notify_workspace_admins(db, ws.id, N_("Your Keepit workspace is open again"),
+                                  [N_("{who} reopened {workspace}. Everything is back, exactly as it was.")],
+                                  link_path="/", who=user.name, workspace=ws.name)
     return ws
 
 
@@ -107,9 +109,10 @@ async def run_closures(db: AsyncSession, now: datetime | None = None) -> int:
         ws.renewal_notice = tag
         await db.flush()
         await notify_workspace_admins(
-            db, ws.id, "Your closed Keepit workspace will be deleted soon",
-            f"{ws.name} was closed and will be deleted for good on {ws.delete_after.date().isoformat()}. "
-            "To keep it, sign in as the owner and reopen it before then, or download an export of everything.", link_path="/")
+            db, ws.id, N_("Your closed Keepit workspace will be deleted soon"),
+            [N_("{workspace} was closed and will be deleted for good on {day}. "
+                "To keep it, sign in as the owner and reopen it before then, or download an export of everything.")],
+            link_path="/", workspace=ws.name, day=ws.delete_after.date().isoformat())
     due = list((await db.execute(select(Workspace).where(
         Workspace.status == "closed", Workspace.delete_after.is_not(None), Workspace.delete_after <= now,
         Workspace.is_demo.is_(False), Workspace.is_internal.is_(False)))).scalars())
@@ -134,7 +137,7 @@ async def delete_workspace(db: AsyncSession, ws: Workspace) -> None:
     from app.services.documents.storage import get_storage
 
     ws_id, name, slug = ws.id, ws.name, ws.slug
-    admins = [(u.email, u.name) for u in (await db.execute(select(User).where(
+    admins = [(u.email, u.name, language_of(u)) for u in (await db.execute(select(User).where(
         User.workspace_id == ws_id, User.is_superuser.is_(True), User.is_active.is_(True),
         User.support_for_id.is_(None), User.invitation_pending.is_(False)))).scalars()]
     receipts = [f"{p.receipt_number}: {money(p.amount, p.currency)}, {p.period_start.date().isoformat() if p.period_start else ''}"
@@ -164,11 +167,14 @@ async def delete_workspace(db: AsyncSession, ws: Workspace) -> None:
                             details=f"Closed by its owner and deleted for good (slug {slug})."
                                     + (" Billing records kept: " + "; ".join(receipts) if receipts else " No payments."))
     link = f"{get_settings().FRONTEND_URL.rstrip('/')}/signup"
-    for email, person in admins:
+    for email, person, lang in admins:
         try:
-            body = f"{name} was closed 30 days ago and has now been deleted for good, with all its data. Thank you for using Keepit."
-            await send_email(email, "Your Keepit workspace has been deleted",
-                             f"<p>Hi {escape(person)},</p><p>{escape(body)}</p><p>You are welcome back any time: "
-                             f"<a href=\"{escape(link)}\">create a new workspace</a>.</p>", f"{body}\n{link}", workspace_id=staff_id)
+            body = tr(lang, "{workspace} was closed 30 days ago and has now been deleted for good, with all its data. Thank you for using Keepit.",
+                      workspace=name)
+            await send_email(email, tr(lang, "Your Keepit workspace has been deleted"),
+                             email_html(lang, f"<p>{tr(lang, 'Hi {name},', name=escape(person))}</p><p>{escape(body)}</p>"
+                                              f"<p>{tr(lang, 'You are welcome back any time.')} "
+                                              f"<a href=\"{escape(link)}\">{tr(lang, 'Create a new workspace')}</a></p>"),
+                             f"{body}\n{link}", workspace_id=staff_id)
         except Exception:
             pass

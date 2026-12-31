@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { UsersRound } from 'lucide-react'
 import type { MentionDirectory } from '@workspace/core'
@@ -68,8 +69,8 @@ export function MentionBox({ value, onChange, directory, placeholder, onSubmit, 
   const caret = useRef<number | null>(null)
 
   const choices = useMemo<Choice[]>(() => [
-    ...(directory?.teams ?? []).map((t) => ({ token: `team:${t.id}`, name: t.name, sub: `Team · ${t.members?.length ?? 0} ${t.members?.length === 1 ? 'person' : 'people'}`, team: true, blocked: !t.members?.length })),
-    ...(directory?.people ?? []).map((p) => ({ token: `user:${p.id}`, name: p.name, sub: p.can_open ? undefined : "Can't open this item", team: false, blocked: !p.can_open })),
+    ...(directory?.teams ?? []).map((t) => ({ token: `team:${t.id}`, name: t.name, sub: tx('collab:teamTotalPeople', { count: t.members?.length, total: t.members?.length ?? 0 }), team: true, blocked: !t.members?.length })),
+    ...(directory?.people ?? []).map((p) => ({ token: `user:${p.id}`, name: p.name, sub: p.can_open ? undefined : tx('collab:cantOpenThisItem'), team: false, blocked: !p.can_open })),
   ], [directory])
   const needle = query?.q.toLowerCase() ?? ''
   const shown = query ? choices.filter((c) => c.name.toLowerCase().includes(needle))
@@ -128,10 +129,10 @@ export function MentionBox({ value, onChange, directory, placeholder, onSubmit, 
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSubmit?.() }
         }}
         className="block min-h-[76px] w-full resize-y rounded-lg border border-input bg-white px-3 py-2 pr-10 text-sm text-gray-900 shadow-soft placeholder:text-gray-400 focus-visible:border-primary focus-visible:shadow-glow focus-visible:outline-none" />
-      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openAt} title="Mention someone" aria-label="Mention someone"
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openAt} title={tx('collab:mentionSomeone')} aria-label={tx('collab:mentionSomeone')}
         className="press absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold text-gray-400 hover:bg-gray-100 hover:text-primary">@</button>
       {query && shown.length > 0 && (
-        <ul role="listbox" aria-label="People and teams" className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 animate-pop-in overflow-auto rounded-xl border bg-white p-1 shadow-pop sm:right-auto sm:w-80">
+        <ul role="listbox" aria-label={tx('collab:peopleAndTeams')} className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 animate-pop-in overflow-auto rounded-xl border bg-white p-1 shadow-pop sm:right-auto sm:w-80">
           {shown.map((c) => (
             <li key={c.token} role="option" aria-selected={usable[active] === c}>
               <button type="button" disabled={c.blocked} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(c)}

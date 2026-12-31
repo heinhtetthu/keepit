@@ -13,6 +13,7 @@ from app.models.document import Document
 from app.models.reminder import TelegramBot
 from app.models.settings import SystemSetting
 from app.services.clock import app_today
+from app.services.texts import tr, workspace_language
 
 logger = logging.getLogger("asset_alerts")
 LAST_KEY = "asset_alert_last_date"
@@ -24,6 +25,7 @@ async def _setting(db: AsyncSession, key: str) -> str | None:
 
 async def build_digest(db: AsyncSession, days: int) -> str | None:
     d0 = await app_today(db)
+    lang = await workspace_language(db)
     end = d0 + timedelta(days=days)
     warranties = (await db.execute(select(Asset).where(Asset.deleted_at.is_(None), Asset.warranty_end_date.between(d0, end))
                                    .order_by(Asset.warranty_end_date).limit(25))).unique().scalars().all()
@@ -34,16 +36,16 @@ async def build_digest(db: AsyncSession, days: int) -> str | None:
                                 .order_by(AssetBorrow.expected_return_date).limit(25))).scalars().all()
     if not (warranties or docs or overdue):
         return None
-    parts = [f"<b>Asset digest · {d0.isoformat()}</b>"]
+    parts = [tr(lang, "<b>Asset digest · {day}</b>", day=d0.isoformat())]
     if warranties:
-        parts.append(f"\n<b>Warranties ending within {days} days</b>")
+        parts.append("\n" + tr(lang, "<b>Warranties ending within {days} days</b>", days=days))
         parts += [f"• {escape(a.display_name)} - {a.warranty_end_date.isoformat()}" for a in warranties]
     if docs:
-        parts.append(f"\n<b>Documents expiring within {days} days</b>")
-        parts += [f"• {escape(d.title)} ({escape(d.category)}) - {d.expiry_date.isoformat()}" for d in docs]
+        parts.append("\n" + tr(lang, "<b>Documents expiring within {days} days</b>", days=days))
+        parts += [f"• {escape(d.title)} ({escape(tr(lang, d.category))}) - {d.expiry_date.isoformat()}" for d in docs]
     if overdue:
-        parts.append("\n<b>Overdue borrows</b>")
-        parts += [f"• {escape(b.item_name)} → {escape(b.borrower_name)} (due {b.expected_return_date.isoformat()})" for b in overdue]
+        parts.append("\n" + tr(lang, "<b>Overdue borrows</b>"))
+        parts += [f"• {escape(b.item_name)} → {escape(b.borrower_name)} ({tr(lang, 'due {day}', day=b.expected_return_date.isoformat())})" for b in overdue]
     return "\n".join(parts)
 
 

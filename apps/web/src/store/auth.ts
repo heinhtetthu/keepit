@@ -11,6 +11,8 @@ interface User {
   is_owner?: boolean
   /** The person's light/dark choice (same in every workspace). */
   theme?: 'light' | 'dark' | 'system'
+  /** The language they read Keepit in (same in every workspace). */
+  language?: string
   permissions: string[]
   must_change_password?: boolean
   /** {record_type_id: 'view' | 'edit'}; null = edit everywhere (system administrator). */

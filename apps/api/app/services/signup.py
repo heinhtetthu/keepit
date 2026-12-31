@@ -28,6 +28,7 @@ from app.models.signup import SignupRequest
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.services.email import send_email
+from app.services.texts import SETTING, email_html, language_of, tr, workspace_language
 
 DISPOSABLE_FILE = Path(__file__).resolve().parent.parent / "data" / "disposable_domains.txt"
 
@@ -62,8 +63,10 @@ def _token() -> tuple[str, str]:
     return raw, sha256(raw.encode()).hexdigest()
 
 
-def _link(path: str, raw: str) -> str:
-    return f"{get_settings().FRONTEND_URL.rstrip('/')}{path}?token={raw}"
+def _link(path: str, raw: str, language: str = "en") -> str:
+    """The page opens in the language of the email that holds the link."""
+    shown = "" if language == "en" else f"&lang={language}"
+    return f"{get_settings().FRONTEND_URL.rstrip('/')}{path}?token={raw}{shown}"
 
 
 async def _email_free(db: AsyncSession, email: str) -> bool:
@@ -72,7 +75,7 @@ async def _email_free(db: AsyncSession, email: str) -> bool:
 
 # ------------------------------------------------------------------ sign-up
 async def start_signup(db: AsyncSession, *, email: str, name: str, company_name: str, password: str,
-                       terms_version: str | None = None) -> None:
+                       terms_version: str | None = None, language: str = "en") -> None:
     s = get_settings()
     if not s.SIGNUP_ENABLED:
         raise ValidationException("Sign-up is closed right now.")
@@ -90,13 +93,15 @@ async def start_signup(db: AsyncSession, *, email: str, name: str, company_name:
                          token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(hours=s.SIGNUP_LINK_TTL_HOURS),
                          terms_version=terms_version, terms_accepted_at=datetime.now(timezone.utc) if terms_version else None))
     await db.flush()
-    link = _link("/verify-email", raw)
+    link = _link("/verify-email", raw, language)
+    lang, app, hours = language, s.APP_NAME, s.SIGNUP_LINK_TTL_HOURS
     await send_email(
-        email, f"Confirm your {s.APP_NAME} account",
-        f"<p>Hi {escape(name)},</p><p>Confirm your email to create the {escape(company_name)} workspace on {escape(s.APP_NAME)}:</p>"
-        f"<p><a href=\"{escape(link)}\">Confirm my email</a></p><p>The link expires in {s.SIGNUP_LINK_TTL_HOURS} hours. "
-        "If you did not sign up, ignore this email.</p>",
-        f"Confirm your email to create your {s.APP_NAME} workspace: {link}\nThe link expires in {s.SIGNUP_LINK_TTL_HOURS} hours.")
+        email, tr(lang, "Confirm your {app} account", app=app),
+        email_html(lang, f"<p>{tr(lang, 'Hi {name},', name=escape(name))}</p>"
+                         f"<p>{tr(lang, 'Confirm your email to create the {company} workspace on {app}:', company=escape(company_name), app=escape(app))}</p>"
+                         f"<p><a href=\"{escape(link)}\">{tr(lang, 'Confirm my email')}</a></p>"
+                         f"<p>{tr(lang, 'The link expires in {hours} hours. If you did not sign up, ignore this email.', hours=hours)}</p>"),
+        tr(lang, "Confirm your email to create your {app} workspace: {link}\nThe link expires in {hours} hours.", app=app, link=link, hours=hours))
 
 
 def _slug_base(name: str) -> str:
@@ -120,7 +125,7 @@ def _username_from(email: str) -> str:
     return local or "admin"
 
 
-async def confirm_signup(db: AsyncSession, raw: str) -> User:
+async def confirm_signup(db: AsyncSession, raw: str, language: str = "en") -> User:
     """Create the workspace and its first admin. Runs in system context (before sign-in)."""
     row = (await db.execute(select(SignupRequest).where(SignupRequest.token_hash == sha256(raw.encode()).hexdigest())
                             .with_for_update())).scalar_one_or_none()
@@ -131,7 +136,8 @@ async def confirm_signup(db: AsyncSession, raw: str) -> User:
     row.used_at = datetime.now(timezone.utc)
     user = await create_workspace(db, row.company_name, email=row.email, name=row.name, hashed_password=row.hashed_password,
                                   username=_username_from(row.email), details="Workspace created by self-service sign-up"
-                                  + (f"; accepted the terms and privacy policy of {row.terms_version}" if row.terms_version else ""))
+                                  + (f"; accepted the terms and privacy policy of {row.terms_version}" if row.terms_version else ""),
+                                  language=language)
     if row.terms_version:
         # Only system jobs may write workspaces (row-level security): step out of the new workspace and back.
         from app.db.session import use_workspace
@@ -144,9 +150,9 @@ async def confirm_signup(db: AsyncSession, raw: str) -> User:
 
 
 async def create_workspace(db: AsyncSession, company_name: str, *, email: str, name: str, hashed_password: str,
-                           username: str, details: str, copy_from: User | None = None) -> User:
+                           username: str, details: str, copy_from: User | None = None, language: str = "en") -> User:
     """A new Free workspace with this person as its admin. Leaves the session scoped
-    to the new workspace. ``copy_from``: the person's existing row, whose
+    to the new workspace. ``language``: theirs, which the workspace's messages start in too. ``copy_from``: the person's existing row, whose
     authenticator app carries over (they are the same person)."""
     from app.db.session import use_workspace
     from app.seed import provision_workspace
@@ -156,10 +162,12 @@ async def create_workspace(db: AsyncSession, company_name: str, *, email: str, n
         "email": email, "username": username, "name": name, "hashed_password": hashed_password})
     if copy_from is not None:
         user.mfa_secret, user.mfa_recovery_hashes, user.mfa_last_step = copy_from.mfa_secret, copy_from.mfa_recovery_hashes, copy_from.mfa_last_step
-        user.theme = copy_from.theme
+        user.theme, language = copy_from.theme, copy_from.language
+    user.language = language
     # The company name is also the workspace's display name in the app.
     from app.models.settings import SystemSetting
     db.add(SystemSetting(key="app_name", value=company_name, description="Workspace name"))
+    db.add(SystemSetting(key=SETTING, value=language, description="Language of Telegram messages and invitations"))
     from app.services.audit import log_audit
     await log_audit(db, "workspace.create", "workspace", user.workspace_id, company_name, user_id=user.id, details=details)
     await db.flush()
@@ -181,27 +189,32 @@ async def send_invitation(db: AsyncSession, user: User, inviter: User) -> None:
     from app.models.settings import SystemSetting
     company = (await db.execute(select(SystemSetting.value).where(
         SystemSetting.workspace_id == user.workspace_id, SystemSetting.key == "app_name"))).scalar() or s.APP_NAME
-    link = _link("/accept-invite", raw)
-    from app.services.identity import used_elsewhere
+    from app.services.identity import rows_for_email, used_elsewhere
+    # In their own language when they already use Keepit, else in the workspace's.
+    known = next((r for r in await rows_for_email(db, user.email) if not r.invitation_pending and r.support_for_id is None), None)
+    lang = language_of(known) if known else await workspace_language(db, user.workspace_id)
+    link = _link("/accept-invite", raw, lang)
+    app, days, who = s.APP_NAME, s.INVITE_LINK_TTL_DAYS, inviter.name
+    subject = tr(lang, "{who} invited you to {company} on {app}", who=who, company=company, app=app)
+    hello = (f"<p>{tr(lang, 'Hi {name},', name=escape(user.name))}</p>"
+             f"<p>{tr(lang, '{who} invited you to the {company} workspace on {app}.', who=escape(who), company=escape(company), app=escape(app))}</p>")
     if await used_elsewhere(db, user.email, user.workspace_id):
         # They already use Keepit: they accept with the password they have.
         await send_email(
-            user.email, f"{inviter.name} invited you to {company} on {s.APP_NAME}",
-            f"<p>Hi {escape(user.name)},</p><p>{escape(inviter.name)} invited you to the {escape(company)} workspace on {escape(s.APP_NAME)}.</p>"
-            f"<p><a href=\"{escape(link)}\">Accept the invitation</a> with your usual {escape(s.APP_NAME)} password. "
-            "After that you can switch between your workspaces from your account menu.</p>"
-            f"<p>The link expires in {s.INVITE_LINK_TTL_DAYS} days.</p>",
-            f"{inviter.name} invited you to {company} on {s.APP_NAME}. Accept with your usual password: {link}\n"
-            f"The link expires in {s.INVITE_LINK_TTL_DAYS} days.",
+            user.email, subject,
+            email_html(lang, hello + f"<p><a href=\"{escape(link)}\">{tr(lang, 'Accept the invitation')}</a></p>"
+                             f"<p>{tr(lang, 'Use your usual {app} password. After that you can switch between your workspaces from your account menu.', app=escape(app))}</p>"
+                             f"<p>{tr(lang, 'The link expires in {days} days.', days=days)}</p>"),
+            tr(lang, "{who} invited you to {company} on {app}. Accept with your usual password: {link}\nThe link expires in {days} days.",
+               who=who, company=company, app=app, link=link, days=days),
             workspace_id=user.workspace_id)
         return
     await send_email(
-        user.email, f"{inviter.name} invited you to {company} on {s.APP_NAME}",
-        f"<p>Hi {escape(user.name)},</p><p>{escape(inviter.name)} invited you to the {escape(company)} workspace on {escape(s.APP_NAME)}.</p>"
-        f"<p><a href=\"{escape(link)}\">Accept the invitation and choose a password</a></p>"
-        f"<p>The link expires in {s.INVITE_LINK_TTL_DAYS} days. You will sign in with this email address.</p>",
-        f"{inviter.name} invited you to {company} on {s.APP_NAME}. Accept and choose a password: {link}\n"
-        f"The link expires in {s.INVITE_LINK_TTL_DAYS} days.",
+        user.email, subject,
+        email_html(lang, hello + f"<p><a href=\"{escape(link)}\">{tr(lang, 'Accept the invitation and choose a password')}</a></p>"
+                         f"<p>{tr(lang, 'The link expires in {days} days. You will sign in with this email address.', days=days)}</p>"),
+        tr(lang, "{who} invited you to {company} on {app}. Accept and choose a password: {link}\nThe link expires in {days} days.",
+           who=who, company=company, app=app, link=link, days=days),
         workspace_id=user.workspace_id)
 
 

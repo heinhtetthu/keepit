@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useState, type ReactNode } from 'react'
 import { ArrowLeftRight, FileText, Laptop, Plus, UserRound, X } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -9,8 +10,8 @@ import type { EntityRef } from './DocumentDialogs'
 export type LinkItem = EntityRef & { label?: string | null }
 
 const KIND: Record<EntityRef['entity_type'], { icon: typeof Laptop; noun: string }> = {
-  asset: { icon: Laptop, noun: 'Asset' }, employee: { icon: UserRound, noun: 'Employee' },
-  record: { icon: FileText, noun: 'Record' }, borrow: { icon: ArrowLeftRight, noun: 'Borrow entry' },
+  asset: { icon: Laptop, noun: tx('common:asset') }, employee: { icon: UserRound, noun: tx('common:employee') },
+  record: { icon: FileText, noun: tx('common:record') }, borrow: { icon: ArrowLeftRight, noun: tx('documents:borrowEntry') },
 }
 const same = (a: EntityRef, b: EntityRef) => a.entity_type === b.entity_type && a.entity_id === b.entity_id
 
@@ -22,7 +23,7 @@ export default function LinkPicker({ value, onChange }: { value: LinkItem[]; onC
   const onlyAsset = of('asset').length === 1 ? of('asset')[0].entity_id : 0
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-gray-600">Linked to{value.length > 0 && ` (${value.length})`}</p>
+      <p className="text-xs font-medium text-gray-600">{tx('documents:linkedToCount', { count: value.length > 0 ? ` (${value.length})` : '' })}</p>
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {value.map((l) => {
@@ -31,7 +32,7 @@ export default function LinkPicker({ value, onChange }: { value: LinkItem[]; onC
             return (
               <li key={`${l.entity_type}:${l.entity_id}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border bg-gray-50 py-1 pl-2 pr-1 text-sm text-gray-800">
                 <Icon className="h-3.5 w-3.5 shrink-0 text-gray-400" aria-label={noun} /><span className="truncate">{name}</span>
-                <button type="button" aria-label={`Unlink ${name}`} onClick={() => onChange(value.filter((v) => !same(v, l)))} className="press rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-700"><X className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label={tx('documents:unlinkName', { name })} onClick={() => onChange(value.filter((v) => !same(v, l)))} className="press rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-700"><X className="h-3.5 w-3.5" /></button>
               </li>
             )
           })}
@@ -42,7 +43,7 @@ export default function LinkPicker({ value, onChange }: { value: LinkItem[]; onC
         {can('employee.view') && <EmployeeAdder taken={of('employee').map((v) => v.entity_id)} onAdd={(id, label) => add({ entity_type: 'employee', entity_id: id, label })} />}
       </div>
       {!!onlyAsset && can('employee.view') && <HolderHint assetId={onlyAsset} value={value} onAdd={add} />}
-      <Hint>One invoice can cover several assets and people. It then shows on each of their pages.</Hint>
+      <Hint>{tx('documents:oneInvoiceCanCoverSeveralAssets')}</Hint>
     </div>
   )
 }
@@ -57,7 +58,7 @@ function AssetAdder({ taken, onAdd }: { taken: number[]; onAdd: (id: number, lab
     queryKey: ['assets', 'picker', q], queryFn: () => api.assets.list({ q: q || undefined, page_size: 50, sort: 'asset_type', order: 'asc' }), placeholderData: keepPreviousData,
   })
   return (
-    <Combobox value={null} placeholder="+ Add an asset" searchPlaceholder="Name, serial number, holder…" onSearch={setQ} emptyText={isFetching ? 'Searching…' : 'No matches'}
+    <Combobox value={null} placeholder={tx('documents:addAnAsset')} searchPlaceholder={tx('documents:nameSerialNumberHolder')} onSearch={setQ} emptyText={isFetching ? tx('common:searching') : tx('common:noMatches2')}
       options={(data?.items ?? []).filter((a) => !taken.includes(a.id)).map((a) => ({ value: String(a.id), label: a.display_name, sublabel: [a.other_type_name || a.asset_type, a.employee?.name].filter(Boolean).join(' · ') }))}
       onChange={(v) => { const a = data?.items.find((x) => String(x.id) === v); if (a) onAdd(a.id, a.display_name) }} />
   )
@@ -66,7 +67,7 @@ function AssetAdder({ taken, onAdd }: { taken: number[]; onAdd: (id: number, lab
 function EmployeeAdder({ taken, onAdd }: { taken: number[]; onAdd: (id: number, label: string) => void }) {
   const { data = [] } = useEmployees()
   return (
-    <Combobox value={null} placeholder="+ Add an employee" searchPlaceholder="Name, email or unit…"
+    <Combobox value={null} placeholder={tx('documents:addAnEmployee')} searchPlaceholder={tx('documents:nameEmailOrUnit')}
       options={data.filter((e) => !taken.includes(e.id)).map((e) => ({ value: String(e.id), label: e.name, sublabel: [e.title, e.business_units.join(', ')].filter(Boolean).join(' · ') || undefined, keywords: `${e.email ?? ''}` }))}
       onChange={(v) => { const e = data.find((x) => String(x.id) === v); if (e) onAdd(e.id, e.name) }} />
   )
@@ -79,7 +80,7 @@ function HolderHint({ assetId, value, onAdd }: { assetId: number; value: LinkIte
   if (!holder || value.some((v) => v.entity_type === 'employee' && v.entity_id === holder.id)) return null
   return (
     <button type="button" onClick={() => onAdd({ entity_type: 'employee', entity_id: holder.id, label: holder.name })} className="press inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-      <Plus className="h-3.5 w-3.5" />Also link {holder.name}, who holds it
+      <Plus className="h-3.5 w-3.5" />{tx('documents:alsoLinkNameWhoHoldsIt', { name: holder.name })}
     </button>
   )
 }

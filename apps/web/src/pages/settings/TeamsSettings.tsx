@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useState } from 'react'
 import { Check, Pencil, Plus, Search, Trash2, UsersRound } from 'lucide-react'
 import { dropFrom, errorMessage, useCollabMutation, useMentionDirectory, useTeams, type Team } from '@workspace/core'
@@ -19,24 +20,24 @@ export default function TeamsSettings() {
   const { confirm, dialog } = useConfirm()
   const remove = useCollabMutation((api, id: number) => api.teams.remove(id), dropFrom((id: number) => id, 'teams'))
   return (
-    <Panel icon={UsersRound} title="Teams" description="Mention a team in a comment or give it a task and everyone in it is told. Being in a team does not change what someone can see or edit."
-      actions={manage && <Button size="sm" onClick={() => setEditing('new')}><Plus className="h-4 w-4" />Add team</Button>}>
-      {isLoading ? <p className="text-sm text-gray-400">Loading…</p> : !teams.length ? (
-        <EmptyState icon={<UsersRound className="h-6 w-6" />} title="No teams yet">{manage ? 'Add one for IT, HR, Finance or whoever shares work.' : 'A workspace admin can add teams.'}</EmptyState>
+    <Panel icon={UsersRound} title={tx('common:teams')} description={tx('users:mentionATeamInAComment')}
+      actions={manage && <Button size="sm" onClick={() => setEditing('new')}><Plus className="h-4 w-4" />{tx('users:addTeam')}</Button>}>
+      {isLoading ? <p className="text-sm text-gray-400">{tx('common:loading')}</p> : !teams.length ? (
+        <EmptyState icon={<UsersRound className="h-6 w-6" />} title={tx('users:noTeamsYet')}>{manage ? tx('users:addOneForITHRFinance') : tx('users:aWorkspaceAdminCanAddTeams')}</EmptyState>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {teams.map((t) => (
             <li key={t.id} className="rounded-xl border p-4">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1"><p className="truncate font-medium text-gray-900">{t.name}</p>{t.description && <p className="text-xs text-gray-500">{t.description}</p>}</div>
-                {manage && <RowMenu label={`Actions for ${t.name}`} items={[
-                  { label: 'Edit', icon: <Pencil />, onSelect: () => setEditing(t) },
-                  { label: 'Delete', icon: <Trash2 />, danger: true, onSelect: () => confirm('Delete team', `Delete ${t.name}? Its members keep their accounts.`, () => remove.mutateAsync(t.id).then(() => toast.success('Team deleted')), 'Delete') },
+                {manage && <RowMenu label={tx('common:actionsForName', { name: t.name })} items={[
+                  { label: tx('common:edit'), icon: <Pencil />, onSelect: () => setEditing(t) },
+                  { label: tx('common:delete'), icon: <Trash2 />, danger: true, onSelect: () => confirm(tx('users:deleteTeam'), tx('users:deleteNameItsMembersKeepTheir', { name: t.name }), () => remove.mutateAsync(t.id).then(() => toast.success(tx('users:teamDeleted'))), tx('common:delete')) },
                 ]} />}
               </div>
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {(t.members ?? []).map((m) => <li key={m.id} className="inline-flex items-center gap-1.5 rounded-full border bg-gray-50 py-0.5 pl-0.5 pr-2.5 text-xs text-gray-700"><Avatar name={m.name} size="sm" />{m.name}</li>)}
-                {!t.members?.length && <li className="text-xs text-gray-400">Nobody in it yet</li>}
+                {!t.members?.length && <li className="text-xs text-gray-400">{tx('users:nobodyInItYet')}</li>}
               </ul>
             </li>
           ))}
@@ -64,17 +65,17 @@ function TeamDialog({ team, onClose }: { team: Team | null; onClose: () => void 
   const people = everyone.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
   const toggle = (id: number) => setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
   return (
-    <Modal title={team ? 'Edit team' : 'Add team'} onClose={onClose} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => { toast.success(team ? 'Team saved' : 'Team added'); onClose() }, onError: (e) => setError(errorMessage(e)) })}>Save</Button>
+    <Modal title={team ? tx('users:editTeam') : tx('users:addTeam')} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+      <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => { toast.success(team ? tx('users:teamSaved') : tx('users:teamAdded')); onClose() }, onError: (e) => setError(errorMessage(e)) })}>{tx('common:save')}</Button>
     </>}>
       <div className="space-y-4">
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <Field label="Name" required><Input autoFocus value={name} maxLength={100} placeholder="IT support" onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="What it is for"><Input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label={tx('common:name')} required><Input autoFocus value={name} maxLength={100} placeholder={tx('users:itSupport')} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={tx('users:whatItIsFor')}><Input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} /></Field>
         <div className="space-y-2">
-          <p className="text-xs font-medium text-gray-600">People ({ids.length})</p>
-          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><Input aria-label="Search people" className="pl-9" placeholder="Search people…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <p className="text-xs font-medium text-gray-600">{tx('users:peopleCount', { count: ids.length })}</p>
+          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><Input aria-label={tx('users:searchPeople')} className="pl-9" placeholder={tx('users:searchPeople2')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <ul className="max-h-60 divide-y overflow-auto rounded-lg border">
             {people.map((p) => {
               const on = ids.includes(p.id)
@@ -84,7 +85,7 @@ function TeamDialog({ team, onClose }: { team: Team | null; onClose: () => void 
                   <Avatar name={p.name} size="sm" /><span className="truncate text-gray-900">{p.name}</span></button></li>
               )
             })}
-            {!people.length && <li className="px-3 py-6 text-center text-sm text-gray-400">Nobody matches. Invite people in Users &amp; roles first.</li>}
+            {!people.length && <li className="px-3 py-6 text-center text-sm text-gray-400">{tx('users:nobodyMatchesInvitePeopleInUsers')}</li>}
           </ul>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { fieldClass } from './input'
 import { cn } from '@/lib/utils'
 
@@ -15,7 +16,7 @@ export interface ComboOption {
 
 /** Searchable single-select dropdown. The list renders in a portal so modals
     and scroll areas never clip it; arrow keys + Enter work while typing. */
-export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, customLabel, footer, className, disabled, hideSearch, compact, onSearch }: {
+export default function Combobox({ options, value, onChange, placeholder: givenPlaceholder, searchPlaceholder: givenSearch, emptyText: givenEmpty, allowCustom, customLabel, footer, className, disabled, hideSearch, compact, onSearch }: {
   options: ComboOption[]
   value: string | null
   onChange: (value: string | null, custom?: boolean) => void
@@ -37,6 +38,10 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
   /** The options come from the server: called with the search text once typing pauses. */
   onSearch?: (text: string) => void
 }) {
+  const { t } = useTranslation()
+  const placeholder = givenPlaceholder ?? t('select')
+  const searchPlaceholder = givenSearch ?? t('search')
+  const emptyText = givenEmpty ?? t('noMatches')
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
@@ -51,8 +56,8 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
   search.current = onSearch
   useEffect(() => {
     if (!search.current) return
-    const t = window.setTimeout(() => search.current?.(q.trim()), 200)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(() => search.current?.(q.trim()), 200)
+    return () => window.clearTimeout(timer)
   }, [q])
   const remote = !!onSearch
   const shown = useMemo(() => (needle && !remote
@@ -161,7 +166,7 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
             {custom && (
               <li>
                 <button type="button" onMouseEnter={() => setActive(shown.length)} onClick={() => pick(shown.length)} className={cn('w-full px-3 py-2 text-left text-sm', active === shown.length && 'bg-gray-100')}>
-                  {customLabel ? customLabel(custom) : <>Use “{custom}” <span className="text-gray-400">(not in the list)</span></>}
+                  {customLabel ? customLabel(custom) : <>{t('useTyped', { text: custom })} <span className="text-gray-400">{t('notInList')}</span></>}
                 </button>
               </li>
             )}

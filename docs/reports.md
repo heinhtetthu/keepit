@@ -17,6 +17,8 @@
 - Summary statistics
 - Data table with page numbers
 
+Burmese is drawn with its own font and wraps between syllables ([translation.md](translation.md#pdfs)).
+
 ## Custom Reports
 
 1. Go to **Reports**

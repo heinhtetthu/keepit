@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { userKey } from '@/store/auth'
 import { useEffect, useState } from 'react'
 import { LayoutGrid, List, Rows3, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -6,9 +8,9 @@ import { cn } from '@/lib/utils'
 export type ViewMode = 'thumbnail' | 'list' | 'details'
 
 const MODES: { key: ViewMode; label: string }[] = [
-  { key: 'thumbnail', label: 'Thumbnail' },
-  { key: 'list', label: 'List' },
-  { key: 'details', label: 'Details' },
+  { key: 'thumbnail', label: tx('table:thumbnail') },
+  { key: 'list', label: tx('table:list') },
+  { key: 'details', label: tx('common:details') },
 ]
 
 const ICONS: { [m in ViewMode]: typeof LayoutGrid } = {
@@ -45,14 +47,14 @@ export function useViewMode(storageKey: string | undefined, initial: ViewMode = 
 
 export function ViewSwitcher({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode) => void }) {
   return (
-    <div className="inline-flex rounded-md border bg-white overflow-hidden shadow-sm" role="group" aria-label="View format">
+    <div className="inline-flex rounded-md border bg-white overflow-hidden shadow-sm" role="group" aria-label={tx('table:viewFormat')}>
       {MODES.map(({ key, label }) => {
         const Icon = ICONS[key]
         return (
           <button
             key={key}
-            title={`${label} view`}
-            aria-label={`${label} view`}
+            title={tx('table:labelView', { label })}
+            aria-label={tx('table:labelView', { label })}
             aria-pressed={mode === key}
             onClick={() => onChange(key)}
             className={cn(
@@ -78,14 +80,14 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-xs text-gray-500">
-        Page <span className="font-medium text-gray-700">{page}</span> of {pages}
+        <Rich k="table:pagePageOfPages" v={{ page, pages }} c={{ s: <span className="font-medium text-gray-700" /> }} />
       </p>
       <div className="flex items-center gap-1">
         <button
           className="p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
-          aria-label="Previous page"
+          aria-label={tx('table:previousPage')}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -106,7 +108,7 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
           className="p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
           disabled={page >= pages}
           onClick={() => onPage(page + 1)}
-          aria-label="Next page"
+          aria-label={tx('table:nextPage')}
         >
           <ChevronRight className="h-4 w-4" />
         </button>

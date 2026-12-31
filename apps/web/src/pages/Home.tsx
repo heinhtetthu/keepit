@@ -1,3 +1,5 @@
+import { writeDate } from '@workspace/core'
+import { tx } from '@/i18n'
 import { Suspense } from 'react'
 import { lazyPage } from '../components/Progress'
 import { useNavigate } from 'react-router-dom'
@@ -9,7 +11,7 @@ const AssetDashboard = lazyPage(() => import('../components/assets/AssetDashboar
 
 function greeting() {
   const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  return h < 12 ? tx('nav:goodMorning') : h < 18 ? tx('nav:goodAfternoon') : tx('nav:goodEvening')
 }
 
 /** One home: greeting + quick actions, then asset and renewal overviews by permission. */
@@ -19,18 +21,18 @@ export default function Home() {
   const openCreate = useCreateMenu((s) => s.setOpen)
   const navigate = useNavigate()
   const quick = [
-    { label: 'Create', icon: Plus, run: () => openCreate(true), show: true, primary: true },
-    { label: 'Assign assets', icon: ArrowLeftRight, run: () => navigate('/quick-actions?tab=assign'), show: has('asset.edit') },
-    { label: 'Lend an item', icon: Handshake, run: () => navigate('/it-logs?tab=borrows'), show: has('itlog.manage') },
-    { label: 'Upload document', icon: FileUp, run: () => navigate('/documents'), show: has('document.upload') },
+    { label: tx('nav:create'), icon: Plus, run: () => openCreate(true), show: true, primary: true },
+    { label: tx('nav:assignAssets'), icon: ArrowLeftRight, run: () => navigate('/quick-actions?tab=assign'), show: has('asset.edit') },
+    { label: tx('nav:lendAnItem'), icon: Handshake, run: () => navigate('/it-logs?tab=borrows'), show: has('itlog.manage') },
+    { label: tx('nav:uploadDocument'), icon: FileUp, run: () => navigate('/documents'), show: has('document.upload') },
   ].filter((q) => q.show)
   return (
     <div className="space-y-8">
       <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary-soft via-white to-white p-6 shadow-soft sm:p-8">
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-primary/15 blur-3xl" />
-        <p className="text-sm font-medium text-primary">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">{greeting()}{name ? `, ${name}` : ''}</h1>
-        <p className="mt-1 max-w-xl text-sm text-gray-500">Here's what needs attention across your assets and renewals.</p>
+        <p className="text-sm font-medium text-primary">{writeDate(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">{greeting()}{name ? tx('nav:greetingName', { name }) : ''}</h1>
+        <p className="mt-1 max-w-xl text-sm text-gray-500">{tx('nav:heresWhatNeedsAttentionAcrossYour')}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {quick.map((q) => (
             <button key={q.label} onClick={q.run}

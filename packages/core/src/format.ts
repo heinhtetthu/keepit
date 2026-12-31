@@ -1,15 +1,63 @@
 /** Formatting helpers with no DOM dependency. */
+
+let locale: string | undefined
+/** The locale dates and amounts are written in; unset follows the device. */
+export const setLocale = (code: string | undefined) => { locale = code }
+
+// Chrome and Edge ship without Burmese dates and would write them in English, so Keepit writes them itself.
+const MY_MONTHS = ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ']
+const MY_DAYS: Record<string, string> = { Sunday: 'တနင်္ဂနွေနေ့', Monday: 'တနင်္လာနေ့', Tuesday: 'အင်္ဂါနေ့', Wednesday: 'ဗုဒ္ဓဟူးနေ့', Thursday: 'ကြာသပတေးနေ့', Friday: 'သောကြာနေ့', Saturday: 'စနေနေ့' }
+const burmese = () => !!locale?.startsWith('my')
+
+function burmeseDate(d: Date, o: Intl.DateTimeFormatOptions): string {
+  const date = o.dateStyle || o.day || o.month || o.year || o.weekday
+  const time = o.timeStyle || o.hour || o.minute
+  const want: Intl.DateTimeFormatOptions = {
+    timeZone: o.timeZone,
+    ...(o.dateStyle || o.day ? { day: 'numeric' } : {}),
+    ...(o.dateStyle || o.month ? { month: 'numeric' } : {}),
+    ...(o.dateStyle || o.year ? { year: 'numeric' } : {}),
+    ...(o.dateStyle === 'full' || o.weekday ? { weekday: 'long' } : {}),
+    ...(time ? { hour: 'numeric', minute: '2-digit' } : {}),
+    ...(o.second || (o.timeStyle && o.timeStyle !== 'short') ? { second: '2-digit' } : {}),
+  }
+  const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', want).formatToParts(d).map((x) => [x.type, x.value]))
+  const day = [part.day, part.month && MY_MONTHS[Number(part.month) - 1], part.year].filter(Boolean).join(' ')
+  return [
+    part.weekday && MY_DAYS[part.weekday],
+    date && day,
+    time && `${part.hour}:${part.minute}${part.second ? `:${part.second}` : ''} ${part.dayPeriod}`,
+  ].filter(Boolean).join('၊ ')
+}
+
+/** Dates and times as people read them in the chosen language. Use these, not `toLocaleString`, for a date. */
+export const writeDate = (d: Date, o?: Intl.DateTimeFormatOptions): string =>
+  burmese() ? burmeseDate(d, o ?? { dateStyle: 'medium' }) : d.toLocaleDateString(locale, o)
+export const writeTime = (d: Date, o?: Intl.DateTimeFormatOptions): string =>
+  burmese() ? burmeseDate(d, { timeStyle: 'short' }) : d.toLocaleTimeString(locale, o)
+export const writeDateTime = (d: Date, o?: Intl.DateTimeFormatOptions): string =>
+  burmese() ? burmeseDate(d, o ?? { dateStyle: 'medium', timeStyle: 'short' }) : d.toLocaleString(locale, o)
+
+const MY_UNITS: Partial<Record<Intl.RelativeTimeFormatUnit, string>> = { second: 'စက္ကန့်', minute: 'မိနစ်', hour: 'နာရီ', day: 'ရက်', week: 'ပတ်', month: 'လ', year: 'နှစ်' }
+/** "3 days ago", "yesterday", "in 2 hours". */
+export function writeRelative(n: number, unit: Intl.RelativeTimeFormatUnit): string {
+  if (!burmese()) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(n, unit)
+  if (unit === 'second' && Math.abs(n) < 10) return 'ယခုလေးတင်'
+  if (unit === 'day' && Math.abs(n) <= 1) return n < 0 ? 'မနေ့က' : n > 0 ? 'မနက်ဖြန်' : 'ယနေ့'
+  return n < 0 ? `လွန်ခဲ့သော ${-n} ${MY_UNITS[unit]}က` : `နောက် ${n} ${MY_UNITS[unit]}`
+}
+
 export function formatDate(value?: string | null): string {
   if (!value) return '-'
   const d = new Date(value.length === 10 ? `${value}T00:00:00` : value)
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return Number.isNaN(d.getTime()) ? value : writeDate(d, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 export function formatMoney(amount?: string | number | null, currency?: string | null): string {
   if (amount === null || amount === undefined || amount === '') return '-'
   const n = typeof amount === 'number' ? amount : Number(amount)
   if (Number.isNaN(n)) return String(amount)
-  const s = n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  const s = n.toLocaleString(locale, { maximumFractionDigits: 2 })
   return currency ? `${s} ${currency}` : s
 }
 

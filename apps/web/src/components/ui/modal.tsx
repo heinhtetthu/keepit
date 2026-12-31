@@ -1,5 +1,6 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +16,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, size
   /** Above other open dialogs (e.g. the upgrade prompt over a form). */
   onTop?: boolean
 }) {
+  const { t } = useTranslation()
   const [closing, setClosing] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   // Callers often pass a new onClose on every render; keep the latest in a ref so the
@@ -32,7 +34,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, size
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     if (!panel.current?.contains(document.activeElement)) {
-      panel.current?.querySelector<HTMLElement>('[autofocus],[role="combobox"],input,textarea,button:not([aria-label="Close"])')?.focus({ preventScroll: true })
+      panel.current?.querySelector<HTMLElement>('[autofocus],[role="combobox"],input,textarea,button:not([data-close])')?.focus({ preventScroll: true })
     }
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [close])
@@ -60,7 +62,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, size
             <h2 className="text-base font-semibold text-gray-900">{title}</h2>
             {subtitle && <p className="mt-0.5 truncate text-sm text-gray-500">{subtitle}</p>}
           </div>
-          <button onClick={close} className="press -m-1 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Close">
+          <button onClick={close} className="press -m-1 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" data-close aria-label={t('close')}>
             <X className="h-5 w-5" />
           </button>
         </div>

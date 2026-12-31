@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -83,16 +85,16 @@ export default function GlobalSearch({ className, autoFocus }: { className?: str
           ref={inputRef}
           type="text"
           value={q}
-          placeholder="Search records, assets, people…"
+          placeholder={tx('nav:searchRecordsAssetsPeople')}
           autoFocus={autoFocus}
           className="h-10 w-full rounded-xl border border-input bg-gray-50 pl-9 pr-16 text-sm text-gray-900 transition-[background-color,border-color,box-shadow] duration-150 placeholder:text-gray-400 hover:border-gray-300 focus:border-primary focus:bg-white focus:shadow-glow focus:outline-none"
           onFocus={() => setOpen(true)}
           onChange={(e) => { setQ(e.target.value); setOpen(true); debouncedQuery(e.target.value); setHighlight(0) }}
           onKeyDown={onKeyDown}
-          aria-label="Search records"
+          aria-label={tx('nav:searchRecords')}
         />
         <kbd className="hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-400 select-none pointer-events-none">
-          {/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}
+          {/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : tx('nav:ctrlK')}
         </kbd>
       </div>
 
@@ -100,7 +102,7 @@ export default function GlobalSearch({ className, autoFocus }: { className?: str
         <div className="absolute left-0 right-0 z-50 mt-1.5 max-h-[70vh] animate-pop-in overflow-y-auto rounded-xl border bg-white shadow-pop">
           {results.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-gray-400">
-              {isFetching || q.trim() !== query ? 'Searching…' : `No matches for "${q.trim()}"`}
+              {(isFetching || q.trim() !== query) ? tx('common:searching') : tx('nav:noMatchesForValue', { value: q.trim() })}
             </p>
           ) : (
             <div className="py-1.5">
@@ -135,8 +137,7 @@ export default function GlobalSearch({ className, autoFocus }: { className?: str
       {open && !q.trim() && (
         <div className="absolute left-0 right-0 z-50 mt-1.5 animate-pop-in rounded-xl border bg-white px-4 py-3 shadow-pop">
           <p className="text-xs text-gray-400">
-            Search records, assets (brand, model, serial), employees, shared accounts and documents.
-            Press <kbd className="rounded border border-gray-200 bg-white px-1 py-0.5 text-[10px]">Esc</kbd> to close.
+            <Rich k="nav:searchRecordsAssetsBrandModelSerial" c={{ kbd: <kbd className="rounded border border-gray-200 bg-white px-1 py-0.5 text-[10px]" /> }} />
           </p>
         </div>
       )}

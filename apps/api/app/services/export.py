@@ -11,9 +11,10 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Spacer
 
 from app.models.record_type import RecordField
+from app.services import pdf_text
 from app.services.record import _format_value
 
 
@@ -63,32 +64,32 @@ def export_to_pdf(fields: list[RecordField], records: list[dict[str, Any]], reco
     styles = getSampleStyleSheet()
     elements = []
 
-    elements.append(Paragraph(f"{escape(record_type_name)} Report", styles["Title"]))
+    elements.append(pdf_text.paragraph(f"{escape(record_type_name)} Report", styles["Title"]))
     elements.append(Spacer(1, 0.2 * inch))
-    elements.append(Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}", styles["Normal"]))
+    elements.append(pdf_text.paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}", styles["Normal"]))
 
     if summary:
         elements.append(Spacer(1, 0.1 * inch))
         for key, val in summary.items():
-            elements.append(Paragraph(f"<b>{escape(str(key))}:</b> {escape(str(val))}", styles["Normal"]))
+            elements.append(pdf_text.paragraph(f"<b>{escape(str(key))}:</b> {escape(str(val))}", styles["Normal"]))
 
     if filters:
         elements.append(Spacer(1, 0.1 * inch))
         filter_text = ", ".join(f"{k}={v}" for k, v in filters.items() if v)
         if filter_text:
-            elements.append(Paragraph(f"<b>Filters:</b> {escape(filter_text)}", styles["Normal"]))
+            elements.append(pdf_text.paragraph(f"<b>Filters:</b> {escape(filter_text)}", styles["Normal"]))
 
     elements.append(Spacer(1, 0.3 * inch))
 
     report_fields = [f for f in fields if f.show_in_reports and f.field_type != 'secret']
     headers = ['Record name', 'Business status'] + [f.name for f in report_fields]
-    data = [headers]
+    data = [[pdf_text.cell(h, 8, bold=True, color=colors.whitesmoke) for h in headers]]
     for record in records:
         row = [record['name'], record['status']]
         for field in report_fields:
             raw = record.get("values", {}).get(field.slug)
             row.append(_format_value(field, raw) if raw is not None else "")
-        data.append(row)
+        data.append([pdf_text.cell(v, 8) for v in row])
 
     table = Table(data, repeatRows=1)
     table.setStyle(TableStyle([
@@ -97,6 +98,7 @@ def export_to_pdf(fields: list[RecordField], records: list[dict[str, Any]], reco
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 8),
         ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F2F2F2")]),
     ]))

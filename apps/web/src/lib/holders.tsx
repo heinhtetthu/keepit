@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AtSign } from 'lucide-react'
@@ -42,8 +43,8 @@ export function useHolders(enabled = true) {
     ].sort((a, b) => a.name.localeCompare(b.name))
     const options: ComboOption[] = holders.map((h) => ({
       value: h.key, label: h.name,
-      sublabel: [h.shared && 'Shared', h.email, h.business_units.join(', ')].filter(Boolean).join(' · ') || undefined,
-      keywords: `${h.email ?? ''} ${h.business_units.join(' ')} ${h.shared ? 'shared account' : ''}`,
+      sublabel: [h.shared && tx('common:shared'), h.email, h.business_units.join(', ')].filter(Boolean).join(' · ') || undefined,
+      keywords: `${h.email ?? ''} ${h.business_units.join(' ')} ${h.shared ? tx('people:sharedAccount') : ''}`,
       leading: h.shared ? <SharedMark size="sm" /> : <Avatar name={h.name} size="sm" />,
     }))
     const byKey = new Map(holders.map((h) => [h.key, h]))

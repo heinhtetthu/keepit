@@ -1,3 +1,4 @@
+import { tx, said } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Eye, EyeOff, Laptop, Database, Pencil, ShieldCheck, Sparkles, Building2, X } from 'lucide-react'
@@ -38,17 +39,17 @@ function LevelPicker({ levels, value, onChange, disabled }: { levels: LevelInfo[
         {levels.map((l) => (
           <button key={l.key} type="button" role="radio" aria-checked={value === l.key} disabled={disabled} onClick={() => onChange(l.key)}
             className={cn('press whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-medium', value === l.key ? 'bg-white text-primary shadow-soft' : 'text-gray-600 hover:text-gray-900')}>
-            {l.title}
+            {said(l.title)}
           </button>
         ))}
       </div>
       {current && (
         <div key={current.key} className="animate-pop-in rounded-xl border bg-gray-50/70 p-3 text-sm">
-          <p className="text-gray-700">{current.description}</p>
+          <p className="text-gray-700">{said(current.description)}</p>
           {(current.can.length > 0 || current.cannot.length > 0) && (
             <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-              <ul className="space-y-1">{current.can.map((c) => <li key={c} className="flex gap-1.5 text-xs text-gray-600"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-600" />{c}</li>)}</ul>
-              <ul className="space-y-1">{current.cannot.map((c) => <li key={c} className="flex gap-1.5 text-xs text-gray-500"><X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />{c}</li>)}</ul>
+              <ul className="space-y-1">{current.can.map((c) => <li key={c} className="flex gap-1.5 text-xs text-gray-600"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-600" />{said(c)}</li>)}</ul>
+              <ul className="space-y-1">{current.cannot.map((c) => <li key={c} className="flex gap-1.5 text-xs text-gray-500"><X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />{said(c)}</li>)}</ul>
             </div>
           )}
         </div>
@@ -82,7 +83,7 @@ export default function AccessDialog({ user, onClose }: { user: { id: number; na
   useEffect(() => { if (current && !p) setP(current) }, [current, p])
   const grants = useMemo(() => new Map((p?.grants ?? []).map((g) => [g.record_type_id, g.access])), [p])
 
-  if (!cat || !p) return <Modal title={`Access for ${user.name}`} onClose={onClose}><div className="skeleton h-64" /></Modal>
+  if (!cat || !p) return <Modal title={tx('users:accessForName', { name: user.name })} onClose={onClose}><div className="skeleton h-64" /></Modal>
   const set = (patch: Partial<AccessProfile>) => setP({ ...p, ...patch })
   const setGrant = (id: number, access: 'none' | 'view' | 'edit') =>
     set({ grants: [...p.grants.filter((g) => g.record_type_id !== id), ...(access === 'none' ? [] : [{ record_type_id: id, access }])] })
@@ -94,38 +95,38 @@ export default function AccessDialog({ user, onClose }: { user: { id: number; na
     try {
       await api.put(`/users/${user.id}/access`, p)
       qc.invalidateQueries({ queryKey: ['users'] }); qc.invalidateQueries({ queryKey: ['user-access', user.id] })
-      toast.success(`Access updated for ${user.name}. It applies the next time they sign in.`)
+      toast.success(tx('users:accessUpdatedForNameItApplies', { name: user.name }))
       onClose()
     } catch (e) { toast.error(errorMessage(e)) } finally { setBusy(false) }
   }
 
   return (
-    <Modal size="xl" title={`Access for ${user.name}`} subtitle="Assets and records are set separately, then each record type is View or Edit." onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!isAdmin || busy} onClick={save}>{busy ? 'Saving…' : 'Save access'}</Button></>}>
+    <Modal size="xl" title={tx('users:accessForName', { name: user.name })} subtitle={tx('users:assetsAndRecordsAreSetSeparately')} onClose={onClose}
+      footer={<><Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button><Button disabled={!isAdmin || busy} onClick={save}>{busy ? tx('common:saving') : tx('users:saveAccess')}</Button></>}>
       <div className="space-y-6">
-        {!isAdmin && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Only a system administrator can change access. You can review it here.</p>}
-        <Toggle icon={ShieldCheck} checked={p.superuser} disabled={!isAdmin || user.id === me?.id} onChange={(v) => set({ superuser: v })} title={cat.superuser.title} description={cat.superuser.description} />
+        {!isAdmin && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{tx('users:onlyASystemAdministratorCanChange')}</p>}
+        <Toggle icon={ShieldCheck} checked={p.superuser} disabled={!isAdmin || user.id === me?.id} onChange={(v) => set({ superuser: v })} title={said(cat.superuser.title)} description={said(cat.superuser.description)} />
 
         <fieldset disabled={p.superuser || !isAdmin} className={cn('space-y-6', p.superuser && 'pointer-events-none opacity-50')}>
           <section className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Laptop className="h-4 w-4 text-primary" />{cat.assets.title}</h3>
-            <p className="text-xs text-gray-500">{cat.assets.summary}</p>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Laptop className="h-4 w-4 text-primary" />{said(cat.assets.title)}</h3>
+            <p className="text-xs text-gray-500">{said(cat.assets.summary)}</p>
             <LevelPicker levels={cat.assets.levels} value={p.assets} onChange={(v) => set({ assets: v })} />
           </section>
 
           <section className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Database className="h-4 w-4 text-primary" />{cat.records.title}</h3>
-            <p className="text-xs text-gray-500">{cat.records.summary}</p>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Database className="h-4 w-4 text-primary" />{said(cat.records.title)}</h3>
+            <p className="text-xs text-gray-500">{said(cat.records.summary)}</p>
             <LevelPicker levels={cat.records.levels} value={p.records} onChange={(v) => set({ records: v })} />
             <div className={cn('mt-3 rounded-xl border', recordsOff && 'opacity-50')}>
               <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-                <p className="text-xs font-medium text-gray-700">{cat.grants.title}</p>
+                <p className="text-xs font-medium text-gray-700">{said(cat.grants.title)}</p>
                 <div className="flex gap-1 text-[11px]">
-                  <button type="button" className="rounded px-1.5 py-0.5 text-gray-500 hover:bg-gray-100" onClick={() => set({ grants: cat.record_types.map((t) => ({ record_type_id: t.id, access: editCapable ? 'edit' : 'view' })) })}>All {editCapable ? 'edit' : 'view'}</button>
-                  <button type="button" className="rounded px-1.5 py-0.5 text-gray-500 hover:bg-gray-100" onClick={() => set({ grants: [] })}>None</button>
+                  <button type="button" className="rounded px-1.5 py-0.5 text-gray-500 hover:bg-gray-100" onClick={() => set({ grants: cat.record_types.map((t) => ({ record_type_id: t.id, access: editCapable ? 'edit' : 'view' })) })}>{editCapable ? tx('users:allEdit') : tx('users:allView')}</button>
+                  <button type="button" className="rounded px-1.5 py-0.5 text-gray-500 hover:bg-gray-100" onClick={() => set({ grants: [] })}>{tx('common:none')}</button>
                 </div>
               </div>
-              <p className="px-3 pt-2 text-xs text-gray-500">{cat.grants.description}</p>
+              <p className="px-3 pt-2 text-xs text-gray-500">{said(cat.grants.description)}</p>
               <ul className="divide-y">
                 {cat.record_types.map((t) => {
                   const g = grants.get(t.id) ?? 'none'
@@ -133,17 +134,17 @@ export default function AccessDialog({ user, onClose }: { user: { id: number; na
                     <li key={t.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                       <TypeIcon icon={t.icon} className="h-4 w-4 text-gray-500" />
                       <span className="flex-1 text-sm text-gray-800">{t.name}</span>
-                      <div role="radiogroup" aria-label={`${t.name} access`} className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
-                        {([['none', 'Hidden', EyeOff], ['view', 'View', Eye], ['edit', 'Edit', Pencil]] as const).map(([k, label, I]) => (
+                      <div role="radiogroup" aria-label={tx('users:nameAccess', { name: t.name })} className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
+                        {([['none', tx('users:hidden'), EyeOff], ['view', tx('common:view'), Eye], ['edit', tx('common:edit'), Pencil]] as const).map(([k, label, I]) => (
                           <button key={k} type="button" role="radio" aria-checked={g === k} disabled={recordsOff}
-                            title={k === 'edit' && !editCapable ? 'Needs Records level Editor or Manager to take effect' : undefined}
+                            title={k === 'edit' && !editCapable ? tx('users:needsRecordsLevelEditorOrManager') : undefined}
                             onClick={() => setGrant(t.id, k)}
                             className={cn('press inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1', g === k ? 'bg-white text-primary shadow-soft' : 'text-gray-500 hover:text-gray-800')}>
                             <I className="h-3 w-3" />{label}
                           </button>
                         ))}
                       </div>
-                      {g === 'edit' && !editCapable && !recordsOff && <span className="w-full text-[11px] text-amber-700">Acts as View until the Records level is Editor or Manager.</span>}
+                      {g === 'edit' && !editCapable && !recordsOff && <span className="w-full text-[11px] text-amber-700">{tx('users:actsAsViewUntilTheRecords')}</span>}
                     </li>
                   )
                 })}
@@ -152,8 +153,8 @@ export default function AccessDialog({ user, onClose }: { user: { id: number; na
           </section>
 
           <section className="grid gap-2 sm:grid-cols-2">
-            <Toggle icon={Building2} checked={p.workspace_admin} onChange={(v) => set({ workspace_admin: v })} title={cat.workspace.title} description={cat.workspace.description} />
-            <Toggle icon={Sparkles} checked={p.assistant} onChange={(v) => set({ assistant: v })} title={cat.assistant.title} description={cat.assistant.description} />
+            <Toggle icon={Building2} checked={p.workspace_admin} onChange={(v) => set({ workspace_admin: v })} title={said(cat.workspace.title)} description={said(cat.workspace.description)} />
+            <Toggle icon={Sparkles} checked={p.assistant} onChange={(v) => set({ assistant: v })} title={said(cat.assistant.title)} description={said(cat.assistant.description)} />
           </section>
         </fieldset>
       </div>

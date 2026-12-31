@@ -1,7 +1,9 @@
+import Rich from '@/i18n/Rich'
+import { tx, said } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Archive, Ban, Clock, LifeBuoy, LogOut, RotateCcw, Trash2 } from 'lucide-react'
-import { errorMessage } from '@workspace/core'
+import { errorMessage, writeTime } from '@workspace/core'
 import api from '@/lib/api'
 import { day } from '@/lib/billing'
 import { usePlan, type PlanLimit } from '@/lib/plan'
@@ -13,7 +15,7 @@ import BillingSection from '@/components/billing/BillingSection'
 import { WorkspaceList } from './WorkspaceSwitcher'
 import { ExportPanel, fmtDay } from '@/pages/settings/YourDataSettings'
 
-const LIMIT_NAMES: Record<PlanLimit, string> = { users: 'users', assets: 'assets', records: 'records', record_types: 'record types', documents: 'documents' }
+const LIMITS = { users: 'billing:limits.users', assets: 'billing:limits.assets', records: 'billing:limits.records', record_types: 'billing:limits.recordTypes', documents: 'billing:limits.documents' } as const
 
 /** Banners above the app: Keepit support working here, and Pro in its grace period. */
 export function WorkspaceBanners() {
@@ -31,14 +33,14 @@ export function WorkspaceBanners() {
       {support && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-violet-600 px-4 py-2 text-sm text-white">
           <LifeBuoy className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1 max-sm:basis-[70%]"><b>Keepit support</b> in {support.workspace_name} until {new Date(support.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Reason: {support.reason}</span>
-          <button onClick={leave} disabled={leaving} className="press rounded-md bg-white/15 px-2.5 py-1 font-medium hover:bg-white/25">{leaving ? 'Leaving…' : 'Back to console'}</button>
+          <span className="min-w-0 flex-1 max-sm:basis-[70%]"><Rich k="billing:keepitSupportInWorkspaceNameUntil" v={{ workspace_name: support.workspace_name, writeTime: writeTime(new Date(support.expires_at), { hour: '2-digit', minute: '2-digit' }), reason: support.reason }} c={{ b: <b /> }} /></span>
+          <button onClick={leave} disabled={leaving} className="press rounded-md bg-white/15 px-2.5 py-1 font-medium hover:bg-white/25">{leaving ? tx('billing:leaving') : tx('billing:backToConsole')}</button>
         </div>
       )}
       {plan?.in_grace && plan.status === 'active' && (
         <a href="/settings/plan" className="flex items-center gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-900 hover:bg-amber-200">
           <Clock className="h-4 w-4 shrink-0" />
-          <span>Keepit Pro has ended. Everything keeps working until <b>{day(plan.grace_ends_at)}</b>; renew before then to keep it.</span>
+          <span><Rich k="billing:keepitProHasEndedEverythingKeeps" v={{ day: day(plan.grace_ends_at) }} c={{ b: <b /> }} /></span>
         </a>
       )}
     </>
@@ -68,7 +70,7 @@ function OtherWorkspaces() {
   if (!others.length) return null
   return (
     <div className="rounded-xl border p-4">
-      <p className="mb-2 text-sm font-medium">Your other workspaces</p>
+      <p className="mb-2 text-sm font-medium">{tx('billing:yourOtherWorkspaces')}</p>
       <WorkspaceList items={others} />
     </div>
   )
@@ -78,7 +80,7 @@ function SignOut() {
   const logout = useAuthStore((s) => s.logout)
   return (
     <Button variant="ghost" size="sm" onClick={async () => { try { await api.post('/auth/logout') } catch { /* signed out anyway */ } logout(); window.location.assign('/login') }}>
-      <LogOut className="mr-1.5 h-4 w-4" />Sign out
+      <LogOut className="mr-1.5 h-4 w-4" />{tx('billing:signOut')}
     </Button>
   )
 }
@@ -96,7 +98,7 @@ function ClosedWorkspace() {
       await api.post('/workspace/reopen')
       await qc.invalidateQueries({ queryKey: ['workspace-plan'] })
       qc.invalidateQueries({ queryKey: ['my-workspaces'] })
-      toast.success('Welcome back. Everything is exactly as it was.')
+      toast.success(tx('billing:welcomeBackEverythingIsExactlyAs'))
     } catch (e) { toast.error(errorMessage(e)) } finally { setReopening(false) }
   }
   return (
@@ -105,13 +107,13 @@ function ClosedWorkspace() {
         <div className="rounded-2xl bg-red-100 p-3 text-red-600"><Trash2 className="h-7 w-7" /></div>
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-wide text-gray-500">{data.workspace.name}</p>
-          <h1 className="text-xl font-semibold">This workspace is closed</h1>
+          <h1 className="text-xl font-semibold">{tx('billing:thisWorkspaceIsClosed')}</h1>
           <p className="mt-1 text-sm text-gray-600">
-            {data.status_reason ? `${data.status_reason}. ` : ''}
-            {data.delete_after ? <>All its data will be deleted for good on <b>{fmtDay(data.delete_after)}</b>. </> : null}
-            {owner ? 'Until then you can reopen it, or download an export of everything.' : 'Until then only the workspace owner can reopen it.'}
+            {data.status_reason ? `${said(data.status_reason)}. ` : ''}
+            {data.delete_after ? <><Rich k="billing:allItsDataWillBeDeleted" v={{ fmtDay: fmtDay(data.delete_after) }} c={{ b: <b /> }} />{' '}</> : null}
+            {owner ? tx('billing:untilThenYouCanReopenIt') : tx('billing:untilThenOnlyTheWorkspaceOwner')}
           </p>
-          {owner && <Button className="mt-3" onClick={reopen} loading={reopening}><RotateCcw className="mr-1.5 h-4 w-4" />Reopen workspace</Button>}
+          {owner && <Button className="mt-3" onClick={reopen} loading={reopening}><RotateCcw className="mr-1.5 h-4 w-4" />{tx('billing:reopenWorkspace')}</Button>}
         </div>
         <SignOut />
       </div>
@@ -127,6 +129,7 @@ export function LockedWorkspace({ lock }: { lock: WorkspaceLock }) {
   if (lock === 'closed') return <ClosedWorkspace />
   if (!data) return null
   const over = data.limits ? (Object.keys(data.limits) as PlanLimit[]).filter((k) => data.usage[k] > (data.limits![k] ?? Infinity)) : []
+  const overList = over.length ? ` (${over.map((k) => tx(LIMITS[k], { count: data.usage[k] })).join(', ')})` : ''
   return (
     <div className="space-y-5 animate-page-in">
       <div className="flex items-start gap-4">
@@ -135,15 +138,13 @@ export function LockedWorkspace({ lock }: { lock: WorkspaceLock }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-wide text-gray-500">{data.workspace.name}</p>
-          <h1 className="text-xl font-semibold">{lock === 'archived' ? 'Renew to restore your data' : 'This workspace is suspended'}</h1>
+          <h1 className="text-xl font-semibold">{lock === 'archived' ? tx('billing:renewToRestoreYourData') : tx('billing:thisWorkspaceIsSuspended')}</h1>
           {lock === 'archived' ? (
             <p className="mt-1 text-sm text-gray-600">
-              Keepit Pro ended{data.expires_at ? ` on ${day(data.expires_at)}` : ''} and this workspace holds more than the Free plan allows
-              {over.length ? ` (${over.map((k) => `${data.usage[k]} ${LIMIT_NAMES[k]}`).join(', ')})` : ''}.
-              All your data is kept safely. Renew and everything comes back at once, exactly as it was.
+              {data.expires_at ? tx('billing:proEndedOn', { day: day(data.expires_at), over: overList }) : tx('billing:proEnded', { over: overList })}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-gray-600">{data.status_reason ? `Reason: ${data.status_reason}. ` : ''}Your data is kept. Contact Keepit support to reactivate it.</p>
+            <p className="mt-1 text-sm text-gray-600">{data.status_reason ? tx('billing:reasonStatusReasonYourDataIs', { status_reason: said(data.status_reason) }) : tx('billing:yourDataIsKeptContactKeepit')}</p>
           )}
         </div>
         <SignOut />

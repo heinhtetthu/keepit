@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BellRing, CalendarClock, Check, FileText, KeyRound, Laptop, RefreshCcw, ShieldCheck, Sparkles, UserMinus } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -39,11 +41,11 @@ export function Panel({ children, footer }: { children: ReactNode; footer?: Reac
 }
 
 const MOMENTS = [
-  { icon: BellRing, tone: 'bg-[#229ED9]', title: 'A reminder lands on Telegram', body: 'Microsoft 365 Business renews in 7 days. 42 seats.', meta: 'Keepit bot · 7 days before', telegram: true },
-  { icon: Laptop, tone: 'bg-primary', title: 'A laptop changes hands', body: 'Dell Latitude 3540 assigned to Hnin Thet Shwe. Its history keeps every holder.', meta: 'Assets · just now' },
-  { icon: UserMinus, tone: 'bg-[#f59e0b]', title: 'Someone leaves, nothing goes missing', body: 'Offboarding lists 3 assets and 2 license seats to collect back.', meta: 'Quick actions' },
-  { icon: Sparkles, tone: 'bg-[#8b5cf6]', title: 'Ask, and get the answer', body: '“Which warranties end this month?” 7 assets, with who holds each.', meta: 'Ask Keepit' },
-  { icon: CalendarClock, tone: 'bg-[#10b981]', title: 'Renewals, weeks ahead', body: '17 renewals in the next 30 days, 43 of them renew by themselves.', meta: 'Renewals' },
+  { icon: BellRing, tone: 'bg-[#229ED9]', title: tx('account:aReminderLandsOnTelegram'), body: tx('account:microsoft365BusinessRenewsIn7'), meta: tx('account:keepitBot7DaysBefore'), telegram: true },
+  { icon: Laptop, tone: 'bg-primary', title: tx('account:aLaptopChangesHands'), body: tx('account:dellLatitude3540AssignedToHnin'), meta: tx('account:assetsJustNow') },
+  { icon: UserMinus, tone: 'bg-[#f59e0b]', title: tx('account:someoneLeavesNothingGoesMissing'), body: tx('account:offboardingLists3AssetsAnd2'), meta: tx('account:quickActions') },
+  { icon: Sparkles, tone: 'bg-[#8b5cf6]', title: tx('account:askAndGetTheAnswer'), body: tx('account:whichWarrantiesEndThisMonth7'), meta: tx('account:askKeepit') },
+  { icon: CalendarClock, tone: 'bg-[#10b981]', title: tx('account:renewalsWeeksAhead'), body: tx('account:n17RenewalsInTheNext30'), meta: tx('common:renewals') },
 ] as const
 
 /** Sign-in panel: live moments from a working day in Keepit, one at a time. */
@@ -57,9 +59,9 @@ export function MomentsPanel() {
   }, [paused])
 
   return (
-    <Panel footer={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />Passkeys, two-step sign-in and a full activity log, on every plan.</span>}>
-      <h2 className="max-w-md text-[2.4rem] font-semibold leading-[1.1] tracking-tight text-[#ffffff]">Good to see you again.</h2>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#ffffffa6]">Here’s the kind of thing Keepit takes care of while you’re away.</p>
+    <Panel footer={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />{tx('account:passkeysTwoStepSignInAnd')}</span>}>
+      <h2 className="max-w-md text-[2.4rem] font-semibold leading-display tracking-tight text-[#ffffff]">{tx('account:goodToSeeYouAgain')}</h2>
+      <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#ffffffa6]">{tx('account:heresTheKindOfThingKeepit')}</p>
 
       {/* A real screen from the sample company, with the moments stacked over its lower edge. */}
       <div aria-hidden className="relative mt-8 overflow-hidden rounded-2xl border border-[#ffffff1f] bg-[#111827] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
@@ -87,7 +89,7 @@ export function MomentsPanel() {
           )
         })}
       </div>
-      <div className="mt-6 flex gap-1.5" role="tablist" aria-label="Moments">
+      <div className="mt-6 flex gap-1.5" role="tablist" aria-label={tx('account:moments')}>
         {MOMENTS.map((m, n) => (
           <button key={m.title} type="button" role="tab" aria-selected={n === i} aria-label={m.title} onClick={() => setI(n)}
             className={cn('h-1.5 rounded-full transition-all duration-500', n === i ? 'w-8 bg-[#ffffff]' : 'w-3 bg-[#ffffff40] hover:bg-[#ffffff80]')} />
@@ -103,17 +105,17 @@ const initials = (s: string) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0
 export function WorkspacePreview({ company, name, step }: { company: string; name: string; step: number }) {
   const first = name.trim().split(/\s+/)[0]
   const ready = [
-    { icon: Laptop, text: 'Assets, with holders, repairs and borrows' },
-    { icon: KeyRound, text: 'Licenses, subscriptions and domains, with reminders already set' },
-    { icon: FileText, text: 'Documents attached to what they belong to' },
-    { icon: RefreshCcw, text: 'A renewals timeline for the weeks ahead' },
+    { icon: Laptop, text: tx('account:assetsWithHoldersRepairsAndBorrows') },
+    { icon: KeyRound, text: tx('account:licensesSubscriptionsAndDomainsWithReminders') },
+    { icon: FileText, text: tx('account:documentsAttachedToWhatTheyBelong') },
+    { icon: RefreshCcw, text: tx('account:aRenewalsTimelineForTheWeeks') },
   ]
   return (
-    <Panel footer="Free to start. No card needed. Your company’s data stays in its own workspace.">
-      <h2 className="max-w-md text-[2.4rem] font-semibold leading-[1.1] tracking-tight text-[#ffffff]">
-        {company.trim() ? <>Making room for <span className="bg-gradient-to-r from-[#93c5fd] to-[#c4b5fd] bg-clip-text text-transparent">{company.trim()}</span>.</> : 'Your workspace, in a minute.'}
+    <Panel footer={tx('account:freeToStartNoCardNeeded')}>
+      <h2 className="max-w-md text-[2.4rem] font-semibold leading-display tracking-tight text-[#ffffff]">
+        {company.trim() ? <><Rich k="account:makingRoomForCompany" v={{ company: company.trim() }} c={{ s: <span className="bg-gradient-to-r from-[#93c5fd] to-[#c4b5fd] bg-clip-text text-transparent" /> }} /></> : tx('account:yourWorkspaceInAMinute')}
       </h2>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#ffffffa6]">Watch it take shape as you type.</p>
+      <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#ffffffa6]">{tx('account:watchItTakeShapeAsYou')}</p>
 
       {/* A miniature of the app with their names in it. */}
       <div className="mt-8 overflow-hidden rounded-2xl border border-[#ffffff1f] bg-[#ffffff0d] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)]">
@@ -121,30 +123,30 @@ export function WorkspacePreview({ company, name, step }: { company: string; nam
           <div className="space-y-1.5 border-r border-[#ffffff14] p-3">
             <div className="mb-3 flex items-center gap-2">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-[10px] font-bold text-[#ffffff] transition-all">{initials(company)}</span>
-              <span className="truncate text-xs font-semibold text-[#ffffff]">{company.trim() || 'Your company'}</span>
+              <span className="truncate text-xs font-semibold text-[#ffffff]">{company.trim() || tx('account:yourCompany')}</span>
             </div>
-            {['Dashboard', 'Assets', 'Employees', 'Renewals', 'Reports'].map((l, n) => (
+            {[tx('account:dashboard'), tx('common:assets'), tx('common:employees'), tx('common:renewals'), tx('common:reports')].map((l, n) => (
               <div key={l} className={cn('rounded-md px-2 py-1 text-[11px]', n === 0 ? 'bg-primary/30 text-[#ffffff]' : 'text-[#ffffff80]')}>{l}</div>
             ))}
           </div>
           <div className="p-4">
-            <p className="text-[10px] uppercase tracking-wider text-[#93c5fd]">Your dashboard</p>
-            <p className="mt-1 truncate text-base font-semibold text-[#ffffff]">Welcome{first ? `, ${first}` : ''} 👋</p>
+            <p className="text-[10px] uppercase tracking-wider text-[#93c5fd]">{tx('account:yourDashboard')}</p>
+            <p className="mt-1 truncate text-base font-semibold text-[#ffffff]">{first ? tx('account:welcomeName', { name: first }) : tx('account:welcome')}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {['Assets', 'Renewals', 'People'].map((l) => (
+              {[tx('common:assets'), tx('common:renewals'), tx('common:people')].map((l) => (
                 <div key={l} className="rounded-lg border border-[#ffffff14] bg-[#ffffff0a] p-2"><p className="text-[9px] text-[#ffffff80]">{l}</p><p className="text-sm font-semibold text-[#ffffff]">0</p></div>
               ))}
             </div>
             <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#ffffff14] bg-[#ffffff0a] p-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#ffffff26] text-[10px] font-semibold text-[#ffffff]">{initials(name)}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[11px] text-[#ffffff]">{name.trim() || 'You'}</span><span className="block text-[9px] text-[#ffffff80]">Owner · Admin</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[11px] text-[#ffffff]">{name.trim() || tx('account:you')}</span><span className="block text-[9px] text-[#ffffff80]">{tx('account:ownerAdmin')}</span></span>
             </div>
           </div>
         </div>
       </div>
 
       <ul className="mt-auto space-y-2.5 pt-8">
-        <li className="text-xs font-semibold uppercase tracking-wider text-[#ffffff73]">Ready the moment you confirm</li>
+        <li className="text-xs font-semibold uppercase tracking-wider text-[#ffffff73]">{tx('account:readyTheMomentYouConfirm')}</li>
         {ready.map((r, n) => (
           <li key={r.text} className="flex items-center gap-3 text-sm text-[#ffffffcc] transition-all duration-500" style={{ opacity: step >= 1 || n < 2 ? 1 : 0.55 }}>
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ffffff1a]"><r.icon className="h-3.5 w-3.5" /></span>{r.text}

@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
@@ -39,39 +40,39 @@ export default function MfaSettings() {
         client.setQueryData(key, { enabled: action === 'enable' })
         setSecret(''); setUri(''); setPassword(''); setCode(''); setRecovery(result.recovery_codes || [])
       }
-    } catch (e: any) { setError(e.response?.data?.error?.message || 'Could not update authenticator settings.') }
+    } catch (e: any) { setError(e.response?.data?.error?.message || tx('account:couldNotUpdateAuthenticatorSettings')) }
     finally { setBusy(false) }
   }
   return <section className="rounded-lg border bg-white p-6 space-y-3">
-    <h2 className="font-semibold">Authenticator security</h2>
-    <p className="text-sm text-gray-500">{data?.enabled ? 'Two-factor authentication is enabled.' : 'Add an authenticator code to protect sign-in. Setup is optional for local use.'}</p>
-    {statusError && <p role="alert" className="text-sm text-red-700">Could not load authenticator status.</p>}
+    <h2 className="font-semibold">{tx('account:authenticatorSecurity')}</h2>
+    <p className="text-sm text-gray-500">{data?.enabled ? tx('account:twoFactorAuthenticationIsEnabled') : tx('account:addAnAuthenticatorCodeToProtect')}</p>
+    {statusError && <p role="alert" className="text-sm text-red-700">{tx('account:couldNotLoadAuthenticatorStatus')}</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {recovery.length > 0 && <div className="rounded border border-amber-300 bg-amber-50 p-4 space-y-2"><p className="text-sm font-medium">Save these recovery codes now. Each works once if you lose your authenticator. They will not be shown again.</p><pre className="whitespace-pre-wrap text-sm select-all">{recovery.join('\n')}</pre><Button variant="outline" onClick={() => setRecovery([])}>I saved my recovery codes</Button></div>}
+    {recovery.length > 0 && <div className="rounded border border-amber-300 bg-amber-50 p-4 space-y-2"><p className="text-sm font-medium">{tx('account:saveTheseRecoveryCodesNowEach')}</p><pre className="whitespace-pre-wrap text-sm select-all">{recovery.join('\n')}</pre><Button variant="outline" onClick={() => setRecovery([])}>{tx('account:iSavedMyRecoveryCodes')}</Button></div>}
     {!recovery.length && data && <>
-      <label className="block text-sm">Current password<Input aria-label="MFA current password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+      <label className="block text-sm">{tx('common:currentPassword')}<Input aria-label={tx('account:mfaCurrentPassword')} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
       {secret && <div className="space-y-3 rounded-lg border bg-gray-50 p-4 text-sm">
-        <p className="font-medium text-gray-900">1. Scan this QR code with your authenticator app</p>
+        <p className="font-medium text-gray-900">{tx('account:n1ScanThisQRCodeWith')}</p>
         <div className="flex flex-col items-start gap-4 sm:flex-row">
           {qr
-            ? <div className="w-44 shrink-0 rounded-lg bg-white p-2 shadow-sm [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label="QR code for your authenticator app" dangerouslySetInnerHTML={{ __html: qr }} />
-            : <div className="flex h-44 w-44 shrink-0 items-center justify-center rounded-lg bg-white text-xs text-gray-400">{uri ? 'Drawing QR code…' : 'QR code unavailable'}</div>}
+            ? <div className="w-44 shrink-0 rounded-lg bg-white p-2 shadow-sm [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label={tx('account:qrCodeForYourAuthenticatorApp')} dangerouslySetInnerHTML={{ __html: qr }} />
+            : <div className="flex h-44 w-44 shrink-0 items-center justify-center rounded-lg bg-white text-xs text-gray-400">{uri ? tx('account:drawingQRCode') : tx('account:qrCodeUnavailable')}</div>}
           <div className="min-w-0 space-y-2 text-gray-600">
-            <p>Google Authenticator, Microsoft Authenticator, 1Password and similar apps can scan it. Enrollment expires in ten minutes.</p>
-            <p className="text-xs">Can't scan? Add a time-based account named Keepit and type this secret:</p>
+            <p>{tx('account:googleAuthenticatorMicrosoftAuthenticator1PasswordAnd')}</p>
+            <p className="text-xs">{tx('account:cantScanAddATimeBased')}</p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 break-all rounded bg-white px-2 py-1 font-mono text-xs select-all">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
-              <Button type="button" size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(secret).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}>{copied ? 'Copied' : 'Copy'}</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(secret).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}>{copied ? tx('common:copied') : tx('common:copy')}</Button>
             </div>
-            <p className="text-xs text-gray-400">SHA-1, 6 digits, 30 seconds. Never share this secret.</p>
+            <p className="text-xs text-gray-400">{tx('account:sha16Digits30Seconds')}</p>
           </div>
         </div>
-        <p className="font-medium text-gray-900">2. Enter the 6-digit code the app shows</p>
+        <p className="font-medium text-gray-900">{tx('account:n2EnterThe6DigitCode')}</p>
       </div>}
-      {secret && <label className="block text-sm">Authenticator code<Input aria-label="MFA verification code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} placeholder="123456" className="w-40 text-center font-mono tracking-[0.3em]" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>}
-      {data.enabled && <label className="block text-sm">Authenticator or recovery code<Input aria-label="MFA verification code" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} /></label>}
-      <div className="flex flex-wrap gap-2"><Button disabled={busy || !password || (data.enabled && !code) || (!!secret && code.length !== 6)} onClick={() => act(data.enabled ? 'disable' : secret ? 'enable' : 'setup')}>{busy ? 'Verifying…' : data.enabled ? 'Disable authenticator' : secret ? 'Verify and enable' : 'Set up authenticator'}</Button>
-        {secret && <Button variant="ghost" disabled={busy} onClick={() => { setSecret(''); setUri(''); setCode('') }}>Cancel</Button>}</div>
+      {secret && <label className="block text-sm">{tx('account:authenticatorCode')}<Input aria-label={tx('account:mfaVerificationCode')} autoComplete="one-time-code" inputMode="numeric" maxLength={6} placeholder="123456" className="w-40 text-center font-mono tracking-[0.3em]" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>}
+      {data.enabled && <label className="block text-sm">{tx('account:authenticatorOrRecoveryCode')}<Input aria-label={tx('account:mfaVerificationCode')} autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} /></label>}
+      <div className="flex flex-wrap gap-2"><Button disabled={busy || !password || (data.enabled && !code) || (!!secret && code.length !== 6)} onClick={() => act(data.enabled ? 'disable' : secret ? 'enable' : 'setup')}>{busy ? tx('common:verifying') : data.enabled ? tx('account:disableAuthenticator') : secret ? tx('account:verifyAndEnable') : tx('account:setUpAuthenticator')}</Button>
+        {secret && <Button variant="ghost" disabled={busy} onClick={() => { setSecret(''); setUri(''); setCode('') }}>{tx('common:cancel')}</Button>}</div>
     </>}
   </section>
 }

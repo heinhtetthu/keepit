@@ -163,7 +163,7 @@ export function privacyPolicy(f: LegalFacts): LegalDoc {
       { id: 'cookies', title: '7. Cookies and browser storage', blocks: [
         { list: [
           'One cookie keeps you signed in. It is only sent to the sign-in service, can\'t be read by scripts, and expires after 7 days.',
-          'Your browser also stores your current session token, the email you last signed in with (so you don\'t have to type it again), your light or dark theme, whether the sidebar is collapsed, and the pages you viewed recently, so the app works the way you left it. Clearing your browser\'s site data removes them.',
+          'Your browser also stores your current session token, the email you last signed in with (so you don\'t have to type it again), your light or dark theme, your language, whether the sidebar is collapsed, and the pages you viewed recently, so the app works the way you left it. Clearing your browser\'s site data removes them.',
           'There are no analytics, advertising or tracking cookies, so there is nothing to opt out of.',
         ] },
       ] },

@@ -1,3 +1,4 @@
+import { tx, locale } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 export interface UpcomingItem {
@@ -27,14 +28,20 @@ export interface UpcomingResponse {
   items: UpcomingItem[]
 }
 
-export const intervalLabel = (days: number) => (days === 0 ? 'On the day' : days === 1 ? '1 day before' : `${days} days before`)
+export const intervalLabel = (days: number) => (days === 0 ? tx('renewals:onTheDay') : days === 1 ? tx('renewals:n1DayBefore') : tx('renewals:daysDaysBefore', { days }))
+
+/** The name a reminder is saved with: always English, because everyone in the workspace shares it. */
+export const savedIntervalName = (days: number) => (days === 0 ? 'On the day' : days === 1 ? '1 day before' : `${days} days before`)
+/** A reminder's name; one that was named after its interval is shown in the reader's language. */
+export const ruleName = (r: { name: string; days_before: number }) =>
+  [savedIntervalName(r.days_before), `${r.days_before} days before`].includes(r.name) ? intervalLabel(r.days_before) : r.name
 
 /** "in 5 days", "today", "3 days overdue". */
 export function dueText(days: number) {
-  if (days === 0) return 'Due today'
-  if (days === 1) return 'Tomorrow'
-  if (days > 0) return `In ${days} days`
-  return days === -1 ? '1 day overdue' : `${-days} days overdue`
+  if (days === 0) return tx('common:dueToday')
+  if (days === 1) return tx('renewals:tomorrow')
+  if (days > 0) return tx('renewals:inDaysDays', { days })
+  return days === -1 ? tx('renewals:n1DayOverdue') : tx('renewals:daysDaysOverdue', { days: -days })
 }
 
 export function dueTone(days: number) {
@@ -77,5 +84,5 @@ export function money(value: unknown, currency?: string | null) {
   if (value === null || value === undefined || value === '') return null
   const n = Number(value)
   if (Number.isNaN(n)) return null
-  return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`
+  return `${n.toLocaleString(locale(), { maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`
 }

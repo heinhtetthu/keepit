@@ -31,6 +31,7 @@ from app.schemas.auth import TokenResponse
 from app.services import auth as auth_service
 from app.services.audit import log_audit
 from app.services.email import send_email
+from app.services.texts import email_html, language_of, tr
 from app.services.throttle import limit
 
 router = APIRouter(tags=["account"])
@@ -187,13 +188,14 @@ async def request_password_reset(data: ResetRequest, request: Request, db: Async
         await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
         db.add(PasswordResetToken(user_id=user.id, token_hash=sha256(raw.encode()).hexdigest(),
                                   expires_at=datetime.now(timezone.utc) + timedelta(minutes=s.PASSWORD_RESET_TTL_MINUTES)))
-        link = f"{s.FRONTEND_URL.rstrip('/')}/reset-password?token={raw}"
+        lang, app, minutes = language_of(user), s.APP_NAME, s.PASSWORD_RESET_TTL_MINUTES
+        link = f"{s.FRONTEND_URL.rstrip('/')}/reset-password?token={raw}" + ("" if lang == "en" else f"&lang={lang}")
         # Always Keepit's own sender: through a workspace's Resend account its admins could read the link.
-        await send_email(user.email, f"Reset your {s.APP_NAME} password",
-                         f"<p>Hi {escape(user.name)},</p><p><a href=\"{escape(link)}\">Choose a new password</a>. "
-                         f"The link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.</p>"
-                         "<p>If you did not ask for this, ignore this email.</p>",
-                         f"Reset your password: {link}\nThe link expires in {s.PASSWORD_RESET_TTL_MINUTES} minutes.")
+        await send_email(user.email, tr(lang, "Reset your {app} password", app=app),
+                         email_html(lang, f"<p>{tr(lang, 'Hi {name},', name=escape(user.name))}</p>"
+                                          f"<p><a href=\"{escape(link)}\">{tr(lang, 'Choose a new password')}</a></p>"
+                                          f"<p>{tr(lang, 'The link expires in {minutes} minutes. If you did not ask for this, ignore this email.', minutes=minutes)}</p>"),
+                         tr(lang, "Reset your password: {link}\nThe link expires in {minutes} minutes.", link=link, minutes=minutes))
         await use_workspace(db, user.workspace_id)
         await log_audit(db, "password_reset.request", "user", user.id, user.email, user_id=user.id)
     return {"message": "If that email has an account, a reset link is on its way."}

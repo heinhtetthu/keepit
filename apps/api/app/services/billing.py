@@ -23,9 +23,10 @@ from app.core.exceptions import ConflictException, NotFoundException, Validation
 from app.models.billing import Payment, PaymentMethod, PlanPrice
 from app.models.user import User
 from app.models.workspace import STAFF_WORKSPACE_SLUG, Workspace
-from app.services import plans
+from app.services import pdf_text, plans
 from app.services.email import send_email
 from app.services.identity import system_scope
+from app.services.texts import N_, email_html, language_of, tr
 
 METHOD_KINDS = {"kbzpay": "KBZPay", "wavepay": "Wave Pay", "ayapay": "AYA Pay", "bank": "Bank transfer"}
 SLIP_TYPES = {"image/png", "image/jpeg", "image/webp", "application/pdf"}
@@ -129,8 +130,10 @@ async def notify_staff(db: AsyncSession, subject: str, body: str) -> None:
                     pass
 
 
-async def notify_workspace_admins(db: AsyncSession, workspace_id: int, subject: str, body: str, link_path: str = "/settings/plan") -> None:
-    """Email a customer's admins (from Keepit's sender, not the customer's own)."""
+async def notify_workspace_admins(db: AsyncSession, workspace_id: int, subject: str, body: list[str], link_path: str = "/settings/plan",
+                                  **values) -> None:
+    """Email a customer's admins, each in their own language (from Keepit's sender, not the
+    customer's own). ``body``: sentences marked with N_, whose {placeholders} are in ``values``."""
     staff_ws, _ = await _staff(db)
     async with system_scope(db):
         admins = list((await db.execute(select(User).where(
@@ -139,8 +142,12 @@ async def notify_workspace_admins(db: AsyncSession, workspace_id: int, subject: 
     link = f"{get_settings().FRONTEND_URL.rstrip('/')}{link_path}"
     for a in admins:
         try:
-            await send_email(a.email, subject, f"<p>Hi {escape(a.name)},</p><p>{escape(body)}</p><p><a href=\"{escape(link)}\">Open Keepit</a></p>",
-                             f"{body}\n{link}", workspace_id=staff_ws.id if staff_ws else None)
+            lang = language_of(a)
+            text = " ".join(tr(lang, part, **values) for part in body)
+            await send_email(a.email, tr(lang, subject),
+                             email_html(lang, f"<p>{tr(lang, 'Hi {name},', name=escape(a.name))}</p><p>{escape(text)}</p>"
+                                              f"<p><a href=\"{escape(link)}\">{tr(lang, 'Open Keepit')}</a></p>"),
+                             f"{text}\n{link}", workspace_id=staff_ws.id if staff_ws else None)
         except Exception:
             pass
 
@@ -218,10 +225,10 @@ async def approve(db: AsyncSession, staff: User, payment_id: int, note: str | No
         await log_audit(db, "billing.payment_approve", "payment", p.id, p.receipt_number, user_id=None,
                         details=f"Keepit approved {money(p.amount, p.currency)}; Pro until {end.date().isoformat()}"
                                 + ("; workspace restored" if restored else ""))
-    await notify_workspace_admins(db, ws.id, "Keepit Pro is active",
-                                  f"Your payment of {money(p.amount, p.currency)} was approved (receipt {p.receipt_number}). "
-                                  f"{ws.name} is on Keepit Pro until {end.date().isoformat()}."
-                                  + (" Your workspace and all its data are back." if restored else ""))
+    await notify_workspace_admins(db, ws.id, N_("Keepit Pro is active"),
+                                  [N_("Your payment of {amount} was approved (receipt {receipt})."), N_("{workspace} is on Keepit Pro until {day}."),
+                                   *([N_("Your workspace and all its data are back.")] if restored else [])],
+                                  amount=money(p.amount, p.currency), receipt=p.receipt_number, workspace=ws.name, day=end.date().isoformat())
     return p
 
 
@@ -241,9 +248,10 @@ async def reject(db: AsyncSession, staff: User, payment_id: int, reason: str) ->
         from app.services.audit import log_audit
         await log_audit(db, "billing.payment_reject", "payment", p.id, money(p.amount, p.currency), user_id=None,
                         details=f"Keepit did not accept the payment: {reason}")
-    await notify_workspace_admins(db, p.workspace_id, "Your Keepit payment needs attention",
-                                  f"We could not accept your payment of {money(p.amount, p.currency)}: {reason}. "
-                                  "You can send a new slip from Settings > Plan & usage.")
+    await notify_workspace_admins(db, p.workspace_id, N_("Your Keepit payment needs attention"),
+                                  [N_("We could not accept your payment of {amount}: {reason}."),
+                                   N_("You can send a new slip from Settings > Plan & usage.")],
+                                  amount=money(p.amount, p.currency), reason=reason)
     return p
 
 
@@ -270,10 +278,10 @@ def receipt_pdf(p: Payment, ws: Workspace) -> bytes:
     rows = [
         ["Receipt number", p.receipt_number or ""],
         ["Date", d(p.reviewed_at)],
-        ["Billed to", ws.name],
+        ["Billed to", pdf_text.cell(ws.name, 10, max_width=110 * mm)],
         ["Description", f"Keepit Pro, {p.years} year{'s' if p.years != 1 else ''}"],
         ["Service period", f"{d(p.period_start)} to {d(p.period_end)}"],
-        ["Paid by", p.method_label + (f" (reference {p.reference})" if p.reference else "")],
+        ["Paid by", pdf_text.cell(p.method_label + (f" (reference {p.reference})" if p.reference else ""), 10, max_width=110 * mm)],
         ["Amount paid", money(p.amount, p.currency)],
     ]
     table = Table(rows, colWidths=[45 * mm, 115 * mm])
@@ -284,6 +292,7 @@ def receipt_pdf(p: Payment, ws: Workspace) -> bytes:
         ("LINEBELOW", (0, 0), (-1, -2), 0.25, colors.lightgrey),
         ("LINEABOVE", (0, -1), (-1, -1), 1, colors.black),
         ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
     ]))
     doc.build([
         Paragraph(f"{escape(get_settings().APP_NAME)}", st["Title"]),
@@ -317,24 +326,24 @@ async def run_billing_cycle(db: AsyncSession) -> dict:
             if over:
                 ws.status, ws.archived_at = "archived", now
                 ws.status_reason = "Keepit Pro ended and the workspace holds more than the Free plan allows."
-                tag, subject = f"archived:{day}", "Your Keepit workspace is archived"
-                body = (f"Keepit Pro for {ws.name} ended on {day} and was not renewed. Your workspace holds more than the "
-                        "Free plan allows, so it is archived: all your data is kept safely, but it cannot be used until you renew. "
-                        "Renewing restores everything at once.")
+                tag, subject = f"archived:{day}", N_("Your Keepit workspace is archived")
+                body = [N_("Keepit Pro for {workspace} ended on {day} and was not renewed. Your workspace holds more than the "
+                           "Free plan allows, so it is archived: all your data is kept safely, but it cannot be used until you renew. "
+                           "Renewing restores everything at once.")]
                 done["archived"] += 1
             else:
-                tag, subject = f"free:{day}", "Your Keepit workspace is on the Free plan"
-                body = f"Keepit Pro for {ws.name} ended on {day}. The workspace is now on the Free plan; renew any time to unlock everything."
+                tag, subject = f"free:{day}", N_("Your Keepit workspace is on the Free plan")
+                body = [N_("Keepit Pro for {workspace} ended on {day}. The workspace is now on the Free plan; renew any time to unlock everything.")]
         elif now >= exp:
-            tag, subject = f"ended:{day}", "Keepit Pro has ended: renew within 7 days"
-            body = (f"Keepit Pro for {ws.name} ended on {day}. Everything keeps working for 7 more days. "
-                    "Renew before then to avoid losing Pro features; a workspace over the Free limits is archived until it is renewed.")
+            tag, subject = f"ended:{day}", N_("Keepit Pro has ended: renew within 7 days")
+            body = [N_("Keepit Pro for {workspace} ended on {day}. Everything keeps working for 7 more days. "
+                       "Renew before then to avoid losing Pro features; a workspace over the Free limits is archived until it is renewed.")]
         elif now >= exp - timedelta(days=7):
-            tag, subject = f"7d:{day}", "Keepit Pro ends in a week"
-            body = f"Keepit Pro for {ws.name} ends on {day}. Renew now to keep everything working."
+            tag, subject = f"7d:{day}", N_("Keepit Pro ends in a week")
+            body = [N_("Keepit Pro for {workspace} ends on {day}. Renew now to keep everything working.")]
         elif now >= exp - timedelta(days=30):
-            tag, subject = f"30d:{day}", "Keepit Pro ends in 30 days"
-            body = f"Keepit Pro for {ws.name} ends on {day}. You can renew from Settings > Plan & usage."
+            tag, subject = f"30d:{day}", N_("Keepit Pro ends in 30 days")
+            body = [N_("Keepit Pro for {workspace} ends on {day}. You can renew from Settings > Plan & usage.")]
         else:
             continue
         if ws.renewal_notice == tag:
@@ -345,6 +354,6 @@ async def run_billing_cycle(db: AsyncSession) -> dict:
             async with in_workspace(db, ws.id):
                 from app.services.audit import log_audit
                 await log_audit(db, "workspace.archive", "workspace", ws.id, ws.name, user_id=None, details=ws.status_reason)
-        await notify_workspace_admins(db, ws.id, subject, body)
+        await notify_workspace_admins(db, ws.id, subject, body, workspace=ws.name, day=day)
         done["notices"] += 1
     return done

@@ -1,3 +1,4 @@
+import { tx, said } from '@/i18n'
 import { ReactNode, useState } from 'react'
 import { Link, NavLink, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -37,27 +38,27 @@ type Section = {
 }
 
 const SECTIONS: Section[] = [
-  { id: 'profile', group: 'Your account', title: 'Profile', description: 'Your name, username and photo.', icon: UserRound, allowed: () => true, render: () => <ProfileSettings /> },
-  { id: 'security', group: 'Your account', title: 'Password & security', description: 'Password, authenticator app, passkeys and API tokens.', icon: KeyRound, allowed: () => true, render: () => <SecuritySettings /> },
-  { id: 'plan', group: 'Workspace', title: 'Plan & usage', description: 'Free or Pro, what you use and what Pro adds.', icon: CreditCard, allowed: (h) => h('settings.view'), render: () => <PlanSettings /> },
-  { id: 'general', group: 'Workspace', title: 'General', description: 'Workspace name, timezone and the version you are running.', icon: Building2, allowed: (h) => h('settings.view'), render: () => <GeneralSettings /> },
-  { id: 'appearance', group: 'Workspace', title: 'Appearance', description: 'Theme, primary colour, logo and favicon.', icon: Palette, allowed: () => true, render: () => <AppearanceSettings />, feature: 'branding' },
-  { id: 'currency', group: 'Workspace', title: 'Currency', description: 'Default currency and exchange rates for costs.', icon: Banknote, allowed: (h) => h('settings.edit'), render: () => <CurrencySettings /> },
-  { id: 'notifications', group: 'Workspace', title: 'Notifications', description: 'Telegram delivery and the daily asset digest.', icon: Bell, allowed: (h) => h('settings.view'), render: () => <NotificationsSettings /> },
-  { id: 'email', group: 'Workspace', title: 'Email', description: 'Resend API key and sender for emails.', icon: Mail, allowed: (_h, admin) => admin, render: () => <EmailSettingsSection />, feature: 'custom_email' },
-  { id: 'sso', group: 'Workspace', title: 'Single sign-on', description: 'Sign in with Microsoft 365.', icon: LogIn, allowed: (_h, admin) => admin, render: () => <SsoSettingsSection />, feature: 'sso' },
-  { id: 'ai', group: 'Workspace', title: 'AI', description: 'Provider for the Ask Keepit assistant.', icon: Sparkles, allowed: (_h, admin) => admin, render: () => <AiSettings />, feature: 'ai' },
-  { id: 'data', group: 'Workspace', title: 'Your data', description: 'Export everything, or close the workspace. Owner only.', icon: DatabaseBackup, allowed: (_h, _a, owner) => owner, render: () => <YourDataSettings /> },
-  { id: 'health', group: 'Workspace', title: 'System health', description: 'Backups, worker, email, Telegram and security at a glance.', icon: Activity, allowed: (_h, admin) => admin, render: () => <div className="space-y-5"><SystemChecks /><SecurityHealth /></div> },
-  { id: 'users', group: 'People', title: 'Users & roles', description: 'Who can sign in and what each role may do.', icon: ShieldCheck, allowed: (h) => h('user.view'), render: () => <UsersPanel /> },
-  { id: 'teams', group: 'People', title: 'Teams', description: 'Groups you can mention or give a task to.', icon: UsersRound, allowed: (h) => h('user.view'), render: () => <TeamsSettings /> },
-  { id: 'asset-lists', group: 'Assets', title: 'Lists', description: 'Locations, regions, asset types, brands, vendors and write-off reasons.', icon: ListChecks, allowed: (h) => h('reference.manage'), render: () => <ListsSettings /> },
-  { id: 'spec-templates', group: 'Assets', title: 'Spec templates', description: 'Which specification fields each asset type shows.', icon: LayoutTemplate, allowed: (h) => h('reference.manage'), render: () => <SpecTemplatesSettings /> },
-  { id: 'spec-values', group: 'Assets', title: 'Spec values', description: 'Dropdown values for CPU, RAM, storage and other specs.', icon: Cpu, allowed: (h) => h('reference.manage'), render: () => <SpecValuesSettings /> },
-  { id: 'auto-numbers', group: 'Assets', title: 'Auto numbers', description: 'Product numbers like UPS-26-0001 for gear without a serial.', icon: Hash, allowed: (h) => h('reference.manage'), render: () => <AutoNumbers /> },
+  { id: 'profile', group: tx('common:yourAccount'), title: tx('settings:profile'), description: tx('settings:yourNameUsernameAndPhoto'), icon: UserRound, allowed: () => true, render: () => <ProfileSettings /> },
+  { id: 'security', group: tx('common:yourAccount'), title: tx('settings:passwordSecurity'), description: tx('settings:passwordAuthenticatorAppPasskeysAndAPI'), icon: KeyRound, allowed: () => true, render: () => <SecuritySettings /> },
+  { id: 'plan', group: tx('settings:workspace'), title: tx('settings:planUsage'), description: tx('settings:freeOrProWhatYouUse'), icon: CreditCard, allowed: (h) => h('settings.view'), render: () => <PlanSettings /> },
+  { id: 'general', group: tx('settings:workspace'), title: tx('settings:general'), description: tx('settings:workspaceNameTimezoneAndTheVersion'), icon: Building2, allowed: (h) => h('settings.view'), render: () => <GeneralSettings /> },
+  { id: 'appearance', group: tx('settings:workspace'), title: tx('settings:appearance'), description: tx('settings:themePrimaryColourLogoAndFavicon'), icon: Palette, allowed: () => true, render: () => <AppearanceSettings />, feature: 'branding' },
+  { id: 'currency', group: tx('settings:workspace'), title: tx('common:currency'), description: tx('settings:defaultCurrencyAndExchangeRatesFor'), icon: Banknote, allowed: (h) => h('settings.edit'), render: () => <CurrencySettings /> },
+  { id: 'notifications', group: tx('settings:workspace'), title: tx('common:notifications'), description: tx('settings:telegramDeliveryAndTheDailyAsset'), icon: Bell, allowed: (h) => h('settings.view'), render: () => <NotificationsSettings /> },
+  { id: 'email', group: tx('settings:workspace'), title: tx('common:email'), description: tx('settings:resendAPIKeyAndSenderFor'), icon: Mail, allowed: (_h, admin) => admin, render: () => <EmailSettingsSection />, feature: 'custom_email' },
+  { id: 'sso', group: tx('settings:workspace'), title: tx('settings:singleSignOn'), description: tx('settings:signInWithMicrosoft365'), icon: LogIn, allowed: (_h, admin) => admin, render: () => <SsoSettingsSection />, feature: 'sso' },
+  { id: 'ai', group: tx('settings:workspace'), title: tx('settings:ai'), description: tx('settings:providerForTheAskKeepitAssistant'), icon: Sparkles, allowed: (_h, admin) => admin, render: () => <AiSettings />, feature: 'ai' },
+  { id: 'data', group: tx('settings:workspace'), title: tx('settings:yourData'), description: tx('settings:exportEverythingOrCloseTheWorkspace'), icon: DatabaseBackup, allowed: (_h, _a, owner) => owner, render: () => <YourDataSettings /> },
+  { id: 'health', group: tx('settings:workspace'), title: tx('settings:systemHealth'), description: tx('settings:backupsWorkerEmailTelegramAndSecurity'), icon: Activity, allowed: (_h, admin) => admin, render: () => <div className="space-y-5"><SystemChecks /><SecurityHealth /></div> },
+  { id: 'users', group: tx('common:people'), title: tx('settings:usersRoles'), description: tx('settings:whoCanSignInAndWhat'), icon: ShieldCheck, allowed: (h) => h('user.view'), render: () => <UsersPanel /> },
+  { id: 'teams', group: tx('common:people'), title: tx('common:teams'), description: tx('settings:groupsYouCanMentionOrGive'), icon: UsersRound, allowed: (h) => h('user.view'), render: () => <TeamsSettings /> },
+  { id: 'asset-lists', group: tx('common:assets'), title: tx('settings:lists'), description: tx('settings:locationsRegionsAssetTypesBrandsVendors'), icon: ListChecks, allowed: (h) => h('reference.manage'), render: () => <ListsSettings /> },
+  { id: 'spec-templates', group: tx('common:assets'), title: tx('settings:specTemplates'), description: tx('settings:whichSpecificationFieldsEachAssetType'), icon: LayoutTemplate, allowed: (h) => h('reference.manage'), render: () => <SpecTemplatesSettings /> },
+  { id: 'spec-values', group: tx('common:assets'), title: tx('settings:specValues'), description: tx('settings:dropdownValuesForCPURAMStorage'), icon: Cpu, allowed: (h) => h('reference.manage'), render: () => <SpecValuesSettings /> },
+  { id: 'auto-numbers', group: tx('common:assets'), title: tx('settings:autoNumbers'), description: tx('settings:productNumbersLikeUPS260001'), icon: Hash, allowed: (h) => h('reference.manage'), render: () => <AutoNumbers /> },
 ]
-const GROUPS = ['Your account', 'Workspace', 'People', 'Assets']
-const GROUP_ICON: Record<string, typeof UserRound> = { 'Your account': UserRound, Workspace: Building2, People: UsersIcon, Assets: Boxes }
+const GROUPS = [tx('common:yourAccount'), tx('settings:workspace'), tx('common:people'), tx('common:assets')]
+const GROUP_ICON: Record<string, typeof UserRound> = { [GROUPS[0]]: UserRound, [GROUPS[1]]: Building2, [GROUPS[2]]: UsersIcon, [GROUPS[3]]: Boxes }
 const LEGACY_TABS: Record<string, string> = { account: 'profile', users: 'users', system: 'general' }
 
 export default function Settings() {
@@ -79,7 +80,7 @@ export default function Settings() {
   if (section && !current) return <NotFound />
 
   const nav = (
-    <nav aria-label="Settings sections" className="space-y-5">
+    <nav aria-label={tx('settings:settingsSections')} className="space-y-5">
       {GROUPS.map((g) => {
         const items = visible.filter((s) => s.group === g)
         if (!items.length) return null
@@ -89,7 +90,7 @@ export default function Settings() {
             {items.map((s) => (
               <NavLink key={s.id} to={`/settings/${s.id}`} className={({ isActive }) => cn('press flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm',
                 isActive ? 'bg-primary-soft font-medium text-primary' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900')}>
-                <s.icon className="h-4 w-4 shrink-0" />{s.title}{locked(s) && <Lock className="ml-auto h-3.5 w-3.5 text-gray-400" aria-label="Pro" />}
+                <s.icon className="h-4 w-4 shrink-0" />{s.title}{locked(s) && <Lock className="ml-auto h-3.5 w-3.5 text-gray-400" aria-label={tx('common:pro')} />}
               </NavLink>
             ))}
           </div>
@@ -105,10 +106,10 @@ export default function Settings() {
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-end gap-4">
-          <div><h1 className="text-2xl font-semibold tracking-tight text-gray-900">Settings</h1><p className="mt-1 text-sm text-gray-500">Everything you can configure, grouped by who it affects.</p></div>
+          <div><h1 className="text-2xl font-semibold tracking-tight text-gray-900">{tx('settings:settings')}</h1><p className="mt-1 text-sm text-gray-500">{tx('settings:everythingYouCanConfigureGroupedBy')}</p></div>
           <div className="relative ml-auto w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search settings…" aria-label="Search settings"
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('settings:searchSettings')} aria-label={tx('settings:searchSettings2')}
               onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) navigate(`/settings/${hits[0].id}`) }}
               className="h-10 w-full rounded-xl border border-input bg-white pl-9 pr-3 text-sm text-gray-900 shadow-soft outline-none transition focus:border-primary focus:shadow-glow" />
           </div>
@@ -125,7 +126,7 @@ export default function Settings() {
                   <Link key={s.id} to={`/settings/${s.id}`} style={{ animationDelay: `${i * 30}ms` }}
                     className="card-hover group flex animate-page-in items-start gap-3 rounded-xl border bg-white p-4 shadow-soft [animation-fill-mode:both] hover:border-primary/30">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><s.icon className="h-5 w-5" /></span>
-                    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">{s.title}{locked(s) && <Lock className="h-3.5 w-3.5 text-gray-400" aria-label="Pro" />}</span><span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{s.description}</span></span>
+                    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">{s.title}{locked(s) && <Lock className="h-3.5 w-3.5 text-gray-400" aria-label={tx('common:pro')} />}</span><span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{s.description}</span></span>
                     <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                   </Link>
                 ))}
@@ -133,7 +134,7 @@ export default function Settings() {
             </section>
           )
         })}
-        {!hits.length && <p className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">No settings match “{q}”.</p>}
+        {!hits.length && <p className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">{tx('settings:noSettingsMatchValue', { value: q })}</p>}
       </div>
     )
   }
@@ -143,7 +144,7 @@ export default function Settings() {
       <aside className="hidden lg:block"><div className="sticky top-2">{nav}</div></aside>
       <div className="min-w-0 space-y-5">
         <div>
-          <Link to="/settings" className="mb-2 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900 lg:hidden"><ArrowLeft className="h-4 w-4" />All settings</Link>
+          <Link to="/settings" className="mb-2 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900 lg:hidden"><ArrowLeft className="h-4 w-4" />{tx('settings:allSettings')}</Link>
           <p className="text-xs font-medium uppercase tracking-wider text-primary">{current.group}</p>
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-gray-900">{current.title}</h1>
           <p className="mt-1 text-sm text-gray-500">{current.description}</p>
@@ -151,8 +152,8 @@ export default function Settings() {
         {locked(current) && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary-soft p-3 text-sm">
             <Lock className="h-4 w-4 text-primary" />
-            <span className="min-w-0 flex-1 max-sm:basis-[70%]">{plan?.feature_labels[current.feature!]} is part of Keepit Pro. You can look around, but saving needs Pro.</span>
-            <Button size="sm" onClick={() => openUpgrade(`${plan?.feature_labels[current.feature!]} is part of Keepit Pro.`)}>Upgrade</Button>
+            <span className="min-w-0 flex-1 max-sm:basis-[70%]">{tx('settings:featureIsProLocked', { feature: said(plan?.feature_labels[current.feature!]) })}</span>
+            <Button size="sm" onClick={() => openUpgrade(tx('settings:featureIsPro', { feature: said(plan?.feature_labels[current.feature!]) }))}>{tx('settings:upgrade')}</Button>
           </div>
         )}
         <div key={current.id} className="animate-page-in space-y-4">{current.render()}</div>

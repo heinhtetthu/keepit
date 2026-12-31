@@ -35,6 +35,7 @@ from app.models.user import User
 from app.models.workspace import Workspace
 from app.services.email import send_email
 from app.services.encryption import cipher
+from app.services.texts import N_, email_html, language_of, tr
 
 logger = logging.getLogger("worker.data_export")
 
@@ -356,7 +357,7 @@ async def process_data_export() -> bool:
         error = exc.detail["error"]["message"]
     except Exception:
         logger.exception("Data export %s failed", export_id)
-        error = "The export could not be built. Please try again; if it keeps failing, contact Keepit support."
+        error = N_("The export could not be built. Please try again; if it keeps failing, contact Keepit support.")
     finally:
         tmp_zip.unlink(missing_ok=True)
     async with AsyncSessionLocal() as db, db.begin():
@@ -382,20 +383,23 @@ async def _tell_owner(workspace_id: int, user_id: int | None, error: str | None,
         ws = await db.get(Workspace, workspace_id)
         if user is None or not user.is_active or user.invitation_pending:
             return
-        email, name, ws_name = user.email, user.name, ws.name
+        email, name, ws_name, lang = user.email, user.name, ws.name, language_of(user)
         await use_workspace(db, None)
         sender = await keepit_workspace_id(db)
     link = f"{get_settings().FRONTEND_URL.rstrip('/')}/settings/data"
     if error:
-        subject = "Your Keepit export could not be built"
-        body = f"We could not build the export of {ws_name}: {error}"
+        subject = tr(lang, "Your Keepit export could not be built")
+        body = tr(lang, "We could not build the export of {workspace}: {error}", workspace=ws_name, error=tr(lang, error))
     else:
-        subject = "Your Keepit export is ready"
-        body = (f"The export of all {ws_name} data is ready. Download it from Settings > Your data "
-                f"(sign in as the workspace owner). The link works until {expires.strftime('%Y-%m-%d %H:%M')} UTC.")
+        subject = tr(lang, "Your Keepit export is ready")
+        body = tr(lang, "The export of all {workspace} data is ready. Download it from Settings > Your data "
+                        "(sign in as the workspace owner). The link works until {until} UTC.",
+                  workspace=ws_name, until=expires.strftime("%Y-%m-%d %H:%M"))
     try:
-        await send_email(email, subject, f"<p>Hi {escape(name)},</p><p>{escape(body)}</p><p><a href=\"{escape(link)}\">"
-                         f"{'Open Settings' if error else 'Download your export'}</a></p>", f"{body}\n{link}", workspace_id=sender)
+        button = tr(lang, "Open Settings") if error else tr(lang, "Download your export")
+        await send_email(email, subject,
+                         email_html(lang, f"<p>{tr(lang, 'Hi {name},', name=escape(name))}</p><p>{escape(body)}</p>"
+                                          f"<p><a href=\"{escape(link)}\">{button}</a></p>"), f"{body}\n{link}", workspace_id=sender)
     except Exception:
         logger.exception("Could not email the export notice")
 

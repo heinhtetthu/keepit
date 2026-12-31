@@ -45,6 +45,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: 5.1.1
         version: 5.1.1
+      '@fontsource/noto-sans-myanmar':
+        specifier: 6.0.0
+        version: 6.0.0
       '@simplewebauthn/browser':
         specifier: 13.1.0
         version: 13.1.0
@@ -69,6 +72,9 @@ importers:
       date-fns:
         specifier: ^4.1.0
         version: 4.4.0
+      i18next:
+        specifier: 27.2.17
+        version: 27.2.17(typescript@5.6.3)
       lucide-react:
         specifier: ^0.469.0
         version: 0.469.0(react@18.3.1)
@@ -84,6 +90,9 @@ importers:
       react-hook-form:
         specifier: ^7.54.2
         version: 7.92.0(@types/react@18.3.18)(react@18.3.1)
+      react-i18next:
+        specifier: 18.0.5
+        version: 18.0.5(@types/react@18.3.18)(i18next@27.2.17(typescript@5.6.3))(react@18.3.1)(typescript@5.6.3)
       react-router-dom:
         specifier: ^7.1.1
         version: 7.18.7(@types/react@18.3.18)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -738,6 +747,9 @@ packages:
 
   '@fontsource-variable/inter@5.1.1':
     resolution: {integrity: sha512-OpXFTmiH6tHkYijMvQTycFKBLK4X+SRV6tet1m4YOUH7SzIIlMqDja+ocDtiCA72UthBH/vF+3ZtlMr2rN/wIw==}
+
+  '@fontsource/noto-sans-myanmar@6.0.0':
+    resolution: {integrity: sha512-gFHldfOfZDGKdmXBA0q6gvh/QRGuWXA21xAXXrzLU2gxtXqaisX8iHyIGpyuLrl4NX9Pl4VCwpqaNPL5OJUm9g==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -1635,6 +1647,9 @@ packages:
     resolution: {integrity: sha512-wncKd5/40Pj8grx0RZ2fgNIicFEmVFwIHT5UFLTnphR8I6AQWFf9c2JoM6ZJ9g8y4pMzg3sNlCVNe0m2Yclg0Q==}
     engines: {node: '>=16.9.0'}
 
+  html-parse-stringify@4.0.1:
+    resolution: {integrity: sha512-0zHsZJrK7S3K2aucXWL6ycoYJ/iNtIcFHC/nYQgFklPtrv5LpJctIiSCroWZWeuoXvuyFdzp6KzjJQ+OT5MfFw==}
+
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
@@ -1646,6 +1661,15 @@ packages:
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
+
+  i18next@27.2.17:
+    resolution: {integrity: sha512-VZAEDI25uGsPVmOAeYk8a29XSGmTrJEP83ajqUNXWO301xSAV7/tWMcobE3nkPnI74dZtyo+f7qBLxHCQJYF1w==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -1884,6 +1908,7 @@ packages:
 
   openapi-typescript@7.4.4:
     resolution: {integrity: sha512-7j3nktnRzlQdlHnHsrcr6Gqz8f80/RhfA2I8s1clPI+jkY0hLNmnYVKBfuUEli5EEgK1B6M+ibdS5REasPlsUw==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: ^5.x
@@ -2050,6 +2075,20 @@ packages:
       react: ^16.8.0 || ^17 || ^18 || ^19
     peerDependenciesMeta:
       '@types/react':
+        optional: true
+
+  react-i18next@18.0.5:
+    resolution: {integrity: sha512-XS4NF9IjE5BbQuRrK5kmcr+p3INDvUhOJZTYnrDx6R36onK61f142x9e3b/OmnAaD8c99n61fKe7guovi8Tjmg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@types/react': '*'
+      i18next: '>= 27.0.1'
+      react: '>= 18.0.0'
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      typescript:
         optional: true
 
   react-refresh@0.17.0:
@@ -2888,6 +2927,8 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/inter@5.1.1': {}
+
+  '@fontsource/noto-sans-myanmar@6.0.0': {}
 
   '@hono/node-server@2.1.11(hono@4.13.22)':
     dependencies:
@@ -3887,6 +3928,8 @@ snapshots:
 
   hono@4.13.22: {}
 
+  html-parse-stringify@4.0.1: {}
+
   http-errors@2.0.1:
     dependencies:
       depd: 2.0.0
@@ -3908,6 +3951,10 @@ snapshots:
       debug: 4.4.3(supports-color@9.4.0)
     transitivePeerDependencies:
       - supports-color
+
+  i18next@27.2.17(typescript@5.6.3):
+    optionalDependencies:
+      typescript: 5.6.3
 
   iconv-lite@0.7.3:
     dependencies:
@@ -4226,6 +4273,15 @@ snapshots:
       react: 18.3.1
     optionalDependencies:
       '@types/react': 18.3.18
+
+  react-i18next@18.0.5(@types/react@18.3.18)(i18next@27.2.17(typescript@5.6.3))(react@18.3.1)(typescript@5.6.3):
+    dependencies:
+      html-parse-stringify: 4.0.1
+      i18next: 27.2.17(typescript@5.6.3)
+      react: 18.3.1
+    optionalDependencies:
+      '@types/react': 18.3.18
+      typescript: 5.6.3
 
   react-refresh@0.17.0: {}
 

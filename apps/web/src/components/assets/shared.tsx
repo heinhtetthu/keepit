@@ -1,3 +1,4 @@
+import { tx, shown } from '@/i18n'
 import { useActiveTabInView } from '@/components/data-table/Toolbar'
 import { ReactNode, useState } from 'react'
 import { X } from 'lucide-react'
@@ -33,11 +34,11 @@ const CONDITION_STYLE: Record<string, string> = {
 }
 
 export function AssignmentBadge({ status }: { status: string }) {
-  return <Badge variant="outline" className={cn('font-medium', ASSIGN_STYLE[status])}>{status}</Badge>
+  return <Badge variant="outline" className={cn('font-medium', ASSIGN_STYLE[status])}>{shown(status)}</Badge>
 }
 /** `reason`: why it was written off. */
 export function ConditionBadge({ status, reason }: { status: string; reason?: string | null }) {
-  return <Badge variant="outline" className={cn('whitespace-nowrap font-medium', CONDITION_STYLE[status])}>{status}{status === 'Written-Off' && reason && ` · ${reason}`}</Badge>
+  return <Badge variant="outline" className={cn('whitespace-nowrap font-medium', CONDITION_STYLE[status])}>{shown(status)}{status === 'Written-Off' && reason && ` · ${reason}`}</Badge>
 }
 
 export function useCan() {
@@ -45,7 +46,7 @@ export function useCan() {
 }
 
 /** Searchable active-employee picker. */
-export function EmployeePicker({ value, onChange, includeInactive, placeholder = 'Pick an employee…' }: {
+export function EmployeePicker({ value, onChange, includeInactive, placeholder = tx('assets:pickAnEmployee') }: {
   value: number | null; onChange: (id: number | null) => void; includeInactive?: boolean; placeholder?: string
 }) {
   const { data = [] } = useEmployees(includeInactive)
@@ -54,10 +55,10 @@ export function EmployeePicker({ value, onChange, includeInactive, placeholder =
       value={value ? String(value) : null}
       onChange={(v) => onChange(v ? Number(v) : null)}
       placeholder={placeholder}
-      searchPlaceholder="Search by name, email or unit…"
+      searchPlaceholder={tx('assets:searchByNameEmailOrUnit')}
       options={data.map((e) => ({
         value: String(e.id), label: e.name,
-        sublabel: [e.title, (e.business_units ?? []).join(', '), e.active ? null : 'Inactive'].filter(Boolean).join(' · ') || undefined,
+        sublabel: [e.title, (e.business_units ?? []).join(', '), e.active ? null : tx('common:inactive')].filter(Boolean).join(' · ') || undefined,
         keywords: `${e.email ?? ''} ${(e.business_units ?? []).join(' ')}`,
       }))}
     />
@@ -65,14 +66,14 @@ export function EmployeePicker({ value, onChange, includeInactive, placeholder =
 }
 
 /** Several employees: the picker adds one, the chips below take one off. Somebody who left stays until removed. */
-export function EmployeesPicker({ value, onChange, placeholder = 'Add an employee…' }: { value: number[]; onChange: (ids: number[]) => void; placeholder?: string }) {
+export function EmployeesPicker({ value, onChange, placeholder = tx('assets:addAnEmployee') }: { value: number[]; onChange: (ids: number[]) => void; placeholder?: string }) {
   const { data = [] } = useEmployees(true)
   const remove = (id: number) => onChange(value.filter((x) => x !== id))
   const chosen = value.map((id) => data.find((e) => e.id === id)).filter((e) => !!e)
   return (
     <div className="space-y-2">
       <Combobox value={null} onChange={(v) => { if (v) onChange([...value, Number(v)]) }}
-        placeholder={value.length ? 'Add another…' : placeholder} searchPlaceholder="Search by name, email or unit…"
+        placeholder={value.length ? tx('assets:addAnother') : placeholder} searchPlaceholder={tx('assets:searchByNameEmailOrUnit')}
         options={data.filter((e) => e.active && !value.includes(e.id)).map((e) => ({
           value: String(e.id), label: e.name, sublabel: [e.title, (e.business_units ?? []).join(', ')].filter(Boolean).join(' · ') || undefined,
           keywords: `${e.email ?? ''} ${(e.business_units ?? []).join(' ')}`,
@@ -83,8 +84,8 @@ export function EmployeesPicker({ value, onChange, placeholder = 'Add an employe
         <div className="flex flex-wrap gap-1.5" onClick={(ev) => ev.preventDefault()}>
           {chosen.map((e) => (
             <span key={e.id} className="inline-flex max-w-full animate-pop-in items-center gap-1 rounded-md bg-primary-soft py-0.5 pl-2 pr-1 text-xs font-medium text-primary">
-              <span className="truncate">{e.name}{!e.active && ' (left)'}</span>
-              <span role="button" tabIndex={0} aria-label={`Remove ${e.name}`} className="cursor-pointer rounded p-0.5 hover:bg-primary/15" onClick={() => remove(e.id)}
+              <span className="truncate">{!e.active ? tx('assets:nameLeft', { name: e.name }) : e.name}</span>
+              <span role="button" tabIndex={0} aria-label={tx('common:removeName', { name: e.name })} className="cursor-pointer rounded p-0.5 hover:bg-primary/15" onClick={() => remove(e.id)}
                 onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); remove(e.id) } }}><X className="h-3 w-3" /></span>
             </span>
           ))}
@@ -99,7 +100,7 @@ export function useConfirm() {
   const [state, setState] = useState<{ title: string; body: ReactNode; action: () => Promise<unknown>; label: string } | null>(null)
   const dialog = state && (
     <Modal title={state.title} size="sm" onClose={() => setState(null)} footer={<>
-      <Button variant="outline" onClick={() => setState(null)}>Cancel</Button>
+      <Button variant="outline" onClick={() => setState(null)}>{tx('common:cancel')}</Button>
       <Button variant="destructive" onClick={() => {
         // Close now; the list already shows the change, and goes back with a message if the server refuses.
         setState(null)
@@ -109,7 +110,7 @@ export function useConfirm() {
       <div className="text-sm text-gray-600">{state.body}</div>
     </Modal>
   )
-  return { confirm: (title: string, body: ReactNode, action: () => Promise<unknown>, label = 'Confirm') => setState({ title, body, action, label }), dialog }
+  return { confirm: (title: string, body: ReactNode, action: () => Promise<unknown>, label = tx('assets:confirm')) => setState({ title, body, action, label }), dialog }
 }
 
 export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {

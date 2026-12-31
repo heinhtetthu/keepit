@@ -1,3 +1,6 @@
+import { writeDateTime } from '@workspace/core'
+import { tx } from '@/i18n'
+import Rich from '@/i18n/Rich'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
@@ -30,7 +33,7 @@ export default function Dashboard() {
     navigate(quick ? `/records/${slug}?quick=${quick}` : `/records/${slug}`)
   }
 
-  if (isLoading) return <div className="text-gray-500">Loading...</div>
+  if (isLoading) return <div className="text-gray-500">{tx('renewals:loading')}</div>
 
   /* "Which record type?" chooser when clicking a stat card with several matching types */
   const openCardChooser = (card: CardDef) => {
@@ -55,15 +58,15 @@ export default function Dashboard() {
   }
 
   const cards: CardDef[] = [
-    { label: 'Total Records', value: stats.total_records, icon: Database },
-    { label: 'Expiring Soon', value: stats.expiring_soon, icon: CalendarClock, breakdown: stats.expiring_by_type, quick: 'expiring', className: 'text-orange-600' },
-    { label: 'Expired', value: stats.expired, icon: CircleAlert, breakdown: stats.expired_by_type, quick: 'expired', className: 'text-red-600' },
-    { label: 'Due This Week', value: stats.renewing_this_week, icon: RefreshCw, quick: 'expiring' },
+    { label: tx('renewals:totalRecords'), value: stats.total_records, icon: Database },
+    { label: tx('renewals:expiringSoon'), value: stats.expiring_soon, icon: CalendarClock, breakdown: stats.expiring_by_type, quick: 'expiring', className: 'text-orange-600' },
+    { label: tx('common:expired'), value: stats.expired, icon: CircleAlert, breakdown: stats.expired_by_type, quick: 'expired', className: 'text-red-600' },
+    { label: tx('renewals:dueThisWeek'), value: stats.renewing_this_week, icon: RefreshCw, quick: 'expiring' },
   ]
 
   return (
     <div className="space-y-6">
-      <h2 className="text-lg font-semibold text-gray-900">Renewals</h2>
+      <h2 className="text-lg font-semibold text-gray-900">{tx('common:renewals')}</h2>
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -119,15 +122,14 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center justify-between gap-2">
-              Upcoming Renewals
-              <span className="text-xs font-normal text-gray-400">next 30 days</span>
+              <Rich k="renewals:upcomingRenewalsNext30Days" c={{ s: <span className="text-xs font-normal text-gray-400" /> }} />
             </CardTitle>
           </CardHeader>
           <CardContent>
             {(stats.upcoming_renewals as UpcomingRenewal[]).length === 0 ? (
               <div className="text-center py-8">
                 <CalendarClock className="h-8 w-8 mx-auto text-gray-300" />
-                <p className="text-gray-500 text-sm mt-2">No upcoming renewals</p>
+                <p className="text-gray-500 text-sm mt-2">{tx('renewals:noUpcomingRenewals')}</p>
               </div>
             ) : (
               <div className="space-y-1">
@@ -141,7 +143,7 @@ export default function Dashboard() {
                       <p className="text-xs text-gray-500">{r.record_type}</p>
                     </div>
                     <Badge variant={r.days_remaining <= 3 ? 'destructive' : r.days_remaining <= 14 ? 'warning' : 'secondary'} className="shrink-0">
-                      {r.days_remaining === 0 ? 'today' : `${r.days_remaining}d`}
+                      {r.days_remaining === 0 ? tx('common:today') : tx('common:daysShort', { days: r.days_remaining })}
                     </Badge>
                   </div>
                 ))}
@@ -152,13 +154,13 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Recently Added</CardTitle>
+            <CardTitle className="text-base">{tx('renewals:recentlyAdded')}</CardTitle>
           </CardHeader>
           <CardContent>
             {stats.recently_added.length === 0 ? (
               <div className="text-center py-8">
                 <Database className="h-8 w-8 mx-auto text-gray-300" />
-                <p className="text-gray-500 text-sm mt-2">No recent records</p>
+                <p className="text-gray-500 text-sm mt-2">{tx('renewals:noRecentRecords')}</p>
               </div>
             ) : (
               <div className="space-y-1">
@@ -168,8 +170,8 @@ export default function Dashboard() {
                       <p className="font-medium text-sm truncate">{r.name}</p>
                       <p className="text-xs text-gray-500">{r.record_type_name}</p>
                     </div>
-                    <Link to={`/records/${r.record_type_slug}/${r.id}`} className="inline-flex items-center gap-0.5 text-xs text-primary hover:underline shrink-0" title="View record">
-                      View <ArrowRight className="h-3 w-3" />
+                    <Link to={`/records/${r.record_type_slug}/${r.id}`} className="inline-flex items-center gap-0.5 text-xs text-primary hover:underline shrink-0" title={tx('renewals:viewRecord')}>
+                      {tx('renewals:view')}{' '}<ArrowRight className="h-3 w-3" />
                     </Link>
                   </div>
                 ))}
@@ -182,19 +184,19 @@ export default function Dashboard() {
         <Card className="xl:col-span-2">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <CardTitle className="text-base">Notification Status</CardTitle>
+              <CardTitle className="text-base">{tx('renewals:notificationStatus')}</CardTitle>
               <Badge variant={stats.notification_status?.telegram_configured && (stats.notification_status?.failed_24h ?? 0) === 0 ? 'success' : 'warning'}>
-                Telegram {stats.notification_status?.telegram_configured ? 'connected' : 'not configured'}
+                {(stats.notification_status?.telegram_configured) ? tx('renewals:telegramConnected') : tx('renewals:telegramNotConfigured')}
               </Badge>
             </div>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-sm">
               {[
-                { label: 'Active rules', value: stats.notification_status?.active_rules ?? 0, className: '' },
-                { label: 'Recipients', value: stats.notification_status?.active_recipients ?? 0, className: '' },
-                { label: 'Sent (24h)', value: stats.notification_status?.sent_24h ?? 0, className: 'text-green-600' },
-                { label: 'Failed (24h)', value: stats.notification_status?.failed_24h ?? 0, className: 'text-red-600' },
+                { label: tx('renewals:activeRules'), value: stats.notification_status?.active_rules ?? 0, className: '' },
+                { label: tx('renewals:recipients'), value: stats.notification_status?.active_recipients ?? 0, className: '' },
+                { label: tx('renewals:sent24h'), value: stats.notification_status?.sent_24h ?? 0, className: 'text-green-600' },
+                { label: tx('renewals:failed24h'), value: stats.notification_status?.failed_24h ?? 0, className: 'text-red-600' },
               ].map((s) => (
                 <div key={s.label} className="rounded-lg border bg-gray-50/60 px-3.5 py-3">
                   <dt className="text-xs text-gray-400">{s.label}</dt>
@@ -203,9 +205,8 @@ export default function Dashboard() {
               ))}
             </dl>
             <p className="text-xs text-gray-400 mt-3">
-              Last worker run:{' '}
-              {stats.notification_status?.last_run_at ? new Date(stats.notification_status.last_run_at).toLocaleString() : 'never'}
-              {canManageRecipients && <> - Reminders are sent by the background worker - add recipients under Notifications.</>}
+              {(stats.notification_status?.last_run_at) ? tx('renewals:lastWorkerRunValue', { value: writeDateTime(new Date(stats.notification_status.last_run_at)) }) : tx('renewals:lastWorkerRunNever')}
+              {canManageRecipients && <>{' '}{tx('renewals:remindersAreSentByTheBackground')}</>}
             </p>
           </CardContent>
         </Card>
@@ -219,7 +220,7 @@ export default function Dashboard() {
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <pickCard.icon className="h-4 w-4 text-gray-400" />
-                {pickCard.label} - which record type?
+                {tx('renewals:labelWhichRecordType', { label: pickCard.label })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-1">
@@ -238,7 +239,7 @@ export default function Dashboard() {
               ))}
               <div className="pt-2 flex justify-end">
                 <button className="text-sm text-gray-500 hover:text-gray-800 px-2 py-1" onClick={() => setPickCard(null)}>
-                  Cancel
+                  {tx('common:cancel')}
                 </button>
               </div>
             </CardContent>

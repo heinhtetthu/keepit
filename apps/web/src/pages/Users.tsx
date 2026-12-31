@@ -1,6 +1,8 @@
+import Rich from '@/i18n/Rich'
+import { tx, said } from '@/i18n'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { dropFrom, errorMessage, optimistic, patchRows } from '@workspace/core'
+import { dropFrom, errorMessage, optimistic, patchRows, writeDate, writeDateTime } from '@workspace/core'
 import { Plus, Pencil, Trash2, X, KeyRound, Mail, Shield, ShieldCheck, Crown, Users as UsersIcon } from 'lucide-react'
 import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
@@ -64,6 +66,7 @@ async function fetchAllUsers(): Promise<UserRow[]> {
 }
 
 type Area = 'assets' | 'records'
+// Kept in English, as the server sends the other levels: saved filters hold these words.
 const NO_ACCESS = 'No access'
 const NO_USERS: UserRow[] = []
 const FULL_ACCESS = 'Full access'
@@ -82,24 +85,24 @@ const extrasOf = (u: UserRow) => u.roles.filter((r) => r.scope === 'workspace' |
 const customOf = (u: UserRow) => u.roles.filter((r) => !r.scope || !SCOPED.has(r.scope)).map((r) => r.name)
 
 function LevelPill({ level, area }: { level: string; area: Area }) {
-  if (level === NO_ACCESS) return <span className="whitespace-nowrap text-xs text-gray-400">{NO_ACCESS}</span>
-  if (level === FULL_ACCESS) return <Badge variant="default" className={pill}>{FULL_ACCESS}</Badge>
-  return <Badge variant="secondary" className={cn(pill, area === 'assets' ? 'bg-sky-50 text-sky-700' : 'bg-violet-50 text-violet-700')}>{level}</Badge>
+  if (level === NO_ACCESS) return <span className="whitespace-nowrap text-xs text-gray-400">{said(NO_ACCESS)}</span>
+  if (level === FULL_ACCESS) return <Badge variant="default" className={pill}>{said(FULL_ACCESS)}</Badge>
+  return <Badge variant="secondary" className={cn(pill, area === 'assets' ? 'bg-sky-50 text-sky-700' : 'bg-violet-50 text-violet-700')}>{said(level)}</Badge>
 }
 
 type Tab = 'all' | 'active' | 'inactive' | 'superusers' | 'no_mfa'
 const TABS: { id: Tab; label: string; test: (u: UserRow) => boolean; tone?: string }[] = [
-  { id: 'all', label: 'All', test: () => true },
-  { id: 'active', label: 'Active', test: (u) => u.is_active },
-  { id: 'inactive', label: 'Inactive', test: (u) => !u.is_active },
-  { id: 'superusers', label: 'Superusers', test: (u) => u.is_superuser },
-  { id: 'no_mfa', label: 'Without two-factor', test: (u) => u.is_active && !u.mfa_enabled, tone: 'text-amber-700' },
+  { id: 'all', label: tx('common:all'), test: () => true },
+  { id: 'active', label: tx('common:active'), test: (u) => u.is_active },
+  { id: 'inactive', label: tx('common:inactive'), test: (u) => !u.is_active },
+  { id: 'superusers', label: tx('users:superusers'), test: (u) => u.is_superuser },
+  { id: 'no_mfa', label: tx('users:withoutTwoFactor'), test: (u) => u.is_active && !u.mfa_enabled, tone: 'text-amber-700' },
 ]
 
 const SORTS: SortDef[] = [
-  { id: 'name', label: 'Name' }, { id: 'username', label: 'Username' }, { id: 'email', label: 'Email' },
-  { id: 'assets', label: 'Assets access' }, { id: 'records', label: 'Records access' }, { id: 'status', label: 'Status' },
-  { id: 'last_login', label: 'Last sign-in', kind: 'date' }, { id: 'created_at', label: 'Added', kind: 'date' },
+  { id: 'name', label: tx('common:name') }, { id: 'username', label: tx('common:username') }, { id: 'email', label: tx('common:email') },
+  { id: 'assets', label: tx('users:assetsAccess') }, { id: 'records', label: tx('users:recordsAccess') }, { id: 'status', label: tx('common:status') },
+  { id: 'last_login', label: tx('users:lastSignIn'), kind: 'date' }, { id: 'created_at', label: tx('common:added'), kind: 'date' },
 ]
 
 export default function Users() {
@@ -161,7 +164,7 @@ export default function Users() {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       closeRoleModal()
     },
-    onError: (err: any) => setRoleError(err.response?.data?.error?.message || 'Failed to save role'),
+    onError: (err: any) => setRoleError(err.response?.data?.error?.message || tx('users:failedToSaveRole')),
   })
 
   const deleteRole = useMutation({
@@ -197,11 +200,11 @@ export default function Users() {
     onSuccess: (res: any) => {
       invalidate()
       const created = !editing
-      if (created && res?.data?.invitation_pending) toast.success(`Invitation sent to ${res.data.email}`)
+      if (created && res?.data?.invitation_pending) toast.success(tx('users:invitationSentToEmail', { email: res.data.email }))
       closeModal()
       if (created && me?.is_superuser && res?.data?.id) setAccessFor({ id: res.data.id, name: res.data.name })
     },
-    onError: (err: any) => setFormError(err.response?.data?.error?.message || 'Failed to save user'),
+    onError: (err: any) => setFormError(err.response?.data?.error?.message || tx('users:failedToSaveUser')),
   })
 
   const deleteMutation = useMutation({
@@ -211,18 +214,18 @@ export default function Users() {
 
   const resendInvite = useMutation({
     mutationFn: async (id: number) => api.post(`/users/${id}/invitation`),
-    onSuccess: (res: any) => toast.success(res.data.message),
-    onError: (err: any) => toast.error(err.response?.data?.error?.message || 'Could not send the invitation'),
+    onSuccess: (res: any) => toast.success(said(res.data.message)),
+    onError: (err: any) => toast.error(err.response?.data?.error?.message || tx('users:couldNotSendTheInvitation')),
   })
 
   const makeOwner = useMutation({
     mutationFn: async (id: number) => api.post(`/users/${id}/make-owner`),
     onSuccess: async (res: any) => {
-      toast.success(`${res.data.name} is now the workspace owner`)
+      toast.success(tx('users:nameIsNowTheWorkspaceOwner', { name: res.data.name }))
       await queryClient.invalidateQueries({ queryKey: ['users'] })
       const me2 = await api.get('/auth/me'); useAuthStore.getState().setUser(me2.data)
     },
-    onError: (err: any) => toast.error(err.response?.data?.error?.message || 'Could not hand over ownership'),
+    onError: (err: any) => toast.error(err.response?.data?.error?.message || tx('users:couldNotHandOverOwnership')),
   })
 
   const toggleActive = useMutation({
@@ -291,19 +294,19 @@ export default function Users() {
     }
   }
   const fields = useMemo(() => {
-    const levels = (area: Area) => [FULL_ACCESS, ...(cat?.[area].levels ?? []).filter((l) => l.key !== 'none').map((l) => l.title), NO_ACCESS]
+    const levels = (area: Area) => [FULL_ACCESS, ...(cat?.[area].levels ?? []).filter((l) => l.key !== 'none').map((l) => l.title), NO_ACCESS].map((v) => ({ value: v, label: said(v) }))
     const extra = (roles ?? []).filter((r) => r.scope === 'workspace' || r.scope === 'assistant').map((r) => r.name)
     const custom = (roles ?? []).filter((r) => !r.scope || !SCOPED.has(r.scope)).map((r) => r.name)
     return [
-      filterField('assets', 'Assets access', 'select', levels('assets')),
-      filterField('records', 'Records access', 'select', levels('records')),
-      filterField('extras', 'Extra access', 'select', extra),
-      ...(custom.length ? [filterField('custom', 'Custom role', 'select', custom)] : []),
-      filterField('status', 'Status', 'select', ['Active', 'Inactive']),
-      filterField('mfa', 'Two-factor sign-in', 'select', [{ value: 'On', label: 'Turned on' }, { value: 'Off', label: 'Not set up' }]),
-      filterField('superuser', 'Superuser', 'boolean'),
-      filterField('last_login', 'Last sign-in', 'date'),
-      filterField('created_at', 'Added', 'date'),
+      filterField('assets', tx('users:assetsAccess'), 'select', levels('assets')),
+      filterField('records', tx('users:recordsAccess'), 'select', levels('records')),
+      filterField('extras', tx('users:extraAccess'), 'select', extra),
+      ...(custom.length ? [filterField('custom', tx('users:customRole'), 'select', custom)] : []),
+      filterField('status', tx('common:status'), 'select', [{ value: 'Active', label: tx('common:active') }, { value: 'Inactive', label: tx('common:inactive') }]),
+      filterField('mfa', tx('users:twoFactorSignIn'), 'select', [{ value: 'On', label: tx('users:turnedOn') }, { value: 'Off', label: tx('common:notSetUp') }]),
+      filterField('superuser', tx('users:superuser'), 'boolean'),
+      filterField('last_login', tx('users:lastSignIn'), 'date'),
+      filterField('created_at', tx('common:added'), 'date'),
     ]
   }, [cat, roles])
 
@@ -316,66 +319,66 @@ export default function Users() {
   const view = clientRows(all.filter(tab.test), t, fields, get, (u) => `${u.name} ${u.email} ${u.username ?? ''}`)
 
   const columns: Column<UserRow>[] = [
-    { id: 'name', label: 'Name', sort: 'name', locked: true, render: (u) => <TitleCell sub={u.username ? `@${u.username}` : u.email} title={u.is_owner
-      ? <span className="inline-flex items-center gap-1.5">{u.name}<Badge variant="default" className={cn(pill, 'gap-1 px-1.5 py-0 text-[10px]')} title="Created the workspace. Other admins cannot remove, demote or edit them."><Crown className="h-3 w-3" />Owner</Badge></span>
+    { id: 'name', label: tx('common:name'), sort: 'name', locked: true, render: (u) => <TitleCell sub={u.username ? `@${u.username}` : u.email} title={u.is_owner
+      ? <span className="inline-flex items-center gap-1.5">{u.name}<Badge variant="default" className={cn(pill, 'gap-1 px-1.5 py-0 text-[10px]')} title={tx('users:createdTheWorkspaceOtherAdminsCannot')}><Crown className="h-3 w-3" />{tx('users:owner')}</Badge></span>
       : u.name} /> },
-    { id: 'username', label: 'Username', sort: 'username', render: (u) => u.username ? <span className="font-mono text-xs">{u.username}</span> : dash },
-    { id: 'email', label: 'Email', sort: 'email', render: (u) => u.email },
-    { id: 'assets', label: 'Assets', sort: 'assets', render: (u) => <LevelPill area="assets" level={levelOf(u, 'assets', cat)} /> },
-    { id: 'records', label: 'Records', sort: 'records', render: (u) => <LevelPill area="records" level={levelOf(u, 'records', cat)} /> },
-    { id: 'extras', label: 'Extra access', render: (u) => extrasOf(u).length
+    { id: 'username', label: tx('common:username'), sort: 'username', render: (u) => u.username ? <span className="font-mono text-xs">{u.username}</span> : dash },
+    { id: 'email', label: tx('common:email'), sort: 'email', render: (u) => u.email },
+    { id: 'assets', label: tx('common:assets'), sort: 'assets', render: (u) => <LevelPill area="assets" level={levelOf(u, 'assets', cat)} /> },
+    { id: 'records', label: tx('common:records'), sort: 'records', render: (u) => <LevelPill area="records" level={levelOf(u, 'records', cat)} /> },
+    { id: 'extras', label: tx('users:extraAccess'), render: (u) => extrasOf(u).length
       ? <div className="flex gap-1">{extrasOf(u).map((n) => <Badge key={n} variant="secondary" className={pill}>{n}</Badge>)}</div> : dash },
-    { id: 'custom', label: 'Custom roles', render: (u) => customOf(u).length
+    { id: 'custom', label: tx('users:customRoles'), render: (u) => customOf(u).length
       ? <div className="flex gap-1">{customOf(u).map((n) => <Badge key={n} variant="outline" className={pill}>{n}</Badge>)}</div> : dash },
-    { id: 'superuser', label: 'Role', render: (u) => u.is_owner
-      ? <Badge variant="default" className={cn(pill, 'gap-1')} title="Created the workspace; a system administrator other admins cannot remove"><Crown className="h-3 w-3" />Owner</Badge>
-      : u.is_superuser ? <Badge variant="default" className={pill}>Superuser</Badge> : dash },
-    { id: 'mfa', label: 'Two-factor', render: (u) => u.mfa_enabled
-      ? <Badge variant="success" className={pill}>On</Badge> : <Badge variant="secondary" className={cn(pill, 'text-gray-500')}>Off</Badge> },
-    ...(canManageRecipientsColumn ? [{ id: 'telegram', label: 'Telegram accounts', render: (u: UserRow) => (recipientOwners.get(u.id) || []).length ? (
+    { id: 'superuser', label: tx('users:role'), render: (u) => u.is_owner
+      ? <Badge variant="default" className={cn(pill, 'gap-1')} title={tx('users:createdTheWorkspaceASystemAdministrator')}><Crown className="h-3 w-3" />{tx('users:owner')}</Badge>
+      : u.is_superuser ? <Badge variant="default" className={pill}>{tx('users:superuser')}</Badge> : dash },
+    { id: 'mfa', label: tx('users:twoFactor'), render: (u) => u.mfa_enabled
+      ? <Badge variant="success" className={pill}>{tx('common:on')}</Badge> : <Badge variant="secondary" className={cn(pill, 'text-gray-500')}>{tx('common:off')}</Badge> },
+    ...(canManageRecipientsColumn ? [{ id: 'telegram', label: tx('users:telegramAccounts'), render: (u: UserRow) => (recipientOwners.get(u.id) || []).length ? (
       <div className="flex gap-1">{(recipientOwners.get(u.id) || []).map((r) => (
-        <span key={r.id} className="inline-flex items-center whitespace-nowrap rounded border bg-gray-50 px-1.5 py-0.5 text-[11px] text-gray-600" title={`Chat ID ${r.telegram_chat_id}`}>{r.display_name}</span>
+        <span key={r.id} className="inline-flex items-center whitespace-nowrap rounded border bg-gray-50 px-1.5 py-0.5 text-[11px] text-gray-600" title={tx('users:chatIDTelegramChatId', { telegram_chat_id: r.telegram_chat_id })}>{r.display_name}</span>
       ))}</div>) : dash }] : []),
-    { id: 'status', label: 'Status', sort: 'status', render: (u) => (
+    { id: 'status', label: tx('common:status'), sort: 'status', render: (u) => (
       <button disabled={!canEdit || u.id === me?.id || !!u.is_owner} onClick={(e) => { e.stopPropagation(); toggleActive.mutate(u) }} className="disabled:cursor-default"
-        title={u.id === me?.id ? "You can't deactivate yourself" : (u.is_active ? 'Click to deactivate' : 'Click to activate')}>
+        title={u.id === me?.id ? tx('users:youCantDeactivateYourself') : (u.is_active ? tx('users:clickToDeactivate') : tx('users:clickToActivate'))}>
         {u.invitation_pending && u.is_active
-          ? <Badge variant="warning" className={pill} title="Has not accepted the invitation yet">Invited</Badge>
-          : <Badge variant={u.is_active ? 'success' : 'destructive'} className={pill}>{u.is_active ? 'Active' : 'Inactive'}</Badge>}
+          ? <Badge variant="warning" className={pill} title={tx('users:hasNotAcceptedTheInvitationYet')}>{tx('users:invited')}</Badge>
+          : <Badge variant={u.is_active ? 'success' : 'destructive'} className={pill}>{u.is_active ? tx('common:active') : tx('common:inactive')}</Badge>}
       </button>) },
-    { id: 'last_login', label: 'Last sign-in', sort: 'last_login', render: (u) => <span className="text-xs tabular-nums text-gray-500">{u.last_login ? new Date(u.last_login).toLocaleString() : 'Never'}</span> },
-    { id: 'created_at', label: 'Added', sort: 'created_at', render: (u) => <span className="text-xs tabular-nums text-gray-500">{new Date(u.created_at).toLocaleDateString()}</span> },
+    { id: 'last_login', label: tx('users:lastSignIn'), sort: 'last_login', render: (u) => <span className="text-xs tabular-nums text-gray-500">{u.last_login ? writeDateTime(new Date(u.last_login)) : tx('users:never')}</span> },
+    { id: 'created_at', label: tx('common:added'), sort: 'created_at', render: (u) => <span className="text-xs tabular-nums text-gray-500">{writeDate(new Date(u.created_at))}</span> },
   ]
 
   const rowMenu = (u: UserRow) => (
     <RowMenu items={[
-      { label: 'Access', icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !me?.is_superuser },  // only system administrators change access
-      { label: 'Edit user', icon: <Pencil />, onSelect: () => openEdit(u), hidden: !canEdit },
-      { label: 'Resend invitation', icon: <Mail />, onSelect: () => resendInvite.mutate(u.id), hidden: !canCreate || !u.invitation_pending },
-      { label: 'Make owner', icon: <Crown />, hidden: !(me?.is_owner || me?.support) || !!u.is_owner || !u.is_active || !!u.invitation_pending,
-        onSelect: () => { if (confirm(`Make ${u.name} the owner of this workspace? You stay a system administrator, but they can then remove you.`)) makeOwner.mutate(u.id) } },
-      { label: 'Delete user', icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id || !!u.is_owner,
-        onSelect: () => { if (confirm(`Delete user "${u.name}"? This cannot be undone.`)) deleteMutation.mutate(u.id) } },
+      { label: tx('users:access'), icon: <ShieldCheck />, onSelect: () => setAccessFor(u), hidden: !me?.is_superuser },  // only system administrators change access
+      { label: tx('users:editUser'), icon: <Pencil />, onSelect: () => openEdit(u), hidden: !canEdit },
+      { label: tx('users:resendInvitation'), icon: <Mail />, onSelect: () => resendInvite.mutate(u.id), hidden: !canCreate || !u.invitation_pending },
+      { label: tx('users:makeOwner'), icon: <Crown />, hidden: !(me?.is_owner || me?.support) || !!u.is_owner || !u.is_active || !!u.invitation_pending,
+        onSelect: () => { if (confirm(tx('users:makeNameTheOwnerOfThis', { name: u.name }))) makeOwner.mutate(u.id) } },
+      { label: tx('users:deleteUser'), icon: <Trash2 />, danger: true, divider: true, hidden: !canDelete || u.id === me?.id || !!u.is_owner,
+        onSelect: () => { if (confirm(tx('users:deleteUserNameThisCannotBe', { name: u.name }))) deleteMutation.mutate(u.id) } },
     ]} />
   )
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-gray-500">Each person has separate access to <b>assets</b> and <b>records</b>; record access is then set per record type as View or Edit.</p>
+        <p className="text-sm text-gray-500"><Rich k="users:eachPersonHasSeparateAccessTo" c={{ b: <b /> }} /></p>
 
         <TableTabs tabs={TABS.map((x) => ({ id: x.id, label: x.label, count: users ? counts[x.id] : null, tone: x.tone }))} value={t.tab} onChange={t.setTab} />
 
-        <TableToolbar state={t} searchPlaceholder="Name, email or username…" filterFields={fields} sorts={SORTS} columns={columns}>
-          {canCreate && <Button size="sm" className="sm:ml-auto" onClick={openCreate}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add user</span></Button>}
+        <TableToolbar state={t} searchPlaceholder={tx('users:nameEmailOrUsername')} filterFields={fields} sorts={SORTS} columns={columns}>
+          {canCreate && <Button size="sm" className="sm:ml-auto" onClick={openCreate}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('users:addUser')}</span></Button>}
         </TableToolbar>
 
         <DataTable rows={view.rows} rowKey={(u) => u.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
           loading={isLoading} fetching={isFetching && !isLoading} error={error ? 'Failed to load users.' : null}
           onRowClick={canEdit ? (u) => setAccessFor(u) : undefined} rowClassName={(u) => !u.is_active && 'opacity-60'}
           actions={canEdit || canDelete ? rowMenu : undefined}
-          empty={<EmptyRows icon={<UsersIcon className="h-9 w-9" />} title="No users match" />}
-          pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'users' }} />
+          empty={<EmptyRows icon={<UsersIcon className="h-9 w-9" />} title={tx('users:noUsersMatch')} />}
+          pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('users:users') }} />
       </div>
 
       <RolesExplained />
@@ -386,11 +389,11 @@ export default function Users() {
           <div className="flex items-center justify-between">
             <CardTitle className="text-base flex items-center gap-2">
               <Shield className="h-4 w-4 text-gray-400" />
-              Custom roles <span className="text-xs font-normal text-gray-400">advanced</span>
+              <Rich k="users:customRolesAdvanced" c={{ s: <span className="text-xs font-normal text-gray-400" /> }} />
             </CardTitle>
             {me?.is_superuser && (
               <Button size="sm" variant="outline" onClick={openRoleCreate}>
-                <Plus className="h-4 w-4 mr-1" /> New Role
+                <Plus className="h-4 w-4 mr-1" />{' '}{tx('users:newRole')}
               </Button>
             )}
           </div>
@@ -402,8 +405,8 @@ export default function Users() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{r.name}</span>
-                    {r.is_system && <Badge variant="secondary">system</Badge>}
-                    <Badge variant="outline">{(r.permissions || []).length} permissions</Badge>
+                    {r.is_system && <Badge variant="secondary">{tx('users:system')}</Badge>}
+                    <Badge variant="outline">{tx('users:countPermissions', { count: (r.permissions || []).length })}</Badge>
                   </div>
                   {r.description && <p className="text-xs text-gray-400 mt-0.5">{r.description}</p>}
                 </div>
@@ -417,7 +420,7 @@ export default function Users() {
                     variant="ghost"
                     size="sm"
                     className="text-red-600 hover:text-red-700"
-                    onClick={() => { if (confirm(`Delete role "${r.name}"? Users with this role keep their account but lose its permissions.`)) deleteRole.mutate(r.id) }}
+                    onClick={() => { if (confirm(tx('users:deleteRoleNameUsersWithThis', { name: r.name }))) deleteRole.mutate(r.id) }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -425,7 +428,7 @@ export default function Users() {
               </div>
             ))}
             {!(roles || []).some((r) => !r.scope) && (
-              <p className="px-4 py-6 text-center text-sm text-gray-400">No custom roles. The access levels above cover most needs; a system administrator can add a custom role for special cases and attach it to a user.</p>
+              <p className="px-4 py-6 text-center text-sm text-gray-400">{tx('users:noCustomRolesTheAccessLevels')}</p>
             )}
           </div>
         </CardContent>
@@ -439,8 +442,8 @@ export default function Users() {
           <Card className="w-full max-w-md max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>{editing ? `Edit - ${editing.name}` : 'Add User'}</CardTitle>
-                <button onClick={closeModal} className="p-1 rounded hover:bg-gray-100 text-gray-400" aria-label="Close">
+                <CardTitle>{editing ? tx('users:editName', { name: editing.name }) : tx('users:addUser2')}</CardTitle>
+                <button onClick={closeModal} className="p-1 rounded hover:bg-gray-100 text-gray-400" aria-label={tx('common:close')}>
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -449,31 +452,31 @@ export default function Users() {
               <form onSubmit={submit} className="space-y-4">
                 {formError && <div className="p-3 rounded-md bg-red-50 text-red-700 text-sm">{formError}</div>}
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Name</label>
+                  <label className="text-sm font-medium">{tx('common:name')}</label>
                   <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Username</label>
+                  <label className="text-sm font-medium">{tx('common:username')}</label>
                   <Input
                     value={draft.username}
                     onChange={(e) => setDraft({ ...draft, username: e.target.value })}
-                    placeholder="e.g. alex.k - lowercase, no spaces"
+                    placeholder={tx('users:eGAlexKLowercaseNo')}
                     pattern="[a-zA-Z0-9._-]+"
-                    title="Lowercase letters, numbers, dots, dashes and underscores only"
+                    title={tx('users:lowercaseLettersNumbersDotsDashesAnd')}
                     required
                     spellCheck={false}
                   />
-                  <p className="text-xs text-gray-400">A short name shown in lists. People sign in with their email.</p>
+                  <p className="text-xs text-gray-400">{tx('users:aShortNameShownInLists')}</p>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Email</label>
+                  <label className="text-sm font-medium">{tx('common:email')}</label>
                   <Input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} required />
                 </div>
                 {editing ? (
                   <div className="space-y-1">
                     <label className="text-sm font-medium flex items-center gap-1.5">
                       <KeyRound className="h-3.5 w-3.5 text-gray-400" />
-                      New password (leave blank to keep current)
+                      {tx('users:newPasswordLeaveBlankToKeep')}
                     </label>
                     <Input
                       type="password"
@@ -486,22 +489,22 @@ export default function Users() {
                 ) : (
                   <p className="flex gap-2 rounded-lg border border-primary/20 bg-primary-soft p-2.5 text-xs leading-relaxed text-gray-700">
                     <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                    <span>We email them an invitation link, valid for 7 days, to choose their own password. If they already use Keepit in another workspace, they accept with the password they have.</span>
+                    <span>{tx('users:weEmailThemAnInvitationLink')}</span>
                   </p>
                 )}
-                <p className="rounded-lg bg-gray-50 p-2.5 text-xs text-gray-600">{editing ? 'Change what this person can do with the Access button in the user list.' : 'After saving you can choose their access to assets and records.'}</p>
+                <p className="rounded-lg bg-gray-50 p-2.5 text-xs text-gray-600">{editing ? tx('users:changeWhatThisPersonCanDo') : tx('users:afterSavingYouCanChooseTheir')}</p>
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.is_active}
                     onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })}
                   />
-                  Account active
+                  {tx('users:accountActive')}
                 </label>
                 <div className="flex justify-end gap-2 pt-1">
-                  <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>
+                  <Button type="button" variant="outline" onClick={closeModal}>{tx('common:cancel')}</Button>
                   <Button type="submit" loading={saveMutation.isPending}>
-                    {saveMutation.isPending ? 'Saving...' : editing ? 'Save changes' : 'Send invitation'}
+                    {saveMutation.isPending ? tx('common:saving2') : editing ? tx('common:saveChanges') : tx('users:sendInvitation')}
                   </Button>
                 </div>
               </form>
@@ -516,8 +519,8 @@ export default function Users() {
           <Card className="w-full max-w-lg max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>{editingRole ? `Edit - ${editingRole.name}` : 'New Role'}</CardTitle>
-                <button onClick={closeRoleModal} className="p-1 rounded hover:bg-gray-100 text-gray-400" aria-label="Close">
+                <CardTitle>{editingRole ? tx('users:editName', { name: editingRole.name }) : tx('users:newRole')}</CardTitle>
+                <button onClick={closeRoleModal} className="p-1 rounded hover:bg-gray-100 text-gray-400" aria-label={tx('common:close')}>
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -536,15 +539,15 @@ export default function Users() {
               >
                 {roleError && <div className="p-3 rounded-md bg-red-50 text-red-700 text-sm">{roleError}</div>}
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Role name</label>
-                  <Input value={roleDraft.name} onChange={(e) => setRoleDraft({ ...roleDraft, name: e.target.value })} placeholder="e.g. Finance Manager" required />
+                  <label className="text-sm font-medium">{tx('users:roleName')}</label>
+                  <Input value={roleDraft.name} onChange={(e) => setRoleDraft({ ...roleDraft, name: e.target.value })} placeholder={tx('users:eGFinanceManager')} required />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Description</label>
-                  <Input value={roleDraft.description} onChange={(e) => setRoleDraft({ ...roleDraft, description: e.target.value })} placeholder="Optional" />
+                  <label className="text-sm font-medium">{tx('common:description')}</label>
+                  <Input value={roleDraft.description} onChange={(e) => setRoleDraft({ ...roleDraft, description: e.target.value })} placeholder={tx('common:optional')} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Permissions</label>
+                  <label className="text-sm font-medium">{tx('users:permissions')}</label>
                   <div className="border rounded-md p-3 max-h-56 overflow-auto space-y-1">
                     {(allPermissions || []).map((p) => (
                       <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer py-0.5">
@@ -564,12 +567,12 @@ export default function Users() {
                       </label>
                     ))}
                   </div>
-                  <p className="text-xs text-gray-400">{roleDraft.permission_ids.length} of {(allPermissions || []).length} selected</p>
+                  <p className="text-xs text-gray-400">{tx('users:countOfCount2Selected', { count: roleDraft.permission_ids.length, count2: (allPermissions || []).length })}</p>
                 </div>
                 <div className="flex justify-end gap-2 pt-1">
-                  <Button type="button" variant="outline" onClick={closeRoleModal}>Cancel</Button>
+                  <Button type="button" variant="outline" onClick={closeRoleModal}>{tx('common:cancel')}</Button>
                   <Button type="submit" disabled={saveRole.isPending || !roleDraft.name.trim()} loading={saveRole.isPending}>
-                    {saveRole.isPending ? 'Saving...' : editingRole ? 'Save changes' : 'Create role'}
+                    {saveRole.isPending ? tx('common:saving2') : editingRole ? tx('common:saveChanges') : tx('users:createRole')}
                   </Button>
                 </div>
               </form>

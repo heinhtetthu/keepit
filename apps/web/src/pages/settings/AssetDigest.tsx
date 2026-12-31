@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { errorMessage, useApi } from '@workspace/core'
@@ -19,16 +20,16 @@ export default function AssetDigest() {
   useEffect(() => { if (data) setF(data) }, [data])
   return (
     <Card><CardContent className="space-y-3 p-4">
-      <p className="text-sm text-gray-500">Once a day the worker sends a Telegram digest of warranties and documents expiring soon and overdue borrows to every recipient of the chosen bot.</p>
+      <p className="text-sm text-gray-500">{tx('settings:onceADayTheWorkerSends')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Telegram bot"><Select value={f.bot_id ?? ''} onChange={(e) => setF({ ...f, bot_id: e.target.value ? Number(e.target.value) : null })}><option value="">Off</option>{bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
-        <Field label="Look-ahead (days)"><Input type="number" min={1} max={365} value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) || 30 })} /></Field>
+        <Field label={tx('settings:telegramBot')}><Select value={f.bot_id ?? ''} onChange={(e) => setF({ ...f, bot_id: e.target.value ? Number(e.target.value) : null })}><option value="">{tx('common:off')}</option>{bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
+        <Field label={tx('settings:lookAheadDays')}><Input type="number" min={1} max={365} value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) || 30 })} /></Field>
       </div>
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => core.settings.previewAlerts().then((r) => setPreview(r.message))}>Preview</Button>
-        <Button onClick={() => core.settings.saveAlerts(f).then(() => toast.success('Saved')).catch((e) => toast.error(errorMessage(e)))}>Save</Button>
+        <Button variant="outline" onClick={() => core.settings.previewAlerts().then((r) => setPreview(r.message))}>{tx('common:preview')}</Button>
+        <Button onClick={() => core.settings.saveAlerts(f).then(() => toast.success(tx('settings:saved'))).catch((e) => toast.error(errorMessage(e)))}>{tx('common:save')}</Button>
       </div>
-      {preview !== undefined && <pre className="whitespace-pre-wrap rounded bg-gray-50 p-3 text-xs">{preview ? preview.replace(/<\/?b>/g, '') : 'Nothing to report today.'}</pre>}
+      {preview !== undefined && <pre className="whitespace-pre-wrap rounded bg-gray-50 p-3 text-xs">{preview ? preview.replace(/<\/?b>/g, '') : tx('settings:nothingToReportToday')}</pre>}
     </CardContent></Card>
   )
 }

@@ -151,7 +151,7 @@ export function Features() {
           ].map((x) => <li key={x.t} className="flex gap-2.5 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700"><x.i className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{x.t}</li>)}
         </ul>
       </Card></Reveal>
-      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={Building2} title="One login, several companies" text="Run IT for a group of companies? Use one email in every workspace and switch in a click. Each person picks light or dark, and it follows them.">
+      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={Building2} title="One login, several companies" text="Run IT for a group of companies? Use one email in every workspace and switch in a click. Each person’s language and light or dark theme follow them.">
         <div className="mt-5 rounded-xl border bg-white p-2 shadow-soft">
           {[{ n: 'Northwind Trading', p: 'Pro', on: true }, { n: 'Harbor Logistics', p: 'Free' }].map((w) => (
             <div key={w.n} className={cn('flex items-center gap-3 rounded-lg px-3 py-2', w.on && 'bg-primary/10')}>

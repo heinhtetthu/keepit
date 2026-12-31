@@ -1,6 +1,7 @@
+import { tx } from '@/i18n'
 import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, StickyNote } from 'lucide-react'
-import { formatMoney } from '@workspace/core'
+import { formatMoney, writeDateTime } from '@workspace/core'
 import { cn } from '@/lib/utils'
 
 /* Shared pieces for histories (assignments, repairs, maintenance, borrows, seats, renewals):
@@ -40,7 +41,7 @@ export function Fact({ icon, label, children }: { icon: ReactNode; label: string
   )
 }
 
-export const Missing = ({ children = 'Not recorded' }: { children?: ReactNode }) => <span className="text-gray-400">{children}</span>
+export const Missing = ({ children = tx('common:notRecorded') }: { children?: ReactNode }) => <span className="text-gray-400">{children}</span>
 
 export function Notes({ text }: { text?: string | null }) {
   if (!text) return null
@@ -53,7 +54,7 @@ export function Notes({ text }: { text?: string | null }) {
 }
 
 export function Logged({ at }: { at: string }) {
-  return <p className="mt-3 text-[11px] text-gray-400">Logged {new Date(at).toLocaleString()}</p>
+  return <p className="mt-3 text-[11px] text-gray-400">{tx('logs:loggedValue', { value: writeDateTime(new Date(at)) })}</p>
 }
 
 export function Summary({ items }: { items: { label: string; value: ReactNode; hint?: string }[] }) {
@@ -84,7 +85,7 @@ export function Timeline({ title, action, count, grid, children }: { title: stri
           {count > 1 && (
             <button type="button" onClick={() => setAll((a) => ({ open: !a.open, turn: a.turn + 1 }))}
               className="press inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 [&_svg]:h-3.5 [&_svg]:w-3.5">
-              {all.open ? <><ChevronsDownUp />Collapse all</> : <><ChevronsUpDown />Expand all</>}
+              {all.open ? <><ChevronsDownUp />{tx('logs:collapseAll')}</> : <><ChevronsUpDown />{tx('logs:expandAll')}</>}
             </button>
           )}
           {action}
@@ -140,7 +141,7 @@ function CardBody({ eyebrow, title, sub, leading, pills, actions, open: first = 
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {actions}
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details of ${label}`}
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? tx('logs:hideDetailsOfLabel', { label }) : tx('logs:showDetailsOfLabel', { label })}
             className="press flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700"><ChevronDown className={cn('h-4 w-4 transition-transform duration-200', open && 'rotate-180')} /></button>
         </div>
       </div>
@@ -191,13 +192,12 @@ export function totals(rows: { cost?: string | number | null; currency?: string 
 
 const day = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`).getTime()
 export const daysBetween = (from: string, to: string) => Math.max(0, Math.round((day(to) - day(from)) / 86_400_000))
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 /** "12 days", "5 months", "2 years 3 months". */
 export function lengthOf(days: number): string {
-  if (days < 60) return plural(days, 'day')
+  if (days < 60) return tx('common:countDays', { count: days })
   const months = Math.round(days / 30.44)
-  if (months < 12) return plural(months, 'month')
+  if (months < 12) return tx('logs:countMonths', { count: months })
   const y = Math.floor(months / 12), m = months % 12
-  return m ? `${plural(y, 'year')} ${plural(m, 'month')}` : plural(y, 'year')
+  return m ? `${tx('logs:countYears', { count: y })} ${tx('logs:countMonths', { count: m })}` : tx('logs:countYears', { count: y })
 }
 export const byDateDesc = <T,>(rows: T[], key: (r: T) => string) => [...rows].sort((a, b) => key(b).localeCompare(key(a)))

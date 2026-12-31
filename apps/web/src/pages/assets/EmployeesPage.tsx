@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { useRememberedParams } from '@/lib/session-state'
 import { Users } from 'lucide-react'
@@ -6,16 +7,16 @@ import { useCan } from '@/components/assets/shared'
 import { cn } from '@/lib/utils'
 
 const HINTS: Record<EmployeesSection, string> = {
-  employees: 'Everyone who can hold assets or license seats. Open a person to see everything they hold.',
-  shared: 'Accounts such as hr@ that hold licenses but are not employees.',
-  units: 'Business units employees and records belong to.',
-  departments: 'Departments employees work in. Renaming one updates every employee in it.',
+  employees: tx('people:everyoneWhoCanHoldAssetsOr'),
+  shared: tx('people:accountsSuchAsHrThatHold'),
+  units: tx('people:businessUnitsEmployeesAndRecordsBelong'),
+  departments: tx('people:departmentsEmployeesWorkInRenamingOne'),
 }
 const SECTIONS: { key: EmployeesSection; label: string }[] = [
-  { key: 'employees', label: 'Directory' },
-  { key: 'shared', label: 'Shared accounts' },
-  { key: 'units', label: 'Business units' },
-  { key: 'departments', label: 'Departments' },
+  { key: 'employees', label: tx('people:directory') },
+  { key: 'shared', label: tx('people:sharedAccounts') },
+  { key: 'units', label: tx('people:businessUnits') },
+  { key: 'departments', label: tx('people:departments') },
 ]
 
 /** Employee directory: shared by assets, license seats and offboarding. */
@@ -35,7 +36,7 @@ export default function EmployeesPage() {
         <div className="flex min-w-0 flex-1 items-center gap-3 max-md:basis-full">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white"><Users className="h-5 w-5 text-gray-600" /></div>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{tab === 'employees' ? 'Employees' : current.label}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{tab === 'employees' ? tx('common:employees') : current.label}</h1>
             <p className="truncate text-sm text-gray-500">
               {HINTS[tab]}
             </p>

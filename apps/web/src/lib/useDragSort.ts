@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
 /**
@@ -45,7 +46,7 @@ export function useDragSort(order: string[], onChange: (next: string[]) => void)
     rowProps: (key: string) => ({ 'data-drag-key': key }),
     handleProps: (key: string) => ({
       role: 'button' as const,
-      'aria-label': 'Drag to reorder',
+      'aria-label': tx('settings:dragToReorder'),
       style: { touchAction: 'none' as const },
       onPointerDown: (e: PointerEvent) => { e.preventDefault(); setDragging(key); setOver(key) },
     }),

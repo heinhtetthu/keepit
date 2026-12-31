@@ -3,12 +3,11 @@ import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import { CoreProvider } from '@workspace/core'
-import App from './App'
-import ErrorBoundary from './components/ErrorBoundary'
 import { coreApi } from './lib/core'
 import '@fontsource-variable/inter'
 import './index.css'
 import './store/theme'
+import { startLanguage } from './store/language'
 
 // Retry only what a retry can fix: no connection, a timeout, or the server briefly unavailable.
 // A 4xx (not allowed, not found, invalid) is an answer, so it is shown at once.
@@ -46,7 +45,8 @@ window.addEventListener('load', () => window.setTimeout(() => sessionStorage.rem
 // Makes it obvious in DevTools which build the browser is running.
 console.info('[app] bundle:', import.meta.url.split('/').pop())
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+// The app is imported after the language is ready: its lists and columns take their words as they load.
+void startLanguage().then(() => Promise.all([import('./App'), import('./components/ErrorBoundary')])).then(([{ default: App }, { default: ErrorBoundary }]) => ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <CoreProvider api={coreApi}>
@@ -56,4 +56,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       </CoreProvider>
     </QueryClientProvider>
   </React.StrictMode>,
-)
+))

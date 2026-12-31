@@ -9,13 +9,12 @@ from urllib.parse import urlparse
 from app.core.config import get_settings
 from app.core.exceptions import ValidationException
 from app.services.record import _format_value
+from app.services.texts import N_, tr
 
 logger = logging.getLogger(__name__)
 MAX_MESSAGE_UNITS = 4096
-BASE_TEMPLATE = (
-    "🔔 <b>{record_type} renewal reminder</b>\n\n{record_name}\n\n"
-    "Renewal date: {renewal_date}\nDays remaining: {days_remaining}\n\nView record: {record_url}"
-)
+HEAD = N_("🔔 <b>{record_type} renewal reminder</b>\n\n{record_name}\n\nRenewal date: {renewal_date}\nDays remaining: {days_remaining}")
+FOOT = N_("View record: {record_url}")
 CORE_TOKENS = {
     "record_name": "Record name", "record_type": "Record type", "record_id": "Record ID",
     "record_status": "Record status", "renewal_date": "Renewal / expiry date",
@@ -23,8 +22,9 @@ CORE_TOKENS = {
     "reminder_name": "Reminder rule name", "days_before": "Rule interval in days",
     "today": "Today (application timezone)",
 }
-DEFAULT_FIELDS = {"provider", "registrar", "product name", "vendor", "assigned to",
-                  "business unit", "cost", "currency", "billing cycle"}
+DEFAULT_FIELDS = {f.lower(): f for f in (
+    N_("Provider"), N_("Registrar"), N_("Product name"), N_("Vendor"), N_("Assigned to"),
+    N_("Business unit"), N_("Cost"), N_("Currency"), N_("Billing cycle"))}
 
 
 class TelegramHTML(HTMLParser):
@@ -106,13 +106,17 @@ def variables(record_type):
                for f in record_type.fields if f.active and f.field_type != 'secret'])
 
 
-def default_template(record_type):
+def base_template(language="en"):
+    return f"{tr(language, HEAD)}\n\n{tr(language, FOOT)}"
+
+
+def default_template(record_type, language="en"):
     # Defaults include useful business fields, never every field (e.g. license keys).
-    lines = [f"{f.name}: {{field_{f.id}}}" for f in record_type.fields
+    lines = [f"{f.name if language == 'en' else tr(language, DEFAULT_FIELDS[f.name.lower()])}: {{field_{f.id}}}" for f in record_type.fields
              if f.active and f.field_type != 'secret' and f.show_in_details and f.name.lower() in DEFAULT_FIELDS]
     if not lines:
-        return BASE_TEMPLATE
-    return BASE_TEMPLATE.replace("\n\nView record:", "\n\n" + "\n".join(lines) + "\n\nView record:")
+        return base_template(language)
+    return "\n\n".join((tr(language, HEAD), "\n".join(lines), tr(language, FOOT)))
 
 
 def saved_template(record_type):
@@ -196,16 +200,16 @@ def sample_context(record_type, today: date, days_before=7):
     return context(record_type, record, expiry, days_before, today, rule)
 
 
-def render_message(record_type, record, renewal_date, days_remaining, today, rule=None):
+def render_message(record_type, record, renewal_date, days_remaining, today, rule=None, language="en"):
     values = context(record_type, record, renewal_date, days_remaining, today, rule)
     override = rule.template.strip() if rule and rule.template else None
-    template = override or saved_template(record_type) or default_template(record_type)
+    template = override or saved_template(record_type) or default_template(record_type, language)
     try:
         return render(template, values)["html"]
     except ValidationException:
         # A deleted field or a long record value must not roll back the cycle.
         logger.warning("Using safe reminder default for record type %s record %s", record_type.id, record.id)
-        return render(BASE_TEMPLATE, values)["html"]
+        return render(base_template(language), values)["html"]
 
 
 def append_notice(message, notice):

@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { ComponentType, lazy, useEffect, useRef, useState } from 'react'
 import { useIsFetching, useIsMutating } from '@tanstack/react-query'
 import { create } from 'zustand'
@@ -74,7 +75,7 @@ export function PageLoader() {
   useEffect(() => { const t = window.setTimeout(() => setLate(true), 400); return () => window.clearTimeout(t) }, [])
   if (!late) return null // Most pages arrive before a skeleton is worth showing.
   return (
-    <div role="status" aria-label="Loading page" className="animate-page-in space-y-6">
+    <div role="status" aria-label={tx('nav:loadingPage')} className="animate-page-in space-y-6">
       <div className="space-y-2"><div className="skeleton h-7 w-56 rounded-lg" /><div className="skeleton h-4 w-80 rounded" /></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-24 rounded-2xl" />)}</div>
       <div className="skeleton h-72 rounded-2xl" />
@@ -83,7 +84,7 @@ export function PageLoader() {
 }
 
 /** Full-window loader for the very first screen (signing in, or a page outside the app frame). */
-export function AppLoader({ label = 'Loading Keepit' }: { label?: string }) {
+export function AppLoader({ label = tx('nav:loadingKeepit') }: { label?: string }) {
   useRouteLoading()
   return (
     <div role="status" aria-label={label} className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-background">

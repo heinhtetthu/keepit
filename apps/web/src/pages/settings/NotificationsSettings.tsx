@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -14,12 +15,12 @@ export default function NotificationsSettings() {
   return (
     <>
       <Card className="settings-panel"><CardContent className="pt-5">
-        <Row label="Telegram delivery" hint="Reminders and the asset digest are sent by the background worker.">
+        <Row label={tx('settings:telegramDelivery')} hint={tx('settings:remindersAndTheAssetDigestAre')}>
           <div className="flex flex-wrap items-center gap-3">
-            <Badge variant={settings?.telegram_configured ? 'success' : 'warning'}>{settings?.telegram_configured ? 'Configured' : 'Not configured'}</Badge>
-            {hasPermission('notification.view') && <Link to="/notifications" className="text-sm text-primary hover:underline">Manage bots &amp; recipients</Link>}
+            <Badge variant={settings?.telegram_configured ? 'success' : 'warning'}>{settings?.telegram_configured ? tx('settings:configured') : tx('settings:notConfigured')}</Badge>
+            {hasPermission('notification.view') && <Link to="/notifications" className="text-sm text-primary hover:underline">{tx('settings:manageBotsRecipients')}</Link>}
           </div>
-          {!settings?.telegram_configured && <p className="mt-2 text-xs text-gray-500">Add a Telegram bot under Notifications to start sending reminders.</p>}
+          {!settings?.telegram_configured && <p className="mt-2 text-xs text-gray-500">{tx('settings:addATelegramBotUnderNotifications')}</p>}
         </Row>
       </CardContent></Card>
       {canEdit && <AssetDigest />}

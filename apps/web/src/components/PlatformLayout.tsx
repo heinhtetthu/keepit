@@ -59,7 +59,7 @@ export default function PlatformLayout() {
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-1">
         {GROUPS.map((g) => (
           <div key={g.label ?? 'main'} className="space-y-0.5">
-            {g.label && <p className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sidebar-muted/70">{g.label}</p>}
+            {g.label && <p className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-caps text-sidebar-muted/70">{g.label}</p>}
             {g.items.map((i) => (
               <NavLink key={i.to} to={i.to} end={i.end}
                 className={({ isActive }) => cn('press flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium',

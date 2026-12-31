@@ -1,3 +1,4 @@
+import { tx, shown, locale } from '@/i18n'
 import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { ItemUnavailable } from '@/pages/NotFound'
 import { useState, useEffect } from 'react'
@@ -22,12 +23,12 @@ import SeatDialog, { type SeatMode } from '../components/SeatDialog'
 import { Expiry, Switch } from '../components/DynamicTable'
 import type { RecordDetailResponse, RecordType, RecordAssignment } from '../types'
 import { Select } from '@/components/ui/select'
-import { Entry, Fact, Facts, Logged, Missing, Notes, Pill, Summary, Timeline, daysBetween, lengthOf, plural, totals } from '@/components/assets/LogKit'
+import { Entry, Fact, Facts, Logged, Missing, Notes, Pill, Summary, Timeline, daysBetween, lengthOf, totals } from '@/components/assets/LogKit'
 import { Tabs } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
 import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
-import { dropFrom, formatDate, optimistic, useEmployees, useSharedAccounts } from '@workspace/core'
+import { dropFrom, formatDate, optimistic, useEmployees, useSharedAccounts, writeDateTime } from '@workspace/core'
 import { SharedMark } from '@/lib/holders'
 
 interface Renewal {
@@ -134,12 +135,12 @@ export default function RecordDetail() {
   const setField = useMutation({
     mutationFn: async ({ fieldId, value }: { fieldId: number; value: unknown }) => api.put(`/records/${id}`, { values: [{ field_id: fieldId, value }] }),
     ...optimistic<{ fieldId: number; value: unknown }>(qc, [{ key: ['record', id], update: (old, v) => ({
-      ...old, values: old.values.map((x: RecordDetailResponse['values'][number]) => (x.field_id === v.fieldId ? { ...x, value: v.value } : x)) }) }], fail('Could not update')),
+      ...old, values: old.values.map((x: RecordDetailResponse['values'][number]) => (x.field_id === v.fieldId ? { ...x, value: v.value } : x)) }) }], fail(tx('records:couldNotUpdate'))),
     onSuccess: () => refresh(),
   })
   const setRenewBefore = useMutation({
     mutationFn: async (days: number | null) => api.put(`/records/${id}/renewal-options`, { renew_before_days: days }),
-    ...optimistic<number | null>(qc, [{ key: ['record', id], update: (old, days) => ({ ...old, renew_before_days: days }) }], fail('Could not update renewal timing')),
+    ...optimistic<number | null>(qc, [{ key: ['record', id], update: (old, days) => ({ ...old, renew_before_days: days }) }], fail(tx('records:couldNotUpdateRenewalTiming'))),
     onSuccess: () => refresh(),
   })
   const lifecycle = useMutation({
@@ -147,21 +148,21 @@ export default function RecordDetail() {
       kind === 'delete' ? api.delete(`/records/${id}`) : api.post(`/records/${id}/${kind}`),
     onSuccess: (_d, kind) => {
       refresh()
-      if (kind === 'restore') { toast.success('Record restored'); return }
-      toast.success(kind === 'archive' ? 'Record archived' : 'Moved to Trash')
+      if (kind === 'restore') { toast.success(tx('records:recordRestored')); return }
+      toast.success(kind === 'archive' ? tx('records:recordArchived') : tx('records:movedToTrash'))
       navigate(`/records/${typeSlug || record?.record_type_slug}`)
     },
-    onError: fail('Action failed'),
+    onError: fail(tx('records:actionFailed')),
   })
   const deleteRenewal = useMutation({
     mutationFn: async (renewalId: number) => api.delete(`/records/${id}/renewals/${renewalId}`),
-    ...optimistic<number>(qc, dropFrom((x) => x, 'record-renewals'), fail('Could not delete renewal entry')),
-    onSuccess: () => { refresh(); toast.success('Renewal entry deleted') },
+    ...optimistic<number>(qc, dropFrom((x) => x, 'record-renewals'), fail(tx('records:couldNotDeleteRenewalEntry'))),
+    onSuccess: () => { refresh(); toast.success(tx('records:renewalEntryDeleted')) },
   })
   const deleteAssignment = useMutation({
     mutationFn: async (assignmentId: number) => api.delete(`/records/${id}/assignments/${assignmentId}`),
-    ...optimistic<number>(qc, dropFrom((x) => x, 'record-assignments'), fail('Could not delete history entry')),
-    onSuccess: () => { refresh(); toast.success('History entry deleted') },
+    ...optimistic<number>(qc, dropFrom((x) => x, 'record-assignments'), fail(tx('records:couldNotDeleteHistoryEntry'))),
+    onSuccess: () => { refresh(); toast.success(tx('records:historyEntryDeleted')) },
   })
 
   useEffect(() => {
@@ -170,13 +171,13 @@ export default function RecordDetail() {
     pushRecent({
       url: `/records/${rt?.slug || typeSlug || 'records'}/${record.id}`,
       label: record.name,
-      sublabel: rt?.name ? `${rt.name} - record` : 'Record',
+      sublabel: rt?.name ? tx('records:nameRecord', { name: rt.name }) : tx('common:record'),
       kind: 'record',
       icon: rt?.icon ?? null,
     })
   }, [record?.id, record?.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (isLoading) return <div className="text-gray-500">Loading…</div>
+  if (isLoading) return <div className="text-gray-500">{tx('common:loading')}</div>
   if (!record) return <ItemUnavailable error={loadError} onRetry={refetch} />
 
   const canInType = useAuthStore.getState().canInType
@@ -221,8 +222,8 @@ export default function RecordDetail() {
     <div className="space-y-4">
       {record.archived && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
-          This record is archived and hidden from normal lists.
-          {canDelete && <Button variant="outline" size="sm" onClick={() => lifecycle.mutate('restore')}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>}
+          {tx('records:thisRecordIsArchivedAndHidden')}
+          {canDelete && <Button variant="outline" size="sm" onClick={() => lifecycle.mutate('restore')}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />{tx('common:restore')}</Button>}
         </div>
       )}
 
@@ -235,14 +236,14 @@ export default function RecordDetail() {
           <h1 className="min-w-0 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 break-words">{tracked && product ? product : record.name}</h1>
           <div className="flex max-w-full items-center gap-2 max-sm:gap-1.5 max-sm:[&>button]:px-2.5">
             {canEdit && record.reminder_field_id && (
-              <Button onClick={() => setShowRenew(true)}><RefreshCw className="mr-1.5 h-4 w-4" />Renew</Button>
+              <Button onClick={() => setShowRenew(true)}><RefreshCw className="mr-1.5 h-4 w-4" />{tx('common:renew')}</Button>
             )}
-            {canEdit && <Button variant="outline" onClick={() => setShowEdit(true)}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>}
-            <Button variant="outline" onClick={() => showTab('discussion')}><MessageSquare className="h-4 w-4" />Discuss</Button>
-            <RowMenu label="More actions" items={[
-              { label: 'Upload documents', icon: <FileUp />, hidden: record.archived || !canUpload, onSelect: () => setUploading(true) },
-              { label: 'Archive', icon: <Archive />, hidden: !canDelete || record.archived, onSelect: () => { if (confirm(`Archive "${record.name}"?`)) lifecycle.mutate('archive') } },
-              { label: 'Move to Trash', icon: <Trash2 />, danger: true, hidden: !canDelete, onSelect: () => { if (confirm('Move this record to Trash? You can restore it from Activity → Trash.')) lifecycle.mutate('delete') } },
+            {canEdit && <Button variant="outline" onClick={() => setShowEdit(true)}><Pencil className="mr-1.5 h-4 w-4" />{tx('common:edit')}</Button>}
+            <Button variant="outline" onClick={() => showTab('discussion')}><MessageSquare className="h-4 w-4" />{tx('common:discuss')}</Button>
+            <RowMenu label={tx('common:moreActions')} items={[
+              { label: tx('common:uploadDocuments'), icon: <FileUp />, hidden: record.archived || !canUpload, onSelect: () => setUploading(true) },
+              { label: tx('records:archive'), icon: <Archive />, hidden: !canDelete || record.archived, onSelect: () => { if (confirm(tx('records:archiveName', { name: record.name }))) lifecycle.mutate('archive') } },
+              { label: tx('records:moveToTrash'), icon: <Trash2 />, danger: true, hidden: !canDelete, onSelect: () => { if (confirm(tx('records:moveThisRecordToTrashYou'))) lifecycle.mutate('delete') } },
             ]} />
           </div>
         </div>
@@ -252,22 +253,22 @@ export default function RecordDetail() {
       {tracked && (
         <section className="flex flex-col gap-4 rounded-xl border bg-white p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            {holderLink ? <Link to={holderLink} aria-label={`Open ${holder}`} className="rounded-full">{heldByShared ? <SharedMark size="lg" /> : <Avatar name={holder} size="lg" />}</Link> : <Avatar name={holder} size="lg" />}
+            {holderLink ? <Link to={holderLink} aria-label={tx('records:openHolder', { holder })} className="rounded-full">{heldByShared ? <SharedMark size="lg" /> : <Avatar name={holder} size="lg" />}</Link> : <Avatar name={holder} size="lg" />}
             <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Assigned to</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{tx('records:assignedTo')}</p>
               <p className={cn('truncate text-lg font-semibold', !holder && 'italic text-gray-400')}>
-                {holderLink ? <Link to={holderLink} title={heldByShared ? 'Open this shared account' : 'Open their License seats'} className="hover:text-primary hover:underline">{holder}</Link> : holder || 'Unassigned'}
+                {holderLink ? <Link to={holderLink} title={heldByShared ? tx('records:openThisSharedAccount') : tx('records:openTheirLicenseSeats')} className="hover:text-primary hover:underline">{holder}</Link> : holder || tx('records:unassigned')}
               </p>
               <p className="truncate text-sm text-gray-500">
-                {[heldByShared && 'Shared account', email, valueOf(sf.businessUnit?.id) as string, since && `since ${since}`].filter(Boolean).join(' · ') || 'Give this seat to someone'}
+                {[heldByShared && tx('common:sharedAccount'), email, valueOf(sf.businessUnit?.id) as string, since && tx('records:sinceDate', { date: since })].filter(Boolean).join(' · ') || tx('records:giveThisSeatToSomeone')}
               </p>
             </div>
           </div>
           {canEdit && (
             <div className="flex flex-wrap gap-2">
-              <Button variant={holder ? 'outline' : 'default'} onClick={() => setSeatMode('reassign')}><UserPlus className="mr-1.5 h-4 w-4" />{holder ? 'Reassign' : 'Assign'}</Button>
-              <Button variant="outline" onClick={() => setSeatMode('swap')}><ArrowLeftRight className="mr-1.5 h-4 w-4" />Swap</Button>
-              {holder && <Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => setSeatMode('unassign')}><UserMinus className="mr-1.5 h-4 w-4" />Unassign</Button>}
+              <Button variant={holder ? 'outline' : 'default'} onClick={() => setSeatMode('reassign')}><UserPlus className="mr-1.5 h-4 w-4" />{holder ? tx('common:reassign') : tx('common:assign')}</Button>
+              <Button variant="outline" onClick={() => setSeatMode('swap')}><ArrowLeftRight className="mr-1.5 h-4 w-4" />{tx('records:swap')}</Button>
+              {holder && <Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => setSeatMode('unassign')}><UserMinus className="mr-1.5 h-4 w-4" />{tx('common:unassign')}</Button>}
             </div>
           )}
         </section>
@@ -278,7 +279,7 @@ export default function RecordDetail() {
         <section className="grid grid-cols-1 divide-y rounded-xl border bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {sf.expiry && (
             <div className="p-4">
-              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">Expires</p>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">{tx('common:expires')}</p>
               <Expiry date={expiry} today={calendar?.today} />
               {canEdit && (
                 <Select
@@ -286,40 +287,40 @@ export default function RecordDetail() {
                   value={record.renew_before_days ?? ''}
                   disabled={setRenewBefore.isPending}
                   onChange={(e) => setRenewBefore.mutate(e.target.value === '' ? null : Number(e.target.value))}
-                  aria-label="When to renew"
-                  title="When auto-renew runs, or when the alert is sent if auto-renew is off"
+                  aria-label={tx('records:whenToRenew')}
+                  title={tx('records:whenAutoRenewRunsOrWhen')}
                 >
-                  <option value="">{recordType?.renew_before_days ? `Type default: ${recordType.renew_before_days} days early` : "Renew on the expiry date"}</option>
+                  <option value="">{recordType?.renew_before_days ? tx('records:typeDefaultRenewBeforeDaysDays', { renew_before_days: recordType.renew_before_days }) : tx('records:renewOnTheExpiryDate')}</option>
                   {record.renew_before_days != null && !LEAD_PRESETS.includes(record.renew_before_days) && (
-                    <option value={record.renew_before_days}>Renew {record.renew_before_days} days early</option>
+                    <option value={record.renew_before_days}>{tx('records:renewRenewBeforeDaysDaysEarly', { renew_before_days: record.renew_before_days })}</option>
                   )}
-                  {LEAD_PRESETS.map((n) => <option key={n} value={n}>Renew {n === 7 ? '1 week' : n === 14 ? '2 weeks' : `${n} day${n === 1 ? '' : 's'}`} early</option>)}
+                  {LEAD_PRESETS.map((n) => <option key={n} value={n}>{n === 7 ? tx('records:renew1WeekEarly') : n === 14 ? tx('records:renew2WeeksEarly') : tx('records:renewCountDaysEarly', { count: n })}</option>)}
                 </Select>
               )}
             </div>
           )}
           {sf.autoRenew && (
             <div className="p-4">
-              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">Auto-renew</p>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">{tx('common:autoRenew')}</p>
               <div className="flex items-center gap-2.5">
                 <Switch
                   checked={!!autoOn}
                   disabled={!canEdit || setField.isPending}
-                  onChange={(v) => setField.mutate({ fieldId: sf.autoRenew!.id, value: v }, { onSuccess: () => toast.success(`Auto-renew ${v ? 'on' : 'off'}`) })}
-                  label="Auto-renew"
+                  onChange={(v) => setField.mutate({ fieldId: sf.autoRenew!.id, value: v }, { onSuccess: () => toast.success(v ? tx('common:autoRenewOn') : tx('records:autoRenewOff')) })}
+                  label={tx('common:autoRenew')}
                 />
-                <span className="text-sm font-medium">{autoOn ? 'On' : 'Off'}</span>
+                <span className="text-sm font-medium">{autoOn ? tx('common:on') : tx('common:off')}</span>
               </div>
               <p className={cn('mt-1.5 flex items-start gap-1 text-xs', autoOn ? 'text-gray-500' : 'text-amber-700')}>
                 {!autoOn && <BellRing className="mt-px h-3.5 w-3.5 shrink-0" />}
-                {autoOn ? 'Renews itself on the expiry date. No alert needed.' : 'You will get an alert before it expires. Renew it manually.'}
+                {autoOn ? tx('records:renewsItselfOnTheExpiryDate') : tx('records:youWillGetAnAlertBefore')}
               </p>
             </div>
           )}
           {sf.cost && (
             <div className="p-4">
-              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">Cost</p>
-              <p className="text-lg font-semibold tabular-nums">{cost != null && cost !== '' ? `${Number(cost).toLocaleString()} ${currency || ''}` : '-'}</p>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">{tx('common:cost')}</p>
+              <p className="text-lg font-semibold tabular-nums">{cost != null && cost !== '' ? `${Number(cost).toLocaleString(locale())} ${currency || ''}` : '-'}</p>
               {cycleValue && <p className="text-xs text-gray-500">{cycleValue}</p>}
             </div>
           )}
@@ -328,46 +329,46 @@ export default function RecordDetail() {
 
       {/* All other fields */}
       <section className="rounded-xl border bg-white">
-        <h2 className="border-b px-4 py-3 text-sm font-semibold">Details</h2>
+        <h2 className="border-b px-4 py-3 text-sm font-semibold">{tx('common:details')}</h2>
         <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
           {values.filter((v) => !shownInHeader.has(v.field_id)).map((v) => (
             <div key={v.field_id} className="flex justify-between gap-4 border-b border-gray-100 px-4 py-2.5 text-sm last:border-0">
               <dt className="text-gray-500">{v.field_name}</dt>
               <dd className="min-w-0 break-words text-right font-medium">
                 {v.field_type === 'secret' ? <SecretReveal recordId={record.id} fieldId={v.field_id} />
-                  : v.field_type === 'boolean' ? (v.value ? 'Yes' : 'No')
+                  : v.field_type === 'boolean' ? (v.value ? tx('common:yes') : tx('common:no'))
                     : v.field_type === 'url' && v.value ? <a href={String(v.value)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{String(v.value)}</a>
                     : v.field_type === 'employee' && v.value && holderPage(String(v.value)) ? <Link to={holderPage(String(v.value))!} className="text-primary hover:underline">{v.display_value || String(v.value)}</Link>
                       : (v.display_value || String(v.value ?? '-'))}
               </dd>
             </div>
           ))}
-          {tracked && <div className="flex justify-between gap-4 px-4 py-2.5 text-sm"><dt className="text-gray-500">Record name</dt><dd className="text-right font-medium">{record.name}</dd></div>}
-          <div className="flex justify-between gap-4 px-4 py-2.5 text-sm text-gray-400"><dt>Last updated</dt><dd>{new Date(record.updated_at).toLocaleString()}</dd></div>
+          {tracked && <div className="flex justify-between gap-4 px-4 py-2.5 text-sm"><dt className="text-gray-500">{tx('common:recordName')}</dt><dd className="text-right font-medium">{record.name}</dd></div>}
+          <div className="flex justify-between gap-4 px-4 py-2.5 text-sm text-gray-400"><dt>{tx('common:lastUpdated')}</dt><dd>{writeDateTime(new Date(record.updated_at))}</dd></div>
         </dl>
       </section>
 
       {/* History, documents and discussion */}
       <section id="record-tabs" className="scroll-mt-4 space-y-4">
         <Tabs value={shownHistoryTab} onChange={setHistoryTab} tabs={[
-          ...(tracked ? [{ key: 'ownership' as const, label: 'Who had it', count: ownership.length }] : []),
-          { key: 'renewals' as const, label: 'Renewals', count: renewals.length },
-          ...(canSeeDocs ? [{ key: 'documents' as const, label: 'Documents' }] : []),
-          { key: 'discussion' as const, label: 'Discussion', count: talk },
-          { key: 'activity' as const, label: 'Activity' },
+          ...(tracked ? [{ key: 'ownership' as const, label: tx('records:whoHadIt'), count: ownership.length }] : []),
+          { key: 'renewals' as const, label: tx('common:renewals'), count: renewals.length },
+          ...(canSeeDocs ? [{ key: 'documents' as const, label: tx('common:documents') }] : []),
+          { key: 'discussion' as const, label: tx('common:discussion'), count: talk },
+          { key: 'activity' as const, label: tx('common:activity') },
         ]} />
         {shownHistoryTab === 'activity' && <EntityHistory entity="record" id={record.id} />}
         {shownHistoryTab === 'discussion' && <Discussion item={{ entity_type: 'record', entity_id: record.id }} />}
         {shownHistoryTab === 'documents' && <LinkedDocuments link={{ entity_type: 'record', entity_id: record.id }} label={record.name} />}
-        {shownHistoryTab === 'ownership' && (ownership.length === 0 ? <p className="py-8 text-center text-sm text-gray-400">Nobody has had this yet.</p> : (
+        {shownHistoryTab === 'ownership' && (ownership.length === 0 ? <p className="py-8 text-center text-sm text-gray-400">{tx('records:nobodyHasHadThisYet')}</p> : (
           <div className="animate-page-in space-y-4">
             <Summary items={[
-              { label: 'Has it now', value: <span className="text-base">{nobody(ownership[0].employee_name) ? 'Nobody' : ownership[0].employee_name}</span>, hint: `for ${lengthOf(daysBetween(ownership[0].effective_date, todayLocal()))}` },
-              { label: 'Changes', value: ownership.length },
-              { label: 'Different holders', value: new Set(ownership.filter((a) => !nobody(a.employee_name)).map((a) => a.employee_id ?? a.employee_name.toLowerCase())).size },
-              { label: 'First entry', value: <span className="text-base">{formatDate(ownership[ownership.length - 1].effective_date.slice(0, 10))}</span> },
+              { label: tx('common:hasItNow'), value: <span className="text-base">{nobody(ownership[0].employee_name) ? tx('common:nobody') : ownership[0].employee_name}</span>, hint: tx('common:forLengthOf', { lengthOf: lengthOf(daysBetween(ownership[0].effective_date, todayLocal())) }) },
+              { label: tx('records:changes'), value: ownership.length },
+              { label: tx('records:differentHolders'), value: new Set(ownership.filter((a) => !nobody(a.employee_name)).map((a) => a.employee_id ?? a.employee_name.toLowerCase())).size },
+              { label: tx('records:firstEntry'), value: <span className="text-base">{formatDate(ownership[ownership.length - 1].effective_date.slice(0, 10))}</span> },
             ]} />
-            <Timeline title="Who had it" count={ownership.length}>
+            <Timeline title={tx('records:whoHadIt')} count={ownership.length}>
               {ownership.map((a, i) => {
                 const from = a.effective_date.slice(0, 10)
                 const until = endOf(i)
@@ -377,19 +378,19 @@ export default function RecordDetail() {
                   <Entry key={a.id} open={i === 0} label={a.employee_name} dot={<UserRound className={i === 0 && !free ? 'text-blue-600' : 'text-gray-400'} />}
                     leading={to?.startsWith('/employees/shared/') ? <SharedMark size="sm" /> : <Avatar name={free ? null : a.employee_name} size="sm" />}
                     title={to ? <Link to={to} className="hover:text-primary hover:underline">{a.employee_name}</Link> : <span className={cn(free && 'italic text-gray-500')}>{a.employee_name}</span>}
-                    sub={`${formatDate(from)} to ${until ? formatDate(until) : 'now'} · ${lengthOf(daysBetween(from, until || todayLocal()))}`}
-                    pills={<>{i === 0 && <Pill tone={free ? 'gray' : 'blue'}>{free ? 'Free now' : 'Has it now'}</Pill>}{a.business_unit && <Pill tone="gray">{a.business_unit}</Pill>}</>}
-                    actions={isAdmin && <RowMenu label="Correct entry" items={[
-                      { label: 'Correct entry', icon: <Pencil />, onSelect: () => setEditingAssignment(a) },
-                      { label: 'Delete entry', icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(`Delete the entry for ${a.employee_name} from ${from}?`)) deleteAssignment.mutate(a.id) } },
+                    sub={until ? tx('common:dateToDate2LengthOf', { date: formatDate(from), date2: formatDate(until), lengthOf: lengthOf(daysBetween(from, until || todayLocal())) }) : tx('common:dateToNowLengthOf', { date: formatDate(from), lengthOf: lengthOf(daysBetween(from, until || todayLocal())) })}
+                    pills={<>{i === 0 && <Pill tone={free ? 'gray' : 'blue'}>{free ? tx('records:freeNow') : tx('common:hasItNow')}</Pill>}{a.business_unit && <Pill tone="gray">{a.business_unit}</Pill>}</>}
+                    actions={isAdmin && <RowMenu label={tx('records:correctEntry')} items={[
+                      { label: tx('records:correctEntry'), icon: <Pencil />, onSelect: () => setEditingAssignment(a) },
+                      { label: tx('records:deleteEntry'), icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(tx('records:deleteTheEntryForEmployeeName', { employee_name: a.employee_name, from }))) deleteAssignment.mutate(a.id) } },
                     ]} />}>
                     <Facts>
-                      <Fact icon={<CalendarCheck />} label="From">{formatDate(from)}</Fact>
-                      <Fact icon={<CalendarClock />} label="Until">{until ? formatDate(until) : 'Now'}</Fact>
-                      <Fact icon={<Clock />} label="Length">{plural(daysBetween(from, until || todayLocal()), 'day')}</Fact>
-                      <Fact icon={<Building2 />} label="Business unit">{a.business_unit || <Missing />}</Fact>
-                      <Fact icon={<Info />} label="Reason">{a.reason || <Missing />}</Fact>
-                      <Fact icon={<Banknote />} label="Cost">{a.cost != null ? `${a.cost.toLocaleString()} ${a.currency || ''}` : <Missing />}</Fact>
+                      <Fact icon={<CalendarCheck />} label={tx('records:from')}>{formatDate(from)}</Fact>
+                      <Fact icon={<CalendarClock />} label={tx('common:until')}>{until ? formatDate(until) : tx('records:now')}</Fact>
+                      <Fact icon={<Clock />} label={tx('records:length')}>{tx('common:countDays', { count: daysBetween(from, until || todayLocal()) })}</Fact>
+                      <Fact icon={<Building2 />} label={tx('common:businessUnit')}>{a.business_unit || <Missing />}</Fact>
+                      <Fact icon={<Info />} label={tx('common:reason')}>{shown(a.reason) || <Missing />}</Fact>
+                      <Fact icon={<Banknote />} label={tx('common:cost')}>{a.cost != null ? `${a.cost.toLocaleString(locale())} ${a.currency || ''}` : <Missing />}</Fact>
                     </Facts>
                     <Notes text={a.notes} />
                     <Logged at={a.created_at} />
@@ -400,35 +401,35 @@ export default function RecordDetail() {
           </div>
         ))}
         {shownHistoryTab === 'renewals' && (renewals.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-400">{record.reminder_field_id ? 'No renewals yet.' : 'This record type has no expiry field.'}</p>
+          <p className="py-8 text-center text-sm text-gray-400">{record.reminder_field_id ? tx('records:noRenewalsYet') : tx('records:thisRecordTypeHasNoExpiry')}</p>
         ) : (
           <div className="animate-page-in space-y-4">
             <Summary items={[
-              { label: 'Renewals', value: renewals.length, hint: `${renewals.filter((r) => !r.renewed_by_name).length} automatic` },
-              { label: 'Runs until', value: <span className="text-base">{formatDate(renewals[0].new_date.slice(0, 10))}</span> },
-              { label: 'Spent on renewals', value: <span className="text-base">{totals(renewals)}</span> },
-              { label: 'Last renewed', value: <span className="text-base">{formatDate((renewals[0].renewed_on || renewals[0].renewed_at).slice(0, 10))}</span> },
+              { label: tx('common:renewals'), value: renewals.length, hint: tx('records:countAutomatic', { count: renewals.filter((r) => !r.renewed_by_name).length }) },
+              { label: tx('records:runsUntil'), value: <span className="text-base">{formatDate(renewals[0].new_date.slice(0, 10))}</span> },
+              { label: tx('records:spentOnRenewals'), value: <span className="text-base">{totals(renewals)}</span> },
+              { label: tx('records:lastRenewed'), value: <span className="text-base">{formatDate((renewals[0].renewed_on || renewals[0].renewed_at).slice(0, 10))}</span> },
             ]} />
-            <Timeline title="Renewal history" count={renewals.length}>
+            <Timeline title={tx('records:renewalHistory')} count={renewals.length}>
               {renewals.map((r, i) => {
                 const on = (r.renewed_on || r.renewed_at).slice(0, 10)
-                const price = r.cost != null ? `${r.cost.toLocaleString()} ${r.currency || ''}`.trim() : null
+                const price = r.cost != null ? `${r.cost.toLocaleString(locale())} ${r.currency || ''}`.trim() : null
                 return (
-                  <Entry key={r.id} open={i === 0} label={`renewal of ${formatDate(on)}`} dot={<RefreshCw className="text-green-600" />}
-                    eyebrow={`Renewed ${formatDate(on)}`} title={`Until ${formatDate(r.new_date.slice(0, 10))}`}
-                    sub={[price, r.payment_method].filter(Boolean).join(' · ') || 'no cost recorded'}
-                    pills={r.renewed_by_name ? <Pill tone="gray">{r.renewed_by_name}</Pill> : <Pill tone="blue">Automatic</Pill>}
-                    actions={isAdmin && <RowMenu label="Correct renewal" items={[
-                      { label: 'Correct entry', icon: <Pencil />, onSelect: () => setEditingRenewal(r) },
-                      { label: 'Delete entry', icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(`Delete this renewal? If it is the newest, the expiry rolls back to ${r.old_date?.slice(0, 10) || 'the previous date'}.`)) deleteRenewal.mutate(r.id) } },
+                  <Entry key={r.id} open={i === 0} label={tx('records:renewalOfDate', { date: formatDate(on) })} dot={<RefreshCw className="text-green-600" />}
+                    eyebrow={tx('records:renewedDate', { date: formatDate(on) })} title={tx('common:untilDate', { date: formatDate(r.new_date.slice(0, 10)) })}
+                    sub={[price, r.payment_method].filter(Boolean).join(' · ') || tx('records:noCostRecorded')}
+                    pills={r.renewed_by_name ? <Pill tone="gray">{r.renewed_by_name}</Pill> : <Pill tone="blue">{tx('records:automatic')}</Pill>}
+                    actions={isAdmin && <RowMenu label={tx('records:correctRenewal')} items={[
+                      { label: tx('records:correctEntry'), icon: <Pencil />, onSelect: () => setEditingRenewal(r) },
+                      { label: tx('records:deleteEntry'), icon: <Trash2 />, danger: true, onSelect: () => { if (confirm(tx('records:deleteThisRenewalIfItIs', { value: r.old_date?.slice(0, 10) || tx('records:thePreviousDate') }))) deleteRenewal.mutate(r.id) } },
                     ]} />}>
                     <Facts>
-                      <Fact icon={<CalendarClock />} label="Expiry before">{r.old_date ? formatDate(r.old_date.slice(0, 10)) : <Missing />}</Fact>
-                      <Fact icon={<CalendarCheck />} label="Expiry after">{formatDate(r.new_date.slice(0, 10))}</Fact>
-                      <Fact icon={<Banknote />} label="Cost">{price ?? <Missing />}</Fact>
-                      <Fact icon={<CreditCard />} label="Paid by">{[r.payment_method, r.payment_reference].filter(Boolean).join(' · ') || <Missing />}</Fact>
-                      <Fact icon={<UserRound />} label="Renewed by">{r.renewed_by_name || 'Auto-renew'}</Fact>
-                      {r.location && <Fact icon={<MapPin />} label="Location">{r.location}</Fact>}
+                      <Fact icon={<CalendarClock />} label={tx('records:expiryBefore')}>{r.old_date ? formatDate(r.old_date.slice(0, 10)) : <Missing />}</Fact>
+                      <Fact icon={<CalendarCheck />} label={tx('records:expiryAfter')}>{formatDate(r.new_date.slice(0, 10))}</Fact>
+                      <Fact icon={<Banknote />} label={tx('common:cost')}>{price ?? <Missing />}</Fact>
+                      <Fact icon={<CreditCard />} label={tx('records:paidBy')}>{[r.payment_method, r.payment_reference].filter(Boolean).join(' · ') || <Missing />}</Fact>
+                      <Fact icon={<UserRound />} label={tx('records:renewedBy')}>{r.renewed_by_name || tx('common:autoRenew')}</Fact>
+                      {r.location && <Fact icon={<MapPin />} label={tx('common:location')}>{r.location}</Fact>}
                     </Facts>
                     <Notes text={r.notes} />
                     <Logged at={r.renewed_at} />
@@ -511,47 +512,47 @@ function RenewDialog({ record, recordType, expiry, cycle, lastRenewal, cost, cur
       payment_reference: form.payment_reference.trim() || null,
       notes: form.notes.trim() || null,
     }),
-    onSuccess: () => { onDone(); toast.success(`Renewed until ${form.new_date}`); onClose() },
-    onError: (err) => setError(apiError(err, 'Failed to renew')),
+    onSuccess: () => { onDone(); toast.success(tx('records:renewedUntilNewDate', { new_date: form.new_date })); onClose() },
+    onError: (err) => setError(apiError(err, tx('records:failedToRenew'))),
   })
   return (
     <Modal
-      title="Record a renewal"
+      title={tx('records:recordARenewal')}
       subtitle={record.name}
       onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!form.new_date || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Renew'}</Button></>}
+      footer={<><Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button><Button disabled={!form.new_date || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{save.isPending ? tx('common:saving') : tx('common:renew')}</Button></>}
     >
       <div className="space-y-4">
         {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1">
-            <span className="text-sm font-medium">New expiry date</span>
+            <span className="text-sm font-medium">{tx('common:newExpiryDate')}</span>
             <Input type="date" required value={form.new_date} onChange={(e) => setForm({ ...form, new_date: e.target.value })} />
-            <span className="block text-xs text-gray-400">Currently {expiry?.slice(0, 10) || 'not set'}{cycle ? ` · ${cycle}` : ''}</span>
+            <span className="block text-xs text-gray-400">{tx('records:currentlyValueValue2', { value: expiry?.slice(0, 10) || tx('records:notSet'), value2: cycle ? ` · ${cycle}` : '' })}</span>
           </label>
           <label className="space-y-1">
-            <span className="text-sm font-medium">Renewed on</span>
+            <span className="text-sm font-medium">{tx('common:renewedOn')}</span>
             <Input type="date" value={form.renewed_on} onChange={(e) => setForm({ ...form, renewed_on: e.target.value })} />
           </label>
           <label className="space-y-1">
-            <span className="text-sm font-medium">Cost</span>
+            <span className="text-sm font-medium">{tx('common:cost')}</span>
             <Input type="number" step="any" min={0} value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} />
           </label>
           <div className="space-y-1">
-            <span className="text-sm font-medium">Currency</span>
-            <SearchableSelect options={withOption(optionsOf('currency', CURRENCIES), form.currency ?? defaultCurrency)} value={form.currency ?? defaultCurrency} onChange={(v) => setForm({ ...form, currency: v as string })} placeholder="Currency" />
+            <span className="text-sm font-medium">{tx('common:currency')}</span>
+            <SearchableSelect options={withOption(optionsOf('currency', CURRENCIES), form.currency ?? defaultCurrency)} value={form.currency ?? defaultCurrency} onChange={(v) => setForm({ ...form, currency: v as string })} placeholder={tx('common:currency')} />
           </div>
           <div className="space-y-1">
-            <span className="text-sm font-medium">Payment method</span>
-            <SearchableSelect options={optionsOf('payment_method', PAYMENT_METHODS)} value={form.payment_method} onChange={(v) => setForm({ ...form, payment_method: v as string })} placeholder="Optional" />
+            <span className="text-sm font-medium">{tx('records:paymentMethod')}</span>
+            <SearchableSelect options={optionsOf('payment_method', PAYMENT_METHODS).map((o) => ({ ...o, label: shown(o.label) }))} value={form.payment_method} onChange={(v) => setForm({ ...form, payment_method: v as string })} placeholder={tx('common:optional')} />
           </div>
           <label className="space-y-1">
-            <span className="text-sm font-medium">Card / reference</span>
-            <Input value={form.payment_reference} onChange={(e) => setForm({ ...form, payment_reference: e.target.value })} placeholder="e.g. KBZ Visa 4242" />
+            <span className="text-sm font-medium">{tx('records:cardReference')}</span>
+            <Input value={form.payment_reference} onChange={(e) => setForm({ ...form, payment_reference: e.target.value })} placeholder={tx('records:eGKBZVisa4242')} />
           </label>
         </div>
         <label className="block space-y-1">
-          <span className="text-sm font-medium">Notes</span>
+          <span className="text-sm font-medium">{tx('common:notes')}</span>
           <textarea className={textareaCls} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </label>
       </div>
@@ -564,8 +565,8 @@ function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: n
   const [error, setError] = useState('')
   const save = useMutation({
     mutationFn: async (payload: unknown) => api.put(`/records/${recordId}/renewals/${renewal.id}`, payload),
-    onSuccess: () => { onDone(); toast.success('Renewal entry updated'); onClose() },
-    onError: (err) => setError(apiError(err, 'Could not update renewal entry')),
+    onSuccess: () => { onDone(); toast.success(tx('records:renewalEntryUpdated')); onClose() },
+    onError: (err) => setError(apiError(err, tx('records:couldNotUpdateRenewalEntry'))),
   })
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -578,18 +579,18 @@ function RenewalCorrection({ recordId, renewal, onClose, onDone }: { recordId: n
     })
   }
   return (
-    <Modal title="Correct renewal entry" onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="renewal-fix" loading={save.isPending}>Save</Button></>}>
+    <Modal title={tx('records:correctRenewalEntry')} onClose={onClose}
+      footer={<><Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button><Button type="submit" form="renewal-fix" loading={save.isPending}>{tx('common:save')}</Button></>}>
       <form id="renewal-fix" onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {error && <div className="sm:col-span-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
-        <label className="space-y-1"><span className="text-sm font-medium">New expiry</span><Input type="date" name="new_date" defaultValue={renewal.new_date} required /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Renewed on</span><Input type="date" name="renewed_on" defaultValue={renewal.renewed_on || ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Cost</span><Input type="number" step="any" min={0} name="cost" defaultValue={renewal.cost ?? ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Currency</span><Input key={defaultCurrency} name="currency" defaultValue={renewal.currency || defaultCurrency} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Payment method</span><Input name="payment_method" defaultValue={renewal.payment_method || ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Reference</span><Input name="payment_reference" defaultValue={renewal.payment_reference || ''} /></label>
-        <label className="sm:col-span-2 space-y-1"><span className="text-sm font-medium">Notes</span><textarea name="notes" className={textareaCls} defaultValue={renewal.notes || ''} /></label>
-        <p className="sm:col-span-2 text-xs text-gray-400">If this is the newest entry, the record's expiry date follows it.</p>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:newExpiry')}</span><Input type="date" name="new_date" defaultValue={renewal.new_date} required /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:renewedOn')}</span><Input type="date" name="renewed_on" defaultValue={renewal.renewed_on || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:cost')}</span><Input type="number" step="any" min={0} name="cost" defaultValue={renewal.cost ?? ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:currency')}</span><Input key={defaultCurrency} name="currency" defaultValue={renewal.currency || defaultCurrency} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('records:paymentMethod')}</span><Input name="payment_method" defaultValue={renewal.payment_method || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('records:reference')}</span><Input name="payment_reference" defaultValue={renewal.payment_reference || ''} /></label>
+        <label className="sm:col-span-2 space-y-1"><span className="text-sm font-medium">{tx('common:notes')}</span><textarea name="notes" className={textareaCls} defaultValue={renewal.notes || ''} /></label>
+        <p className="sm:col-span-2 text-xs text-gray-400">{tx('records:ifThisIsTheNewestEntry')}</p>
       </form>
     </Modal>
   )
@@ -600,8 +601,8 @@ function AssignmentCorrection({ recordId, entry, onClose, onDone }: { recordId: 
   const [error, setError] = useState('')
   const save = useMutation({
     mutationFn: async (payload: unknown) => api.put(`/records/${recordId}/assignments/${entry.id}`, payload),
-    onSuccess: () => { onDone(); toast.success('History entry updated'); onClose() },
-    onError: (err) => setError(apiError(err, 'Could not update history entry')),
+    onSuccess: () => { onDone(); toast.success(tx('records:historyEntryUpdated')); onClose() },
+    onError: (err) => setError(apiError(err, tx('records:couldNotUpdateHistoryEntry'))),
   })
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -613,17 +614,17 @@ function AssignmentCorrection({ recordId, entry, onClose, onDone }: { recordId: 
     })
   }
   return (
-    <Modal title="Correct history entry" onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="assignment-fix" loading={save.isPending}>Save</Button></>}>
+    <Modal title={tx('records:correctHistoryEntry')} onClose={onClose}
+      footer={<><Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button><Button type="submit" form="assignment-fix" loading={save.isPending}>{tx('common:save')}</Button></>}>
       <form id="assignment-fix" onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {error && <div className="sm:col-span-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
-        <label className="space-y-1"><span className="text-sm font-medium">Holder</span><Input name="employee_name" defaultValue={entry.employee_name} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">From</span><Input type="date" name="effective_date" defaultValue={entry.effective_date.slice(0, 10)} required /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Business unit</span><Input name="business_unit" defaultValue={entry.business_unit || ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Reason</span><Input name="reason" defaultValue={entry.reason || ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Seat cost</span><Input type="number" step="any" min={0} name="cost" defaultValue={entry.cost ?? ''} /></label>
-        <label className="space-y-1"><span className="text-sm font-medium">Currency</span><Input key={defaultCurrency} name="currency" defaultValue={entry.currency || defaultCurrency} /></label>
-        <label className="sm:col-span-2 space-y-1"><span className="text-sm font-medium">Notes</span><textarea name="notes" className={textareaCls} defaultValue={entry.notes || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:holder')}</span><Input name="employee_name" defaultValue={entry.employee_name} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('records:from')}</span><Input type="date" name="effective_date" defaultValue={entry.effective_date.slice(0, 10)} required /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:businessUnit')}</span><Input name="business_unit" defaultValue={entry.business_unit || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:reason')}</span><Input name="reason" defaultValue={entry.reason || ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('records:seatCost')}</span><Input type="number" step="any" min={0} name="cost" defaultValue={entry.cost ?? ''} /></label>
+        <label className="space-y-1"><span className="text-sm font-medium">{tx('common:currency')}</span><Input key={defaultCurrency} name="currency" defaultValue={entry.currency || defaultCurrency} /></label>
+        <label className="sm:col-span-2 space-y-1"><span className="text-sm font-medium">{tx('common:notes')}</span><textarea name="notes" className={textareaCls} defaultValue={entry.notes || ''} /></label>
       </form>
     </Modal>
   )

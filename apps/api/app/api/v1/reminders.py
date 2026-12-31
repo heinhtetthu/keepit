@@ -20,6 +20,7 @@ from app.services import reminder_template as message_service
 from app.services.record_type import get_record_type
 from app.services.clock import app_today
 from app.services.audit import log_audit
+from app.services.texts import tr, workspace_language
 from sqlalchemy.orm import selectinload
 
 router = APIRouter(prefix="/reminders", tags=["reminders"])
@@ -27,7 +28,7 @@ router = APIRouter(prefix="/reminders", tags=["reminders"])
 
 async def _message_settings(db, record_type):
     saved = message_service.saved_template(record_type)
-    default = message_service.default_template(record_type)
+    default = message_service.default_template(record_type, await workspace_language(db))
     overrides = (await db.execute(select(func.count(ReminderRule.id)).where(
         ReminderRule.record_type_id == record_type.id, ReminderRule.template.is_not(None), func.length(func.trim(ReminderRule.template)) > 0,
     ))).scalar() or 0
@@ -71,6 +72,7 @@ async def preview_type_message(type_id: int, data: MessageTemplatePreview, db: A
     await access_service.ensure_type_access(db, user, type_id)
     record_type = await get_record_type(db, type_id)
     today = await app_today(db)
+    lang = await workspace_language(db)
     warnings = []
     if data.record_id is not None:
         if not user.is_superuser and "record.view" not in user.permissions:
@@ -87,7 +89,7 @@ async def preview_type_message(type_id: int, data: MessageTemplatePreview, db: A
             remaining = (expiry - today).days
             expiry_text = expiry.isoformat()
         except (ValueError, TypeError):
-            expiry_text, remaining = "Not set", None
+            expiry_text, remaining = tr(lang, "Not set"), None
             warnings.append("This record has no valid configured renewal date.")
         values = message_service.context(record_type, record, expiry_text, remaining, today,
                                         SimpleNamespace(name=f"{data.days_before} days before", days_before=data.days_before))
@@ -96,7 +98,7 @@ async def preview_type_message(type_id: int, data: MessageTemplatePreview, db: A
     template = data.template.strip() if data.template else None
     if "template" not in data.model_fields_set:
         template = message_service.saved_template(record_type)
-    rendered = message_service.render(template or message_service.default_template(record_type), values)
+    rendered = message_service.render(template or message_service.default_template(record_type, lang), values)
     return {**rendered, "warnings": warnings, "sample": data.record_id is None}
 
 

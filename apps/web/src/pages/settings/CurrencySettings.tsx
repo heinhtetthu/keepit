@@ -1,9 +1,9 @@
+import { tx, locale } from '@/i18n'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Banknote, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
-  CURRENCIES, currencyInfo, currencyLabel, errorMessage, keys, todayISO, useApi, useCurrency, type ExchangeRateEntry,
-} from '@workspace/core'
+  CURRENCIES, currencyInfo, currencyLabel, errorMessage, keys, todayISO, useApi, useCurrency, type ExchangeRateEntry, writeDate } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -21,7 +21,7 @@ const CURRENCY_OPTIONS: ComboOption[] = CURRENCIES.map((c) => ({
 }))
 
 /** Searchable picker over every ISO 4217 currency; stores the code. */
-export function CurrencyPicker({ value, onChange, exclude = [], placeholder = 'Choose a currency', className }: {
+export function CurrencyPicker({ value, onChange, exclude = [], placeholder = tx('settings:chooseACurrency'), className }: {
   value: string | null; onChange: (code: string) => void; exclude?: string[]; placeholder?: string; className?: string
 }) {
   const options = useMemo(() => {
@@ -29,7 +29,7 @@ export function CurrencyPicker({ value, onChange, exclude = [], placeholder = 'C
     // Keep a stored code that is no longer in the ISO list selectable.
     return value && !list.some((o) => o.value === value) ? [{ value, label: value }, ...list] : list
   }, [exclude, value])
-  return <Combobox options={options} value={value} onChange={(v) => v && onChange(v)} placeholder={placeholder} searchPlaceholder="Search code, name or symbol" className={className} />
+  return <Combobox options={options} value={value} onChange={(v) => v && onChange(v)} placeholder={placeholder} searchPlaceholder={tx('settings:searchCodeNameOrSymbol')} className={className} />
 }
 
 function parseRate(text: string): number | null {
@@ -41,7 +41,7 @@ function fmtNumber(n: number) {
   if (!Number.isFinite(n)) return ''
   const abs = Math.abs(n)
   const digits = abs >= 100 ? 2 : abs >= 1 ? 4 : 6
-  return n.toLocaleString(undefined, { maximumFractionDigits: digits })
+  return n.toLocaleString(locale(), { maximumFractionDigits: digits })
 }
 
 type RateEntry = ExchangeRateEntry
@@ -55,13 +55,13 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 function Change({ now, before }: { now: number; before?: number }) {
-  if (!before) return <span className="text-xs text-gray-400">First entry</span>
+  if (!before) return <span className="text-xs text-gray-400">{tx('settings:firstEntry')}</span>
   const pct = ((now - before) / before) * 100
-  if (Math.abs(pct) < 0.005) return <span className="text-xs text-gray-500">No change</span>
+  if (Math.abs(pct) < 0.005) return <span className="text-xs text-gray-500">{tx('settings:noChange')}</span>
   return <span className={cn('text-xs font-medium', pct > 0 ? 'text-amber-700' : 'text-green-700')}>{pct > 0 ? '▲' : '▼'} {Math.abs(pct).toFixed(2)}%</span>
 }
 
-const fmtDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const fmtDay = (iso: string) => writeDate(new Date(`${iso}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Currency: default currency, current rates, a daily rate history and a converter. */
 export default function CurrencySettings() {
@@ -84,19 +84,19 @@ export default function CurrencySettings() {
   const codes = Object.keys(byCode).sort()
 
   const saveDefault = () => def && core.settings.saveCurrency({ default_currency: def, rates: def === base ? data?.rates ?? {} : {} })
-    .then(() => { toast.success(`Default currency is now ${def}`); setDef(null); refresh() }).catch((e) => toast.error(errorMessage(e)))
-  const remove = (r: RateEntry) => core.settings.deleteRate(r.id).then(() => { toast.success(`${r.currency} rate for ${fmtDay(r.rate_date)} deleted`); refresh() }).catch((e) => toast.error(errorMessage(e)))
+    .then(() => { toast.success(tx('settings:defaultCurrencyIsNowDef', { def })); setDef(null); refresh() }).catch((e) => toast.error(errorMessage(e)))
+  const remove = (r: RateEntry) => core.settings.deleteRate(r.id).then(() => { toast.success(tx('settings:currencyRateForFmtDayDeleted', { currency: r.currency, fmtDay: fmtDay(r.rate_date) })); refresh() }).catch((e) => toast.error(errorMessage(e)))
 
   const t = useTableState({ key: 'exchange-rates', defaultSort: 'rate_date', defaultOrder: 'desc', defaultColumns: ['currency', 'rate', 'change', 'note', 'created_by'] })
-  const fields = useMemo(() => [filterField('currency', 'Currency', 'select', codes), filterField('rate_date', 'Date', 'date')], [codes.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fields = useMemo(() => [filterField('currency', tx('common:currency'), 'select', codes), filterField('rate_date', tx('common:date'), 'date')], [codes.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const prevOf = (r: RateEntry) => { const list = byCode[r.currency] ?? []; return list[list.findIndex((x) => x.id === r.id) + 1]?.rate }
   const columns: Column<RateEntry>[] = [
-    { id: 'rate_date', label: 'Date', sort: 'rate_date', locked: true, render: (r) => <span className="tabular-nums">{fmtDay(r.rate_date)}</span> },
-    { id: 'currency', label: 'Currency', sort: 'currency', render: (r) => <span title={currencyLabel(r.currency)} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-700">{r.currency}</span> },
-    { id: 'rate', label: 'Rate', sort: 'rate', render: (r) => <span className="tabular-nums">1 {r.currency} = <b className="font-semibold text-gray-900">{fmtNumber(r.rate)}</b> {r.base_currency}</span> },
-    { id: 'change', label: 'Change', render: (r) => <Change now={r.rate} before={prevOf(r)} /> },
-    { id: 'note', label: 'Note', render: (r) => r.note || <span className="text-gray-400">-</span>, nowrap: false },
-    { id: 'created_by', label: 'Recorded by', sort: 'created_by', render: (r) => r.created_by || <span className="text-gray-400">-</span> },
+    { id: 'rate_date', label: tx('common:date'), sort: 'rate_date', locked: true, render: (r) => <span className="tabular-nums">{fmtDay(r.rate_date)}</span> },
+    { id: 'currency', label: tx('common:currency'), sort: 'currency', render: (r) => <span title={currencyLabel(r.currency)} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-700">{r.currency}</span> },
+    { id: 'rate', label: tx('settings:rate'), sort: 'rate', render: (r) => <span className="tabular-nums">1 {r.currency} = <b className="font-semibold text-gray-900">{fmtNumber(r.rate)}</b> {r.base_currency}</span> },
+    { id: 'change', label: tx('common:change'), render: (r) => <Change now={r.rate} before={prevOf(r)} /> },
+    { id: 'note', label: tx('settings:note'), render: (r) => r.note || <span className="text-gray-400">-</span>, nowrap: false },
+    { id: 'created_by', label: tx('settings:recordedBy'), sort: 'created_by', render: (r) => r.created_by || <span className="text-gray-400">-</span> },
   ]
   const view = clientRows(items, t, fields, (r, k) => (r as unknown as Record<string, unknown>)[k], (r) => `${r.currency} ${r.note ?? ''}`)
 
@@ -104,28 +104,28 @@ export default function CurrencySettings() {
     <div className="space-y-4">
       <Card><CardContent className="flex flex-wrap items-end gap-3 p-4">
         <div className="min-w-0 flex-1 max-sm:basis-[70%]">
-          <p className="text-sm font-medium text-gray-900">Default currency</p>
-          <p className="text-xs text-gray-500">Totals and reports are shown in this currency. Every rate below says what 1 unit of another currency is worth in it.</p>
+          <p className="text-sm font-medium text-gray-900">{tx('settings:defaultCurrency')}</p>
+          <p className="text-xs text-gray-500">{tx('settings:totalsAndReportsAreShownIn')}</p>
           <div className="mt-2 max-w-sm"><CurrencyPicker value={def ?? base} onChange={setDef} /></div>
-          {def && def !== base && <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Rates are kept per default currency. After switching to {def}, record new rates against {def}; the {base} history stays for when you switch back.</p>}
+          {def && def !== base && <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">{tx('settings:ratesAreKeptPerDefaultCurrency', { def, base })}</p>}
         </div>
-        {def && def !== base && <div className="flex gap-2"><Button variant="outline" onClick={() => setDef(null)}>Cancel</Button><Button onClick={saveDefault}>Use {def}</Button></div>}
+        {def && def !== base && <div className="flex gap-2"><Button variant="outline" onClick={() => setDef(null)}>{tx('common:cancel')}</Button><Button onClick={saveDefault}>{tx('settings:useDef', { def })}</Button></div>}
       </CardContent></Card>
 
       <Card><CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="text-sm font-medium text-gray-900">Current rates</p>
-            <p className="text-xs text-gray-500">The latest rate recorded for each currency. Record a new one whenever the rate changes; older rates are kept.</p>
+            <p className="text-sm font-medium text-gray-900">{tx('settings:currentRates')}</p>
+            <p className="text-xs text-gray-500">{tx('settings:theLatestRateRecordedForEach')}</p>
           </div>
-          <Button size="sm" onClick={() => setRecording(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />Record rates</Button>
+          <Button size="sm" onClick={() => setRecording(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />{tx('settings:recordRates')}</Button>
         </div>
         {codes.length === 0 ? (
           <div className="flex flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center">
             <Banknote className="h-6 w-6 text-gray-300" />
-            <p className="text-sm font-medium text-gray-700">No exchange rates yet</p>
-            <p className="max-w-sm text-xs text-gray-500">Record what 1 unit of a currency you pay in (for example USD) is worth in {base}. Costs in currencies without a rate are left out of converted totals.</p>
-            <Button size="sm" className="mt-2" onClick={() => setRecording(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />Record the first rate</Button>
+            <p className="text-sm font-medium text-gray-700">{tx('settings:noExchangeRatesYet')}</p>
+            <p className="max-w-sm text-xs text-gray-500">{tx('settings:recordWhat1UnitOfA', { base })}</p>
+            <Button size="sm" className="mt-2" onClick={() => setRecording(true)}><Plus className="h-3.5 w-3.5 sm:mr-1.5" />{tx('settings:recordTheFirstRate')}</Button>
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -141,7 +141,7 @@ export default function CurrencySettings() {
                     <p className="text-sm text-gray-700">1 {c} = <span className="text-lg font-semibold tabular-nums text-gray-900">{fmtNumber(cur.rate)}</span> {base}</p>
                     <Sparkline values={list.slice(0, 30).map((x) => x.rate).reverse()} />
                   </div>
-                  <p className="mt-0.5 text-xs text-gray-400">As of {fmtDay(cur.rate_date)} · 1 {base} = {fmtNumber(1 / cur.rate)} {c}</p>
+                  <p className="mt-0.5 text-xs text-gray-400">{tx('settings:asOfFmtDay1BaseFmtNumber', { fmtDay: fmtDay(cur.rate_date), base, fmtNumber: fmtNumber(1 / cur.rate), value: c })}</p>
                 </div>
               )
             })}
@@ -152,16 +152,16 @@ export default function CurrencySettings() {
 
       {items.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-gray-900">Rate history</p>
-          <TableToolbar state={t} searchPlaceholder="Currency or note…" filterFields={fields} columns={columns} views={false} />
+          <p className="text-sm font-medium text-gray-900">{tx('settings:rateHistory')}</p>
+          <TableToolbar state={t} searchPlaceholder={tx('settings:currencyOrNote')} filterFields={fields} columns={columns} views={false} />
           <DataTable rows={view.rows} rowKey={(r) => r.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort} dense
             actions={(r) => (
               <div className="flex justify-end gap-0.5">
-                <button className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" title="Edit" aria-label={`Edit ${r.currency} rate for ${r.rate_date}`} onClick={() => setEditing(r)}><Pencil className="h-3.5 w-3.5" /></button>
-                <button className="rounded-md p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600" title="Delete" aria-label={`Delete ${r.currency} rate for ${r.rate_date}`} onClick={() => remove(r)}><Trash2 className="h-3.5 w-3.5" /></button>
+                <button className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" title={tx('common:edit')} aria-label={tx('settings:editCurrencyRateForRateDate', { currency: r.currency, rate_date: r.rate_date })} onClick={() => setEditing(r)}><Pencil className="h-3.5 w-3.5" /></button>
+                <button className="rounded-md p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600" title={tx('common:delete')} aria-label={tx('settings:deleteCurrencyRateForRateDate', { currency: r.currency, rate_date: r.rate_date })} onClick={() => remove(r)}><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             )}
-            pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'rates' }} />
+            pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('settings:rates') }} />
         </div>
       )}
 
@@ -190,21 +190,21 @@ function RecordRatesDialog({ base, codes, latest, today, onClose, onSaved }: {
     setBusy(true)
     try {
       for (const r of filled) await core.settings.recordRate({ currency: r.code, rate: parseRate(r.text)!, rate_date: day, note: note.trim() || null })
-      toast.success(`${filled.length} rate${filled.length === 1 ? '' : 's'} recorded for ${fmtDay(day)}`); onSaved(); onClose()
+      toast.success(tx('settings:countRatesRecordedForFmtDay', { count: filled.length, fmtDay: fmtDay(day) })); onSaved(); onClose()
     } catch (e) { toast.error(errorMessage(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title="Record exchange rates" onClose={onClose} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save rates'}</Button>
+    <Modal title={tx('settings:recordExchangeRates')} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+      <Button disabled={busy} onClick={save}>{busy ? tx('common:saving') : tx('settings:saveRates')}</Button>
     </>}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Date"><Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} /></Field>
-          <Field label="Note" hint="Optional, e.g. bank or source"><Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. CB Bank selling rate" /></Field>
+          <Field label={tx('common:date')}><Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} /></Field>
+          <Field label={tx('settings:note')} hint={tx('settings:optionalEGBankOrSource')}><Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={tx('settings:eGCBBankSellingRate')} /></Field>
         </div>
         <div className="space-y-2">
-          <p className="text-xs text-gray-500">Fill in the currencies whose rate you have for this day. Leave the others empty.</p>
+          <p className="text-xs text-gray-500">{tx('settings:fillInTheCurrenciesWhoseRate')}</p>
           {rows.map((r, i) => {
             const invalid = tried && bad.includes(r.code)
             return (
@@ -213,17 +213,17 @@ function RecordRatesDialog({ base, codes, latest, today, onClose, onSaved }: {
                 <span className="whitespace-nowrap text-gray-600">1 {r.code} =</span>
                 <Input inputMode="decimal" autoFocus={i === 0} className={cn('h-9 w-40 text-right tabular-nums', invalid && 'border-red-400')} aria-invalid={invalid}
                   placeholder={latest[r.code] ? fmtNumber(latest[r.code]) : '0.00'} value={r.text}
-                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} aria-label={`Value of 1 ${r.code} in ${base}`} />
+                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} aria-label={tx('settings:valueOf1CodeInBase', { code: r.code, base })} />
                 <span className="text-gray-600">{base}</span>
-                {latest[r.code] && !r.text && <button type="button" className="text-xs text-primary hover:underline" onClick={() => setRows(rows.map((x, j) => (j === i ? { ...x, text: String(latest[r.code]) } : x)))}>Same as last</button>}
-                {invalid && <span className="text-xs text-red-600">Enter a number above 0</span>}
-                {!codes.includes(r.code) && <button type="button" className="ml-auto rounded p-1 text-gray-400 hover:text-red-600" aria-label={`Remove ${r.code}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button>}
+                {latest[r.code] && !r.text && <button type="button" className="text-xs text-primary hover:underline" onClick={() => setRows(rows.map((x, j) => (j === i ? { ...x, text: String(latest[r.code]) } : x)))}>{tx('settings:sameAsLast')}</button>}
+                {invalid && <span className="text-xs text-red-600">{tx('settings:enterANumberAbove0')}</span>}
+                {!codes.includes(r.code) && <button type="button" className="ml-auto rounded p-1 text-gray-400 hover:text-red-600" aria-label={tx('settings:removeCode', { code: r.code })} onClick={() => setRows(rows.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button>}
               </div>
             )
           })}
-          <div className="max-w-xs"><CurrencyPicker value={null} exclude={[base, ...rows.map((r) => r.code)]} placeholder="+ Add a currency" onChange={(c) => setRows([...rows, { code: c, text: '' }])} /></div>
-          {tried && !filled.length && <p className="text-xs text-red-600">Enter at least one rate.</p>}
-          {tried && day > today && <p className="text-xs text-red-600">The date can't be in the future.</p>}
+          <div className="max-w-xs"><CurrencyPicker value={null} exclude={[base, ...rows.map((r) => r.code)]} placeholder={tx('settings:addACurrency')} onChange={(c) => setRows([...rows, { code: c, text: '' }])} /></div>
+          {tried && !filled.length && <p className="text-xs text-red-600">{tx('settings:enterAtLeastOneRate')}</p>}
+          {tried && day > today && <p className="text-xs text-red-600">{tx('settings:theDateCantBeInThe')}</p>}
         </div>
       </div>
     </Modal>
@@ -241,17 +241,17 @@ function EditRateDialog({ entry, today, onClose, onSaved }: { entry: RateEntry; 
     setTried(true)
     if (!n || !day || day > today) return
     core.settings.updateRate(entry.id, { rate: n, rate_date: day, note: note.trim() || null })
-      .then(() => { toast.success('Rate updated'); onSaved(); onClose() }).catch((e) => toast.error(errorMessage(e)))
+      .then(() => { toast.success(tx('settings:rateUpdated')); onSaved(); onClose() }).catch((e) => toast.error(errorMessage(e)))
   }
   return (
-    <Modal size="sm" title={`Edit ${entry.currency} rate`} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save}>Save</Button></>}>
+    <Modal size="sm" title={tx('settings:editCurrencyRate', { currency: entry.currency })} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button><Button onClick={save}>{tx('common:save')}</Button></>}>
       <div className="space-y-3">
-        <Field label="Date"><Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} /></Field>
-        <Field label={`1 ${entry.currency} in ${entry.base_currency}`}>
+        <Field label={tx('common:date')}><Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} /></Field>
+        <Field label={tx('settings:n1CurrencyInBaseCurrency', { currency: entry.currency, base_currency: entry.base_currency })}>
           <Input inputMode="decimal" className={cn('text-right tabular-nums', tried && !n && 'border-red-400')} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
-        {tried && !n && <p className="text-xs text-red-600">Enter a number above 0.</p>}
-        <Field label="Note"><Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></Field>
+        {tried && !n && <p className="text-xs text-red-600">{tx('settings:enterANumberAbove02')}</p>}
+        <Field label={tx('settings:note')}><Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
     </Modal>
   )
@@ -267,17 +267,17 @@ function Converter({ base, byCode, today }: { base: string; byCode: Record<strin
   const n = Number(amount.replace(/[,\s]/g, ''))
   return (
     <div className="rounded-lg bg-gray-50 p-3">
-      <p className="mb-2 text-xs font-medium text-gray-600">Converter</p>
+      <p className="mb-2 text-xs font-medium text-gray-600">{tx('settings:converter')}</p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Input className="h-8 w-28 text-right tabular-nums" inputMode="decimal" aria-label="Amount to convert" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input className="h-8 w-28 text-right tabular-nums" inputMode="decimal" aria-label={tx('settings:amountToConvert')} value={amount} onChange={(e) => setAmount(e.target.value)} />
         <div className="w-24"><Combobox compact options={codes.map((c) => ({ value: c, label: c }))} value={code} onChange={(v) => v && setCode(v)} /></div>
-        <span className="text-gray-500">on</span>
-        <Input type="date" className="h-8 w-40" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="Date of the rate" />
+        <span className="text-gray-500">{tx('settings:on')}</span>
+        <Input type="date" className="h-8 w-40" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label={tx('settings:dateOfTheRate')} />
         <ArrowRight className="h-4 w-4 text-gray-400" />
         <span className="font-medium tabular-nums text-gray-900">
-          {!Number.isFinite(n) || !amount.trim() ? 'Enter an amount' : entry ? `${fmtNumber(n * entry.rate)} ${base}` : `No ${code} rate on or before this day`}
+          {(!Number.isFinite(n) || !amount.trim()) ? entry ? tx('settings:enterAnAmount') : tx('settings:enterAnAmount') : entry ? `${fmtNumber(n * entry.rate)} ${base}` : tx('settings:noCodeRateOnOrBefore', { code })}
         </span>
-        {entry && <span className="text-xs text-gray-400">using {fmtDay(entry.rate_date)}</span>}
+        {entry && <span className="text-xs text-gray-400">{tx('settings:usingFmtDay', { fmtDay: fmtDay(entry.rate_date) })}</span>}
       </div>
     </div>
   )

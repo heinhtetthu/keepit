@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { RefreshCcw, ScrollText, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -5,9 +6,9 @@ import { useAuthStore } from '../store/auth'
 
 /* Activity: one header that names the current section, then that section's table. */
 const sections: { to: string; label: string; icon: typeof Trash2; description: string; systemAdminOnly?: boolean; permission?: string }[] = [
-  { to: '/audit-logs', label: 'Audit log', icon: ScrollText, description: 'Who changed what. Click an entry for details.', systemAdminOnly: true },
-  { to: '/audit-logs/auto-renewals', label: 'Auto-renewals', icon: RefreshCcw, description: 'Records renewed automatically.', permission: 'record.view' },
-  { to: '/audit-logs/trash', label: 'Trash', icon: Trash2, description: 'Deleted records, assets, documents and borrow entries you can restore.' },
+  { to: '/audit-logs', label: tx('activity:auditLog'), icon: ScrollText, description: tx('activity:whoChangedWhatClickAnEntry'), systemAdminOnly: true },
+  { to: '/audit-logs/auto-renewals', label: tx('activity:autoRenewals'), icon: RefreshCcw, description: tx('activity:recordsRenewedAutomatically'), permission: 'record.view' },
+  { to: '/audit-logs/trash', label: tx('activity:trash'), icon: Trash2, description: tx('activity:deletedRecordsAssetsDocumentsAndBorrow') },
 ]
 
 export default function ActivityLayout() {
@@ -26,7 +27,7 @@ export default function ActivityLayout() {
             <p className="truncate text-sm text-gray-500">{current.description}</p>
           </div>
         </div>
-      <nav aria-label="Activity sections" className="flex max-w-full shrink-0 max-sm:w-full max-sm:[&>a]:flex-1 max-sm:[&>a]:justify-center gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1">
+      <nav aria-label={tx('activity:activitySections')} className="flex max-w-full shrink-0 max-sm:w-full max-sm:[&>a]:flex-1 max-sm:[&>a]:justify-center gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1">
         {sections.filter(section => (!section.systemAdminOnly || isSystemAdmin) && (!section.permission || can(section.permission))).map(section => (
           <NavLink key={section.to} to={section.to} end className={({ isActive }) => cn(
             'press inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',

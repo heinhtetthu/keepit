@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Inbox } from 'lucide-react'
 import TruncatedText from '@/components/ui/truncated-text'
@@ -79,12 +80,12 @@ export default function DataTable<T>({
             <tr className="border-b">
               {selectable && (
                 <th className="w-10 py-2.5 pl-4 pr-1">
-                  <input type="checkbox" className="h-4 w-4 cursor-pointer align-middle accent-primary" checked={all} aria-label="Select all on this page"
+                  <input type="checkbox" className="h-4 w-4 cursor-pointer align-middle accent-primary" checked={all} aria-label={tx('common:selectAllOnThisPage')}
                     ref={(el) => { if (el) el.indeterminate = some && !all }} onChange={() => onSelectedChange?.(all ? sel.filter((x) => !ids.includes(x)) : [...new Set([...sel, ...ids])])} />
                 </th>
               )}
               {cols.map((c) => <HeaderCell key={c.id} col={c} sort={sort} order={order} onSort={onSort} />)}
-              {actions && <th className="w-12 px-2 py-2.5"><span className="sr-only">Actions</span></th>}
+              {actions && <th className="w-12 px-2 py-2.5"><span className="sr-only">{tx('common:actions2')}</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -102,7 +103,7 @@ export default function DataTable<T>({
                   className={cn('group transition-colors hover:bg-gray-50', onRowClick && 'cursor-pointer', isSel && 'bg-primary/5 hover:bg-primary/10', rowClassName?.(row))}>
                   {selectable && (
                     <td className={cn(pad, 'pl-4 pr-1')} onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" className="h-4 w-4 cursor-pointer accent-primary" checked={isSel} onChange={() => toggle(id)} aria-label="Select row" />
+                      <input type="checkbox" className="h-4 w-4 cursor-pointer accent-primary" checked={isSel} onChange={() => toggle(id)} aria-label={tx('table:selectRow')} />
                     </td>
                   )}
                   {cols.map((c) => (
@@ -133,7 +134,7 @@ function HeaderCell<T>({ col, sort, order, onSort }: { col: Column<T>; sort?: st
   )
 }
 
-export function EmptyRows({ title = 'Nothing to show', hint = 'Try another tab or clear the filters.', icon }: { title?: string; hint?: ReactNode; icon?: ReactNode }) {
+export function EmptyRows({ title = tx('table:nothingToShow'), hint = tx('common:tryAnotherTabOrClearThe'), icon }: { title?: string; hint?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="sticky left-0 flex max-w-[calc(100vw-2.5rem)] flex-col items-center gap-2 px-4 py-12 text-center sm:max-w-none">
       <span className="text-gray-300">{icon ?? <Inbox className="h-9 w-9" />}</span>

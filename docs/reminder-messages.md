@@ -14,6 +14,9 @@ default. New types receive defaults automatically; no schema migration is
 needed. Settings use the existing `record_types.reminder_config` JSON object
 and preserve its other keys.
 
+The generated default is written in the workspace language (Settings > General).
+Messages people wrote are sent as written, whatever the language.
+
 ## Dynamic values
 
 Core variables are `{record_name}`, `{record_type}`, `{record_id}`,

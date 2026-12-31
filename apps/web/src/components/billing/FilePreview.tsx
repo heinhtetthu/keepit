@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { Download, FileText, Loader2 } from 'lucide-react'
 import { errorMessage } from '@workspace/core'
@@ -33,7 +34,7 @@ export default function FilePreview({ target, onClose }: { target: PreviewTarget
   }
   return (
     <Modal size="lg" title={target.title} subtitle={target.subtitle} onClose={onClose}
-      footer={<><Button variant="outline" onClick={onClose}>Close</Button><Button onClick={download} disabled={!file}><Download className="mr-1.5 h-4 w-4" />Download</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>{tx('common:close')}</Button><Button onClick={download} disabled={!file}><Download className="mr-1.5 h-4 w-4" />{tx('common:download')}</Button></>}>
       <div className="flex min-h-[18rem] items-center justify-center rounded-xl border bg-gray-50 p-3">
         {error ? <p className="flex items-center gap-2 text-sm text-red-600"><FileText className="h-4 w-4" />{error}</p>
           : !file ? <Loader2 className="h-6 w-6 animate-spin text-gray-400" />

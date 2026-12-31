@@ -1,4 +1,5 @@
 from datetime import datetime, timezone, timedelta
+from html import escape
 
 from sqlalchemy import select, func, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,7 @@ from app.models.delivery import ReminderDelivery
 from app.services.date_query import dated_records
 from app.services.reminder_template import render_message, append_notice, render, sample_context, saved_template
 from app.services.record_type import get_record_type
+from app.services.texts import N_, tr, workspace_language
 
 async def _zone(db):
     from app.services.clock import workspace_zone
@@ -248,13 +250,10 @@ async def send_test_message(db: AsyncSession, recipient_id: int) -> dict:
     active_bots = [b for b in recipient.bots if b.active]
     if not active_bots:
         return {"success": False, "error": "No active bot assigned to this recipient", "recipient": recipient.display_name}
+    lang = await workspace_language(db)
     errors: list[str] = []
     for bot in active_bots:
-        message = (
-            "✅ <b>Test message</b>\n\n"
-            "Your Telegram notifications are working.\n"
-            f"Sent via bot: {bot.name}."
-        )
+        message = tr(lang, "✅ <b>Test message</b>\n\nYour Telegram notifications are working.\nSent via bot: {bot}.", bot=escape(bot.name))
         ok, error = await notification_service.send("telegram", recipient.telegram_chat_id, message, bot.bot_token)
         if not ok:
             errors.append(f"{bot.name}: {error or 'failed'}")
@@ -402,6 +401,7 @@ async def _retry_failed(db: AsyncSession, recipients_by_id: dict) -> dict:
     # record/rule, so failure retries carry full content.
     if not failed_logs:
         return {"retried_sent": 0, "gave_up": 0}
+    lang = await workspace_language(db)
     rules = {r.id: r for r in (await db.execute(
         select(ReminderRule).where(ReminderRule.id.in_({x.reminder_rule_id for x in failed_logs}))
         .options(selectinload(ReminderRule.record_type).selectinload(RecordType.fields).selectinload(RecordField.options)))).scalars()}
@@ -444,7 +444,7 @@ async def _retry_failed(db: AsyncSession, recipients_by_id: dict) -> dict:
             continue
         days_remaining = (renewal_date - today).days
 
-        message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule)
+        message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule, lang)
         await enqueue_delivery(db, log, recipient, message)
         await db.flush()
 
@@ -456,6 +456,7 @@ async def process_due_reminders(db: AsyncSession) -> dict:
     if not (await db.execute(text("SELECT pg_try_advisory_xact_lock(73492101, coalesce(nullif(current_setting('app.workspace_id', true), '')::int, 0))"))).scalar():
         return {"sent": 0, "failed": 0, "skipped": 0}
     today = await app_today(db)
+    lang = await workspace_language(db)
 
     rules = (await db.execute(
         select(ReminderRule).where(ReminderRule.active == True)
@@ -565,12 +566,13 @@ async def process_due_reminders(db: AsyncSession) -> dict:
 
                 scheduled_date = datetime.combine(intended_date, datetime.min.time(), tzinfo=timezone.utc)
 
-                message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule)
+                message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule, lang)
                 if has_auto_field and not (rule.template or saved_template(record_type)):  # custom templates stay as written
-                    message = append_notice(message, "\n\n<b>Auto-renew is OFF.</b> Renew it manually or turn auto-renew on.")
+                    message = append_notice(message, "\n\n" + tr(lang, "<b>Auto-renew is OFF.</b> Renew it manually or turn auto-renew on."))
                 if overdue_days > 0:
-                    sent_ = "day" if overdue_days == 1 else "days"
-                    message = append_notice(message, f"\n\n<i>Note: scheduled for {intended_date.isoformat()}, sent {overdue_days} {sent_} later (catch-up). Days remaining is current.</i>")
+                    late = N_("<i>Note: scheduled for {day}, sent {days} day later (catch-up). Days remaining is current.</i>") if overdue_days == 1 \
+                        else N_("<i>Note: scheduled for {day}, sent {days} days later (catch-up). Days remaining is current.</i>")
+                    message = append_notice(message, "\n\n" + tr(lang, late, day=intended_date.isoformat(), days=overdue_days))
 
                 for recipient in rule_recipients:
                     if (record.id, recipient.id, scheduled_date) in logged:
@@ -668,7 +670,7 @@ async def process_due_reminders(db: AsyncSession) -> dict:
                 scheduled_date = datetime.combine(intended_date, datetime.min.time(), tzinfo=timezone.utc)
 
 
-                message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule)
+                message = render_message(record_type, record, str(renewal_date), days_remaining, today, rule, lang)
 
                 for recipient in rule_recipients:
                     if (record.id, recipient.id, scheduled_date) in logged:

@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useNavigate } from 'react-router-dom'
 import { Clock3, Trash2, FileText, LayoutGrid } from 'lucide-react'
 import Popover from '@/components/ui/popover'
@@ -13,28 +14,28 @@ export default function RecentDropdown() {
   return (
     <Popover
       align="right"
-      title="Recently viewed"
+      title={tx('nav:recentlyViewed')}
       panelClassName="w-[calc(100vw-2rem)] max-w-sm max-h-[min(28rem,calc(100vh-7rem))] overflow-y-auto p-1.5"
       trigger={
-        <Button variant="ghost" size="icon" className="h-9 w-9 text-gray-500" title="Recently viewed" aria-label="Recently viewed">
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-gray-500" title={tx('nav:recentlyViewed')} aria-label={tx('nav:recentlyViewed')}>
           <Clock3 className="h-[18px] w-[18px]" />
         </Button>
       }
     >
       {(close) => (recent.length === 0 ? (
         <p className="px-3 py-6 text-center text-xs text-gray-400 leading-relaxed">
-          Nothing visited yet.<br />Records and pages you open appear here for one-click access.
+          {tx('nav:nothingVisitedYet')}<br />{tx('nav:recordsAndPagesYouOpenAppear')}
         </p>
       ) : (
         <>
           <div className="flex items-center justify-between px-2.5 pt-1 pb-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 max-sm:sr-only">Recently viewed</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 max-sm:sr-only">{tx('nav:recentlyViewed')}</p>
             <button
               className="text-[11px] text-gray-400 max-sm:ml-auto max-sm:text-xs hover:text-red-600 inline-flex items-center gap-1 px-1"
               onClick={() => clearRecent()}
-              title="Clear the list"
+              title={tx('nav:clearTheList')}
             >
-              <Trash2 className="h-3 w-3" /> Clear
+              <Trash2 className="h-3 w-3" />{' '}{tx('common:clear')}
             </button>
           </div>
           <div className="space-y-0.5">
@@ -69,8 +70,8 @@ export default function RecentDropdown() {
                 </button>
                 <button
                   className="p-1.5 rounded text-gray-300 opacity-0 group-hover:opacity-100 max-sm:p-2.5 max-sm:text-gray-400 max-sm:opacity-100 transition-opacity hover:text-red-600 hover:bg-red-50 shrink-0"
-                  title="Remove from recent"
-                  aria-label={`Remove ${item.label} from recently viewed`}
+                  title={tx('nav:removeFromRecent')}
+                  aria-label={tx('nav:removeLabelFromRecentlyViewed', { label: item.label })}
                   onClick={() => removeRecent(item.url)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />

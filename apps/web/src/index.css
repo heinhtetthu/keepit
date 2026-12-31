@@ -1,3 +1,14 @@
+/* Burmese letters, for the Burmese interface and for Burmese typed anywhere in the English one.
+   Downloaded only when a page shows some. Its strokes look heavier than Inter's, so the
+   medium and bold weights use one step lighter; naming every weight also stops the browser
+   from thickening letters itself. */
+@font-face { font-family: 'Keepit Myanmar'; font-weight: 100 400; font-display: swap; unicode-range: U+1000-109F, U+200B-200D, U+25CC, U+A92E, U+A9E0-A9FE, U+AA60-AA7F;
+  src: url('@fontsource/noto-sans-myanmar/files/noto-sans-myanmar-myanmar-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Keepit Myanmar'; font-weight: 500 600; font-display: swap; unicode-range: U+1000-109F, U+200B-200D, U+25CC, U+A92E, U+A9E0-A9FE, U+AA60-AA7F;
+  src: url('@fontsource/noto-sans-myanmar/files/noto-sans-myanmar-myanmar-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Keepit Myanmar'; font-weight: 700 900; font-display: swap; unicode-range: U+1000-109F, U+200B-200D, U+25CC, U+A92E, U+A9E0-A9FE, U+AA60-AA7F;
+  src: url('@fontsource/noto-sans-myanmar/files/noto-sans-myanmar-myanmar-600-normal.woff2') format('woff2'); }
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -61,7 +72,21 @@
   }
 }
 
+/* Burmese: room for the marks above and below each letter, and no letter spacing, slanting
+   or capitals (they break or bend the letters). Tailwind's sizes read these variables. */
 @layer base {
+  html:lang(my) {
+    line-height: 1.75;
+    font-synthesis: none;
+    --line-xs: 1.25rem; --line-sm: 1.5rem; --line-base: 1.75rem; --line-lg: 2rem; --line-xl: 2.125rem;
+    --line-2xl: 2.5rem; --line-3xl: 3rem; --line-4xl: 3.625rem; --line-5xl: 1.6; --line-6xl: 1.6;
+    --leading-display: 1.6; --leading-tight: 1.6; --leading-snug: 1.65; --leading-normal: 1.75; --leading-relaxed: 1.85;
+    --tracking: 0;
+  }
+}
+
+@layer base {
+  :where(.truncate) { min-width: 0; } /* so it still shrinks in a flex row (see the end of this file) */
   * { @apply border-border; }
   /* Date and time fields: value on the left, calendar icon pinned to the far right
      (WebKit otherwise lets the icon follow the text, leaving it mid-field). */
@@ -127,4 +152,15 @@
   textarea {
     font-size: 16px !important;
   }
+}
+
+/* After Tailwind's own classes, so it wins over `uppercase` and `italic`. */
+html:lang(my) .uppercase:not(input) { text-transform: none; }
+html:lang(my) .italic { font-style: normal; }
+/* 11px is too small to tell Burmese letters apart. */
+html:lang(my) :is(.text-\[10\.5px\], .text-\[11px\]) { font-size: 0.75rem; }
+/* Text cut with "…" is cut at the side only: Burmese names are taller than an English line,
+   and hiding what sticks out would shave their marks off. */
+@supports (overflow: clip visible) {
+  .truncate { overflow: clip visible; }
 }

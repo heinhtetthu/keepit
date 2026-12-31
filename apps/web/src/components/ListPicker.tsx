@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -41,7 +42,7 @@ export default function ListPicker({ kind, value, onChange, placeholder, noun, f
   const what = noun ?? 'value'
   const options = useMemo(() => {
     const list = (filter ? items.filter(filter) : items).map((i) => ({ value: i.path, label: i.path }))
-    return value && !list.some((o) => o.value === value) ? [{ value, label: value, sublabel: 'not in the list' }, ...list] : list
+    return value && !list.some((o) => o.value === value) ? [{ value, label: value, sublabel: tx('table:notInTheList') }, ...list] : list
   }, [items, filter, value])
 
   const pick = async (v: string | null, custom?: boolean) => {
@@ -49,18 +50,18 @@ export default function ListPicker({ kind, value, onChange, placeholder, noun, f
     try {
       const { path } = await core.reference.add(kind, v, newMeta)
       await qc.invalidateQueries({ queryKey: keys.reference })
-      toast.success(`“${path}” added to the list`)
+      toast.success(tx('table:pathAddedToTheList', { path }))
       onChange(path)
     } catch (e) { toast.error(errorMessage(e)) }
   }
 
   return (
-    <Combobox className={className} value={value || null} onChange={pick} options={options} placeholder={placeholder ?? `Choose a ${what}`}
-      searchPlaceholder={canManage ? `Search or add a ${what}…` : `Search ${what}s…`}
+    <Combobox className={className} value={value || null} onChange={pick} options={options} placeholder={placeholder ?? tx('table:chooseAWhat', { what })}
+      searchPlaceholder={canManage ? tx('table:searchOrAddAWhat', { what }) : tx('table:searchWhatS', { what })}
       allowCustom={canManage}
-      customLabel={(t) => <span className="inline-flex items-center gap-1.5 text-primary"><Plus className="h-3.5 w-3.5" />Add “{t}” to the list</span>}
-      emptyText={items.length ? 'No matches' : `The ${what} list is empty`}
-      footer={canManage ? <Link to={listSettingsPath(kind)} className="inline-flex items-center gap-1 hover:text-primary"><Settings2 className="h-3.5 w-3.5" />Manage this list</Link>
-        : !items.length ? 'Ask an administrator to add values in Settings.' : undefined} />
+      customLabel={(t) => <span className="inline-flex items-center gap-1.5 text-primary"><Plus className="h-3.5 w-3.5" />{tx('table:addValueToTheList', { value: t })}</span>}
+      emptyText={items.length ? tx('common:noMatches2') : tx('table:theWhatListIsEmpty', { what })}
+      footer={canManage ? <Link to={listSettingsPath(kind)} className="inline-flex items-center gap-1 hover:text-primary"><Settings2 className="h-3.5 w-3.5" />{tx('table:manageThisList')}</Link>
+        : !items.length ? tx('table:askAdminToAddValues') : undefined} />
   )
 }

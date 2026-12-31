@@ -32,6 +32,16 @@ const vars = (mode) => {
   return out
 }
 
+// Line heights and letter spacing come from variables so a language can change them in one
+// place (index.css): Burmese stands about 1.5x its font size, taller than Latin.
+const LINE = { xs: ['0.75rem', '1rem'], sm: ['0.875rem', '1.25rem'], base: ['1rem', '1.5rem'], lg: ['1.125rem', '1.75rem'], xl: ['1.25rem', '1.75rem'],
+  '2xl': ['1.5rem', '2rem'], '3xl': ['1.875rem', '2.25rem'], '4xl': ['2.25rem', '2.5rem'], '5xl': ['3rem', '1'], '6xl': ['3.75rem', '1'] }
+const fontSize = Object.fromEntries(Object.entries(LINE).map(([k, [size, line]]) => [k, [size, { lineHeight: `var(--line-${k}, ${line})` }]]))
+const LEADING = { display: 1.1, tight: 1.25, snug: 1.375, normal: 1.5, relaxed: 1.625 }
+const lineHeight = Object.fromEntries(Object.entries(LEADING).map(([k, v]) => [k, `var(--leading-${k}, ${v})`]))
+const TRACKING = { tighter: '-0.05em', tight: '-0.025em', wide: '0.025em', caps: '0.08em', wider: '0.05em', widest: '0.1em' }
+const letterSpacing = Object.fromEntries(Object.entries(TRACKING).map(([k, v]) => [k, `var(--tracking, ${v})`]))
+
 const themed = Object.fromEntries(Object.keys(palettes).map((name) => [name,
   Object.fromEntries(SHADES.map((s) => [s, `rgb(var(--c-${name}-${s}) / <alpha-value>)`]))]))
 
@@ -58,8 +68,11 @@ export default {
         card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
         sidebar: { DEFAULT: 'hsl(var(--sidebar))', foreground: 'hsl(var(--sidebar-foreground))', muted: 'hsl(var(--sidebar-muted))', hover: 'hsl(var(--sidebar-hover))', border: 'hsl(var(--sidebar-border))' },
       },
+      fontSize, lineHeight, letterSpacing,
       fontFamily: {
-        sans: ['Inter Variable', 'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        // Keepit Myanmar (index.css) only has Burmese letters; everything else stays Inter.
+        sans: ['Inter Variable', 'Inter', 'Keepit Myanmar', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'Keepit Myanmar', 'monospace'],
       },
       borderRadius: { xl: 'calc(var(--radius) + 4px)', lg: 'var(--radius)', md: 'calc(var(--radius) - 2px)', sm: 'calc(var(--radius) - 4px)' },
       boxShadow: {

@@ -19,5 +19,6 @@
 | Export all data, close a workspace | [your-data.md](your-data.md) |
 | Backups and local operations | [backups.md](backups.md), [local-operations.md](local-operations.md) |
 | API, backend, frontend, database | [api.md](api.md), [backend.md](backend.md), [frontend.md](frontend.md), [database.md](database.md) |
+| Languages, translation and Burmese text | [translation.md](translation.md) |
 | Development and load testing | [development.md](development.md), [load-testing.md](load-testing.md) |
 | Migrating data from Renewly / AssetWise | [data-migration-notes.md](data-migration-notes.md) |

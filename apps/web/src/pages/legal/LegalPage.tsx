@@ -5,6 +5,7 @@ import { ArrowLeft, Check, FileText, Printer, ShieldCheck } from 'lucide-react'
 import api from '@/lib/api'
 import { BrandLogo, PRODUCT_NAME } from '@/lib/branding'
 import { cn } from '@/lib/utils'
+import { useEnglishPage } from '@/i18n/useEnglishPage'
 import { scrollToSection, useActiveSection, usePlans } from '@/components/landing/hooks'
 import { LEGAL_UPDATED, privacyPolicy, termsOfService, type Block, type LegalFacts } from './content'
 
@@ -27,6 +28,7 @@ function Blocks({ blocks }: { blocks: Block[] }) {
 
 /** /terms and /privacy: readable signed in or out, linked from sign-up, the footer and Settings. */
 export default function LegalPage({ doc }: { doc: keyof typeof DOCS }) {
+  useEnglishPage()
   const { data: server } = useQuery<Omit<LegalFacts, 'grace_days'>>({ queryKey: ['legal'], queryFn: async () => (await api.get('/legal')).data, staleTime: 60 * 60_000 })
   const { data: plans } = usePlans()
   const facts: LegalFacts = { product: server?.product ?? PRODUCT_NAME, entity: server?.entity ?? null, contact_email: server?.contact_email ?? null, jurisdiction: server?.jurisdiction ?? null, grace_days: plans?.grace_days ?? 7 }

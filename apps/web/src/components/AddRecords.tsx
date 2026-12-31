@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ClipboardPaste, Copy, FileText, Plus, UsersRound, X } from 'lucide-react'
@@ -16,6 +18,9 @@ import { holderIds, useHolders, type Holder } from '@/lib/holders'
 import type { RecordField, RecordType } from '../types'
 import DynamicForm, { RecordFieldInput, emptyFormValues, isEmptyValue, useCurrencyPrefill } from './DynamicForm'
 
+/** How the server names a seat nobody holds; part of the record's name, so never translated. */
+const NO_HOLDER = 'Unassigned'
+
 const MAX = 200
 
 /** One form, unless the type has bulk add on (Record types) and a holder field: then it first asks one record or several. */
@@ -24,11 +29,11 @@ export default function AddRecords({ recordType, onClose, onSaved }: { recordTyp
   if (mode === 'one') return <DynamicForm recordType={recordType} onClose={onClose} onSaved={onSaved} />
   if (mode === 'many') return <BulkRecords recordType={recordType} onBack={() => setMode('ask')} onClose={onClose} onSaved={onSaved} />
   const choices = [
-    { id: 'one' as const, icon: <FileText className="h-5 w-5" />, title: 'One record', text: 'A single licence, seat or subscription for one person.' },
-    { id: 'many' as const, icon: <Copy className="h-5 w-5" />, title: 'Several at once', text: 'Fill in the shared details once, then choose who gets each one. Good for a batch of licences.' },
+    { id: 'one' as const, icon: <FileText className="h-5 w-5" />, title: tx('records:oneRecord'), text: tx('records:aSingleLicenceSeatOrSubscription') },
+    { id: 'many' as const, icon: <Copy className="h-5 w-5" />, title: tx('records:severalAtOnce'), text: tx('records:fillInTheSharedDetailsOnce') },
   ]
   return (
-    <Modal title={`Add to ${recordType.name}`} subtitle="How many are you adding?" onClose={onClose}>
+    <Modal title={tx('records:addToName', { name: recordType.name })} subtitle={tx('records:howManyAreYouAdding')} onClose={onClose}>
       <div className="grid gap-3 sm:grid-cols-2">
         {choices.map((c) => (
           <button key={c.id} type="button" onClick={() => setMode(c.id)}
@@ -88,9 +93,9 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
 
   const toStep2 = () => {
     const bad: Record<string, string> = {}
-    for (const f of shared) if (f.required && isEmptyValue(values[f.slug]) && !(seats && f.id === sf.businessUnit?.id)) bad[f.slug] = `${f.name} is required`
-    if (!seats && !baseName.trim()) bad.__name = 'Name is required'
-    if (!countOk) bad.__count = `Enter a number from 1 to ${MAX}`
+    for (const f of shared) if (f.required && isEmptyValue(values[f.slug]) && !(seats && f.id === sf.businessUnit?.id)) bad[f.slug] = tx('records:nameIsRequiredField', { name: f.name })
+    if (!seats && !baseName.trim()) bad.__name = tx('records:nameIsRequired')
+    if (!countOk) bad.__count = tx('records:enterANumber', { max: MAX })
     setErrors(bad)
     if (Object.keys(bad).length) return
     // Keep what was already paired when coming back to change the details.
@@ -106,7 +111,7 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
     const put = (r: Row, { extra, who, holder }: Pasted): Row => ({ ...r, who, holder, values: extra && textField ? { ...r.values, [textField.slug]: extra } : r.values })
     const next = rows.map((r) => (!r.who && !r.holder && queue.length ? put(r, queue.shift()!) : r))
     const room = MAX - next.length
-    if (queue.length > room) toast.error(`Up to ${MAX} records at a time: ${queue.length - room} left out`)
+    if (queue.length > room) toast.error(tx('records:upToMAXRecordsAtA', { MAX, count: queue.length - room }))
     setRows([...next, ...queue.slice(0, room).map((p) => put(blank(), p))])
     setTool(null)
   }
@@ -122,7 +127,7 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
     }),
     onSuccess: (d) => {
       for (const k of ['records', 'record', 'records-summary', 'record-assignments', 'employee-overview', 'employee-holdings', 'shared-accounts', 'shared-account', 'typed-holders', 'free-licenses', 'seat-options', 'dashboard']) void qc.invalidateQueries({ queryKey: [k] })
-      toast.success(`${d.created} record${d.created === 1 ? '' : 's'} added to ${recordType.name}`)
+      toast.success(tx('records:countRecordsAddedToName', { count: d.created, name: recordType.name }))
       onSaved?.()
       onClose()
     },
@@ -130,7 +135,7 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
   })
   const create = () => {
     setError('')
-    const gap = perRow.flatMap((f) => (f.required ? rows.map((r, i) => (isEmptyValue(r.values[f.slug]) && !(seats && f.id === sf.businessUnit?.id && r.who) ? `Row ${i + 1}: ${f.name} is required` : null)) : [])).find(Boolean)
+    const gap = perRow.flatMap((f) => (f.required ? rows.map((r, i) => (isEmptyValue(r.values[f.slug]) && !(seats && f.id === sf.businessUnit?.id && r.who) ? tx('records:rowValueNameIsRequired', { value: i + 1, name: f.name }) : null)) : [])).find(Boolean)
     if (gap) { setError(gap); return }
     save.mutate()
   }
@@ -140,32 +145,32 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
 
   if (step === 1) {
     return (
-      <Modal size="lg" title={`Add several to ${recordType.name}`} subtitle="Step 1 of 2: what they have in common" onClose={onClose} footer={<>
-        <Button variant="ghost" className="mr-auto" onClick={onBack}><ArrowLeft className="h-4 w-4" />Back</Button>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={toStep2}>{seats ? 'Next: who gets them' : 'Next: each record'}<ArrowRight className="h-4 w-4" /></Button>
+      <Modal size="lg" title={tx('records:addSeveralToName', { name: recordType.name })} subtitle={tx('records:step1Of2WhatThey')} onClose={onClose} footer={<>
+        <Button variant="ghost" className="mr-auto" onClick={onBack}><ArrowLeft className="h-4 w-4" />{tx('common:back')}</Button>
+        <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+        <Button onClick={toStep2}>{seats ? tx('records:nextWhoGetsThem') : tx('records:nextEachRecord')}<ArrowRight className="h-4 w-4" /></Button>
       </>}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); toStep2() }}>
           <div className="grid gap-4 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
-            <Field label="How many?" required hint={errors.__count ? undefined : seats ? 'You can add or remove some in the next step' : undefined}>
+            <Field label={tx('records:howMany')} required hint={errors.__count ? undefined : seats ? tx('records:youCanAddOrRemoveSome') : undefined}>
               <Input autoFocus type="number" min={1} max={MAX} value={count} onChange={(e) => setCount(e.target.value)} />
               {errors.__count && <span className="block text-xs text-red-600">{errors.__count}</span>}
             </Field>
-            <Field label="Status"><Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="pending">Pending</option><option value="expired">Expired</option></Select></Field>
-            {!seats && <Field label="Name" required className="sm:col-span-2" hint="Records are called this, then #2, #3 and so on, unless you name them in the next step">
+            <Field label={tx('common:status')}><Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="active">{tx('common:active')}</option><option value="inactive">{tx('common:inactive')}</option><option value="pending">{tx('records:pending')}</option><option value="expired">{tx('common:expired')}</option></Select></Field>
+            {!seats && <Field label={tx('common:name')} required className="sm:col-span-2" hint={tx('records:recordsAreCalledThisThen2')}>
               <Input value={baseName} onChange={(e) => setBaseName(e.target.value)} />{errors.__name && <span className="block text-xs text-red-600">{errors.__name}</span>}</Field>}
           </div>
-          <p className="text-xs text-gray-500">Fill in what is the same for all of them. Switch a field to <b>Different for each</b> to fill it in per {seats ? 'person' : 'record'} next.</p>
+          <p className="text-xs text-gray-500">{seats ? <Rich k="records:fillInWhatIsTheSame" c={{ b: <b /> }} /> : <Rich k="records:fillInWhatIsTheSame2" c={{ b: <b /> }} />}</p>
           <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             {fields.map((f) => {
               const varies = each.has(f.slug)
               return (
                 <div key={f.id} className={cn('min-w-0', f.field_type === 'long_text' && 'sm:col-span-2')}>
-                  {varies ? <div className="space-y-1"><p className="text-sm font-medium">{f.name}</p><p className="flex h-10 items-center rounded-lg border border-dashed px-3 text-sm text-gray-400">Filled in per {seats ? 'person' : 'record'}</p></div>
+                  {varies ? <div className="space-y-1"><p className="text-sm font-medium">{f.name}</p><p className="flex h-10 items-center rounded-lg border border-dashed px-3 text-sm text-gray-400">{seats ? tx('records:filledInPerPerson') : tx('records:filledInPerRecord')}</p></div>
                     : <RecordFieldInput field={f} value={values[f.slug]} error={errors[f.slug]} onChange={(v) => setValues((x) => ({ ...x, [f.slug]: v }))} holders={holders} businessUnits={businessUnits} />}
                   <button type="button" onClick={() => setEach((s) => { const x = new Set(s); if (varies) x.delete(f.slug); else x.add(f.slug); return x })}
-                    className="mt-1 text-xs text-primary hover:underline">{varies ? 'Use the same for all' : 'Different for each'}</button>
-                  {seats && f.id === sf.businessUnit?.id && !varies && <p className="text-xs text-gray-500">Someone with exactly one unit gets their own.</p>}
+                    className="mt-1 text-xs text-primary hover:underline">{varies ? tx('records:useTheSameForAll') : tx('records:differentForEach')}</button>
+                  {seats && f.id === sf.businessUnit?.id && !varies && <p className="text-xs text-gray-500">{tx('records:someoneWithExactlyOneUnitGets')}</p>}
                 </div>
               )
             })}
@@ -177,18 +182,18 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
   }
 
   return (
-    <Modal size="xl" title={`Add several to ${recordType.name}`} subtitle={seats ? 'Step 2 of 2: who gets each one' : 'Step 2 of 2: each record'} onClose={onClose} footer={<>
-      <Button variant="ghost" className="mr-auto" onClick={() => { setCount(String(rows.length)); setStep(1) }}><ArrowLeft className="h-4 w-4" />Back</Button>
-      <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!rows.length} loading={save.isPending} onClick={create}>Create {rows.length} record{rows.length === 1 ? '' : 's'}</Button>
+    <Modal size="xl" title={tx('records:addSeveralToName', { name: recordType.name })} subtitle={seats ? tx('records:step2Of2WhoGets') : tx('records:step2Of2EachRecord')} onClose={onClose} footer={<>
+      <Button variant="ghost" className="mr-auto" onClick={() => { setCount(String(rows.length)); setStep(1) }}><ArrowLeft className="h-4 w-4" />{tx('common:back')}</Button>
+      <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+      <Button disabled={!rows.length} loading={save.isPending} onClick={create}>{tx('records:createCountRecords', { count: rows.length })}</Button>
     </>}>
       <div className="space-y-4">
-        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error} Nothing was saved.</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{tx('records:errorNothingWasSaved', { error })}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto text-sm text-gray-600">{seats ? <><b className="text-gray-900">{assigned}</b> assigned, <b className="text-gray-900">{rows.length - assigned}</b> unassigned</> : `${rows.length} records`}{productLabel && ` · ${productLabel}`}</p>
-          {seats && <Button size="sm" variant="outline" onClick={() => setTool(tool === 'people' ? null : 'people')}><UsersRound className="h-4 w-4" />Choose people</Button>}
-          {seats && <Button size="sm" variant="outline" onClick={() => setTool(tool === 'paste' ? null : 'paste')}><ClipboardPaste className="h-4 w-4" />Paste a list</Button>}
-          <Button size="sm" variant="outline" disabled={rows.length >= MAX} onClick={() => setRows([...rows, blank()])}><Plus className="h-4 w-4" />Add row</Button>
+          <p className="mr-auto text-sm text-gray-600">{seats ? <><Rich k="records:assignedAssignedCountUnassigned" v={{ assigned, count: rows.length - assigned }} c={{ b: <b className="text-gray-900" /> }} /></> : tx('records:countRecords', { count: rows.length })}{productLabel && ` · ${productLabel}`}</p>
+          {seats && <Button size="sm" variant="outline" onClick={() => setTool(tool === 'people' ? null : 'people')}><UsersRound className="h-4 w-4" />{tx('records:choosePeople')}</Button>}
+          {seats && <Button size="sm" variant="outline" onClick={() => setTool(tool === 'paste' ? null : 'paste')}><ClipboardPaste className="h-4 w-4" />{tx('records:pasteAList')}</Button>}
+          <Button size="sm" variant="outline" disabled={rows.length >= MAX} onClick={() => setRows([...rows, blank()])}><Plus className="h-4 w-4" />{tx('records:addRow')}</Button>
         </div>
         {tool === 'people' && <PickPeople holders={holders} taken={new Set(rows.map((r) => r.who))} onPick={(keys) => place(keys.map((who) => ({ who, holder: null })))} />}
         {tool === 'paste' && <PastePeople holders={holders} column={textField?.name} onPick={place} />}
@@ -201,15 +206,15 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
                   {seats ? (
                     <div className="min-w-0">
-                      <Combobox options={people} value={r.who ?? r.holder} allowCustom placeholder="Unassigned" searchPlaceholder="Search name, email or unit"
-                        customLabel={(t) => <>Use “{t}” <span className="text-gray-400">(not in either list)</span></>}
+                      <Combobox options={people} value={r.who ?? r.holder} allowCustom placeholder={tx('records:unassigned')} searchPlaceholder={tx('records:searchNameEmailOrUnit')}
+                        customLabel={(t) => <><Rich k="records:useValueNotInEitherList" v={{ value: t }} c={{ s: <span className="text-gray-400" /> }} /></>}
                         onChange={(v, custom) => setRow(r.key, custom ? { who: null, holder: v } : { who: v, holder: null })} />
                       <p className="mt-1 truncate text-xs text-gray-400">
-                        {r.who && twice.has(r.who) ? <span className="text-amber-700">On this list more than once</span> : `${productLabel ?? recordType.name} - ${holder ?? 'Unassigned'}`}
-                        {holder && <button type="button" className="ml-2 text-primary hover:underline" onClick={() => setRow(r.key, { who: null, holder: null })}>Clear</button>}
+                        {r.who && twice.has(r.who) ? <span className="text-amber-700">{tx('records:onThisListMoreThanOnce')}</span> : `${productLabel ?? recordType.name} - ${holder ?? NO_HOLDER}`}
+                        {holder && <button type="button" className="ml-2 text-primary hover:underline" onClick={() => setRow(r.key, { who: null, holder: null })}>{tx('common:clear')}</button>}
                       </p>
                     </div>
-                  ) : <Input aria-label={`Name of record ${i + 1}`} value={r.name} placeholder={i ? `${baseName.trim()} #${i + 1}` : baseName.trim()} onChange={(e) => setRow(r.key, { name: e.target.value })} />}
+                  ) : <Input aria-label={tx('records:nameOfRecordValue', { value: i + 1 })} value={r.name} placeholder={i ? `${baseName.trim()} #${i + 1}` : baseName.trim()} onChange={(e) => setRow(r.key, { name: e.target.value })} />}
                   {perRow.map((f) => (
                     <div key={f.id} className="min-w-0 space-y-1">
                       <p className="text-xs text-gray-500">{f.name}{f.required && <span className="text-red-500"> *</span>}</p>
@@ -217,11 +222,11 @@ function BulkRecords({ recordType, onBack, onClose, onSaved }: { recordType: Rec
                     </div>
                   ))}
                 </div>
-                <button type="button" aria-label={`Remove row ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))} className="press mt-1 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X className="h-4 w-4" /></button>
+                <button type="button" aria-label={tx('records:removeRowValue', { value: i + 1 })} onClick={() => setRows(rows.filter((x) => x.key !== r.key))} className="press mt-1 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X className="h-4 w-4" /></button>
               </li>
             )
           })}
-          {!rows.length && <li className="py-8 text-center text-sm text-gray-400">No rows left. Add one{seats && ' or choose people'}.</li>}
+          {!rows.length && <li className="py-8 text-center text-sm text-gray-400">{seats ? tx('records:noRowsLeftAddOneOr') : tx('records:noRowsLeftAddOne')}</li>}
         </ol>
       </div>
     </Modal>
@@ -240,21 +245,21 @@ function PickPeople({ holders, taken, onPick }: { holders: Holder[]; taken: Set<
   return (
     <div className="animate-pop-in space-y-3 rounded-xl border bg-gray-50 p-3">
       <div className="grid gap-2 sm:grid-cols-2">
-        <Input autoFocus aria-label="Search people" placeholder="Search name or email…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Select aria-label="Business unit" value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">All business units</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</Select>
+        <Input autoFocus aria-label={tx('records:searchPeople')} placeholder={tx('records:searchNameOrEmail')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Select aria-label={tx('common:businessUnit')} value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">{tx('records:allBusinessUnits')}</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</Select>
       </div>
       <ul className="grid max-h-56 gap-x-2 overflow-auto rounded-lg border bg-white p-1 sm:grid-cols-2">
         {shown.map((e) => (
           <li key={e.key}><label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-gray-50">
             <input type="checkbox" className="h-4 w-4 accent-primary" checked={ids.includes(e.key)} onChange={() => setIds((x) => (x.includes(e.key) ? x.filter((y) => y !== e.key) : [...x, e.key]))} />
-            <span className="min-w-0"><span className="block truncate text-gray-900">{e.name}</span><span className="block truncate text-xs text-gray-500">{[e.shared && 'Shared', e.email, e.business_units.join(', ')].filter(Boolean).join(' · ')}</span></span>
+            <span className="min-w-0"><span className="block truncate text-gray-900">{e.name}</span><span className="block truncate text-xs text-gray-500">{[e.shared && tx('common:shared'), e.email, e.business_units.join(', ')].filter(Boolean).join(' · ')}</span></span>
           </label></li>
         ))}
-        {!shown.length && <li className="px-3 py-6 text-center text-sm text-gray-400 sm:col-span-2">Nobody matches.</li>}
+        {!shown.length && <li className="px-3 py-6 text-center text-sm text-gray-400 sm:col-span-2">{tx('records:nobodyMatches')}</li>}
       </ul>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setIds(all ? ids.filter((id) => !shown.some((e) => e.key === id)) : [...new Set([...ids, ...shown.map((e) => e.key)])])}>{all ? 'Untick these' : `Tick all ${shown.length}`}</button>
-        <Button size="sm" disabled={!ids.length} onClick={() => onPick(ids)}>Add {ids.length || ''}</Button>
+        <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setIds(all ? ids.filter((id) => !shown.some((e) => e.key === id)) : [...new Set([...ids, ...shown.map((e) => e.key)])])}>{all ? tx('records:untickThese') : tx('records:tickAllCount', { count: shown.length })}</button>
+        <Button size="sm" disabled={!ids.length} onClick={() => onPick(ids)}>{tx('records:addCount', { count: ids.length || '' })}</Button>
       </div>
     </div>
   )
@@ -282,18 +287,18 @@ function PastePeople({ holders, column, onPick }: { holders: Holder[]; column?: 
   const ready = keep ? found.length : found.length - missing.length
   return (
     <div className="animate-pop-in space-y-3 rounded-xl border bg-gray-50 p-3">
-      <textarea autoFocus aria-label="Names or emails, one per line" value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder={`One name or email per line, for example copied from a spreadsheet${column ? `\nAdd a second column for ${column}: name, value` : ''}`}
+      <textarea autoFocus aria-label={tx('records:namesOrEmailsOnePerLine')} value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder={column ? tx('records:oneNameOrEmailPerLine', { column }) : tx('records:oneNameOrEmailPerLine2')}
         className="block w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-gray-900 shadow-soft placeholder:text-gray-400 focus-visible:border-primary focus-visible:shadow-glow focus-visible:outline-none" />
       {lines.length > 0 && (
         <div className="space-y-2 text-sm">
-          <p className="text-gray-600"><b className="text-gray-900">{found.length - missing.length}</b> of {found.length} matched{found.some((f) => f.who?.shared) && `, ${found.filter((f) => f.who?.shared).length} to a shared account`}</p>
+          <p className="text-gray-600">{(found.some((f) => f.who?.shared)) ? <Rich k="records:countOfCount2MatchedCount3To" v={{ count: found.length - missing.length, count2: found.length, count3: found.filter((f) => f.who?.shared).length }} c={{ b: <b className="text-gray-900" /> }} /> : <Rich k="records:countOfCount2Matched" v={{ count: found.length - missing.length, count2: found.length }} c={{ b: <b className="text-gray-900" /> }} />}</p>
           {missing.length > 0 && <>
-            <ul className="max-h-32 overflow-auto rounded-lg border bg-white px-3 py-1 text-xs text-gray-600">{missing.map((m) => <li key={m.line} className="py-1">{label(m)} <span className="text-amber-700">{m.many ? 'matches more than one holder' : 'is not in Employees or Shared accounts'}</span></li>)}</ul>
-            <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" className="h-4 w-4 accent-primary" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Add these as typed names anyway</label>
+            <ul className="max-h-32 overflow-auto rounded-lg border bg-white px-3 py-1 text-xs text-gray-600">{missing.map((m) => <li key={m.line} className="py-1">{label(m)} <span className="text-amber-700">{m.many ? tx('records:matchesMoreThanOneHolder') : tx('records:isNotInEmployeesOrShared')}</span></li>)}</ul>
+            <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" className="h-4 w-4 accent-primary" checked={keep} onChange={(e) => setKeep(e.target.checked)} />{tx('records:addTheseAsTypedNamesAnyway')}</label>
           </>}
         </div>
       )}
-      <div className="flex justify-end"><Button size="sm" disabled={!ready} onClick={() => onPick(found.filter((f) => f.who || keep).map((f) => ({ who: f.who?.key ?? null, holder: f.who ? null : label(f), extra: f.extra })))}>Add {ready || ''}</Button></div>
+      <div className="flex justify-end"><Button size="sm" disabled={!ready} onClick={() => onPick(found.filter((f) => f.who || keep).map((f) => ({ who: f.who?.key ?? null, holder: f.who ? null : label(f), extra: f.extra })))}>{tx('records:addReady', { ready: ready || '' })}</Button></div>
     </div>
   )
 }

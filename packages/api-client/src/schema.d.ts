@@ -4415,7 +4415,7 @@ export interface paths {
         get?: never;
         /**
          * Update My Preferences
-         * @description Your own light/dark choice; it follows you into every workspace you belong to.
+         * @description Your own light/dark choice and language; they follow you into every workspace you belong to.
          */
         put: operations["update_my_preferences_api_v1_users_me_preferences_put"];
         post?: never;
@@ -4876,6 +4876,11 @@ export interface components {
             app_name: string;
             /** Frontend Url */
             frontend_url?: string | null;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
             /**
              * Released
              * @default
@@ -5891,6 +5896,12 @@ export interface components {
         };
         /** ConfirmIn */
         ConfirmIn: {
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "my";
             /** Token */
             token: string;
         };
@@ -5978,6 +5989,11 @@ export interface components {
             is_platform_owner: boolean;
             /** Is Superuser */
             is_superuser: boolean;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
             /**
              * Must Change Password
              * @default false
@@ -7081,13 +7097,15 @@ export interface components {
             /** Until */
             until?: string | null;
         };
-        /** PreferencesIn */
+        /**
+         * PreferencesIn
+         * @description Only what is sent changes.
+         */
         PreferencesIn: {
-            /**
-             * Theme
-             * @enum {string}
-             */
-            theme: "light" | "dark" | "system";
+            /** Language */
+            language?: ("en" | "my") | null;
+            /** Theme */
+            theme?: ("light" | "dark" | "system") | null;
         };
         /** PriceIn */
         PriceIn: {
@@ -8043,6 +8061,8 @@ export interface components {
         SettingsUpdate: {
             /** App Name */
             app_name?: string | null;
+            /** Language */
+            language?: ("en" | "my") | null;
             /** Timezone */
             timezone?: string | null;
         };
@@ -8134,6 +8154,12 @@ export interface components {
              * Format: email
              */
             email: string;
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "my";
             /** Name */
             name: string;
             /** Password */

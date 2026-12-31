@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -49,28 +50,29 @@ const STYLES: { [k in ToastKind]: string } = {
 }
 
 export function Toaster() {
+  const { t } = useTranslation()
   const { toasts, dismiss } = useToastStore()
   useEffect(() => {}, [toasts])
 
   return (
     <div className="fixed bottom-20 right-4 left-4 sm:bottom-4 sm:left-auto z-[100] flex flex-col gap-2 items-stretch sm:items-end pointer-events-none">
-      {toasts.map((t) => {
-        const Icon = ICONS[t.kind]
+      {toasts.map((item) => {
+        const Icon = ICONS[item.kind]
         return (
           <div
-            key={t.id}
+            key={item.id}
             className={cn(
               'pointer-events-auto flex max-w-full animate-slide-in-right items-center gap-2.5 rounded-xl border px-3.5 py-3 shadow-pop sm:max-w-sm',
-              STYLES[t.kind],
+              STYLES[item.kind],
             )}
             role="status"
           >
             <Icon className="h-4.5 w-4.5 shrink-0 h-5 w-5" />
-            <span className="text-sm flex-1">{t.message}</span>
+            <span className="text-sm flex-1">{item.message}</span>
             <button
               className="shrink-0 rounded p-0.5 opacity-60 hover:opacity-100"
-              onClick={() => dismiss(t.id)}
-              aria-label="Dismiss"
+              onClick={() => dismiss(item.id)}
+              aria-label={t('dismiss')}
             >
               <X className="h-4 w-4" />
             </button>

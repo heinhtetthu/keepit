@@ -1,0 +1,4 @@
+{
+  "about": "Terms that stay in English in every language. scripts/check-locales.mjs fails when a translation drops one its English text contains. Matched as whole words, singular or plural, ignoring case.",
+  "keep": ["Asset", "License", "Warranty", "Serial number", "Workspace", "Dashboard", "Record type", "API", "MFA", "SSO", "Passkey", "Token", "Import", "Export", "PDF", "Excel", "CSV", "QR code", "Keepit", "Keepit Pro", "Telegram", "Microsoft"]
+}

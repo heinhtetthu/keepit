@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx, said } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Fingerprint, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react'
@@ -12,7 +14,7 @@ import { WorkspaceList } from '@/components/WorkspaceSwitcher'
 import type { Membership } from '@/lib/workspaces'
 
 const LAST_EMAIL = 'keepit:last-email'
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? tx('account:goodMorning') : h < 18 ? tx('account:goodAfternoon') : tx('account:goodEvening') }
 
 function MicrosoftLogo() {
   return <svg viewBox="0 0 21 21" className="h-4 w-4" aria-hidden><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
@@ -65,7 +67,7 @@ export default function Login() {
     if (sp.get('sso') === 'done') {
       setSp({}, { replace: true })
       // Microsoft returned and the server set the session cookie: turn it into an access token.
-      api.post('/auth/refresh', {}).then((r) => finish(r.data.access_token)).catch(() => fail('Microsoft sign-in did not finish. Please try again.'))
+      api.post('/auth/refresh', {}).then((r) => finish(r.data.access_token)).catch(() => fail(tx('account:microsoftSignInDidNotFinish')))
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // A returning person already has their email filled in: start them on the password.
@@ -78,7 +80,7 @@ export default function Login() {
       const { signInWithPasskey } = await import('@/lib/passkey')
       await finish((await signInWithPasskey()).access_token)
     } catch (err: any) {
-      if (err?.name !== 'NotAllowedError') fail(err?.response?.data?.error?.message || err?.message || 'Passkey sign-in failed')
+      if (err?.name !== 'NotAllowedError') fail(err?.response?.data?.error?.message || err?.message || tx('account:passkeySignInFailed'))
     }
   }
 
@@ -95,7 +97,7 @@ export default function Login() {
       await finish(res.data.access_token)
     } catch (err: any) {
       if (['MFA_REQUIRED', 'MFA_INVALID'].includes(err.response?.data?.error?.code)) setNeedsMfa(true)
-      fail(err.response?.data?.error?.message || 'Sign-in failed. Check your connection and try again.')
+      fail(err.response?.data?.error?.message || tx('account:signInFailedCheckYourConnection'))
     } finally {
       setLoading(false)
     }
@@ -104,9 +106,9 @@ export default function Login() {
   if (choices) {
     return (
       <AuthLayout>
-        <AuthHeading title="Choose a workspace" subtitle="Your email belongs to more than one company." />
+        <AuthHeading title={tx('account:chooseAWorkspace')} subtitle={tx('account:yourEmailBelongsToMoreThan')} />
         <WorkspaceList items={choices} onPicked={(w) => { if (w.current) navigate(nextPath ?? '/dashboard') }} />
-        <p className="mt-4 text-xs text-gray-500">You can switch any time from your account menu.</p>
+        <p className="mt-4 text-xs text-gray-500">{tx('account:youCanSwitchAnyTimeFrom')}</p>
       </AuthLayout>
     )
   }
@@ -116,8 +118,8 @@ export default function Login() {
       <AuthLayout>
         <div role="status" className="flex flex-col items-center py-10 text-center">
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 animate-pop-in"><CheckCircle2 className="h-8 w-8" /></span>
-          <p className="mt-4 text-lg font-semibold text-gray-900">Signed in</p>
-          <p className="mt-1 text-sm text-gray-500">Opening your workspace…</p>
+          <p className="mt-4 text-lg font-semibold text-gray-900">{tx('account:signedIn')}</p>
+          <p className="mt-1 text-sm text-gray-500">{tx('account:openingYourWorkspace')}</p>
         </div>
       </AuthLayout>
     )
@@ -125,42 +127,42 @@ export default function Login() {
 
   return (
     <AuthLayout>
-      <AuthHeading title={`${greeting()}!`} subtitle={`Sign in to ${brand} to pick up where you left off.`} />
+      <AuthHeading title={`${greeting()}!`} subtitle={tx('account:signInToBrandToPick', { brand })} />
 
       {(passkeys || microsoft) && !needsMfa && (
         <div className={cn('grid gap-2', passkeys && microsoft && 'sm:grid-cols-2')}>
           {passkeys && (
             <button type="button" onClick={passkey} className="press flex h-11 items-center justify-center gap-2 rounded-xl border bg-white text-sm font-medium text-gray-800 shadow-soft hover:border-gray-300 hover:bg-gray-50">
-              <Fingerprint className="h-4 w-4 text-primary" />Use a passkey
+              <Fingerprint className="h-4 w-4 text-primary" />{tx('account:useAPasskey')}
             </button>
           )}
           {microsoft && (
             // The email says which workspace's Microsoft tenant signs the person in; ?workspace=slug links name it directly.
             <a href={`/api/v1/auth/sso/microsoft/start?${sp.get('workspace') ? `workspace=${encodeURIComponent(sp.get('workspace')!)}` : `email=${encodeURIComponent(identifier.trim())}`}`}
-              onClick={(e) => { if (!sp.get('workspace') && !identifier.includes('@')) { e.preventDefault(); fail('Enter your work email first, then choose Sign in with Microsoft.') } }}
+              onClick={(e) => { if (!sp.get('workspace') && !identifier.includes('@')) { e.preventDefault(); fail(tx('account:enterYourWorkEmailFirstThen')) } }}
               className="press flex h-11 items-center justify-center gap-2 rounded-xl border bg-white text-sm font-medium text-gray-800 shadow-soft hover:border-gray-300 hover:bg-gray-50">
-              <MicrosoftLogo />Sign in with Microsoft
+              <MicrosoftLogo />{tx('account:signInWithMicrosoft')}
             </a>
           )}
-          <div className={cn('my-3 flex items-center gap-3 text-xs text-gray-400', passkeys && microsoft && 'sm:col-span-2')}><span className="h-px flex-1 bg-gray-200" />or with your email<span className="h-px flex-1 bg-gray-200" /></div>
+          <div className={cn('my-3 flex items-center gap-3 text-xs text-gray-400', passkeys && microsoft && 'sm:col-span-2')}><span className="h-px flex-1 bg-gray-200" />{tx('account:orWithYourEmail')}<span className="h-px flex-1 bg-gray-200" /></div>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <div key={shake} role="alert" className="animate-[shake_0.4s_ease-in-out] rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-sm text-red-700">{error}</div>}
-        <Field label="Email" icon={<Mail />} type="email" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)}
-          placeholder="you@company.com" required autoFocus={!identifier} />
+        <Field label={tx('common:email')} icon={<Mail />} type="email" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)}
+          placeholder={tx('account:youCompanyCom')} required autoFocus={!identifier} />
         <PasswordField ref={passwordRef} icon={<Lock />} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required
-          hint={<div className="flex justify-end"><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { setForgot((f) => !f); setResetSent('') }}>Forgot password?</button></div>} />
+          hint={<div className="flex justify-end"><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { setForgot((f) => !f); setResetSent('') }}>{tx('account:forgotPassword')}</button></div>} />
         {needsMfa && (
           <div className="animate-pop-in rounded-xl border border-primary/20 bg-primary/5 p-3.5">
-            <p className="mb-2.5 flex items-center gap-2 text-sm font-medium text-gray-900"><ShieldCheck className="h-4 w-4 text-primary" />One more step</p>
-            <Field label="Authenticator or recovery code" icon={<KeyRound />} aria-label="Authenticator or recovery code" value={otp} onChange={(e) => setOtp(e.target.value)}
+            <p className="mb-2.5 flex items-center gap-2 text-sm font-medium text-gray-900"><ShieldCheck className="h-4 w-4 text-primary" />{tx('account:oneMoreStep')}</p>
+            <Field label={tx('account:authenticatorOrRecoveryCode')} icon={<KeyRound />} aria-label={tx('account:authenticatorOrRecoveryCode')} value={otp} onChange={(e) => setOtp(e.target.value)}
               autoComplete="one-time-code" placeholder="123 456" autoFocus />
           </div>
         )}
         <Button type="submit" size="lg" className="group h-11 w-full rounded-xl text-[15px]" loading={loading}>
-          Sign in{!loading && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
+          {tx('account:signIn')}{!loading && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
         </Button>
       </form>
 
@@ -168,17 +170,17 @@ export default function Login() {
         <form className="mt-4 space-y-3 rounded-xl border bg-gray-50 p-4 animate-pop-in" onSubmit={async (e) => {
           e.preventDefault()
           setSending(true)
-          try { setResetSent((await api.post('/auth/password-reset/request', { email: identifier })).data.message) }
-          catch (err: any) { fail(err.response?.data?.error?.message || 'Could not send the reset link') }
+          try { setResetSent(said((await api.post('/auth/password-reset/request', { email: identifier })).data.message)) }
+          catch (err: any) { fail(err.response?.data?.error?.message || tx('account:couldNotSendTheResetLink')) }
           finally { setSending(false) }
         }}>
-          <p className="text-sm text-gray-600">We’ll email a link to <span className="font-medium text-gray-900">{identifier || 'the email above'}</span>. It works for 30 minutes.</p>
+          <p className="text-sm text-gray-600"><Rich k="account:wellEmailALinkToIdentifier" v={{ identifier: identifier || tx('account:theEmailAbove') }} c={{ s: <span className="font-medium text-gray-900" /> }} /></p>
           {resetSent ? <p className="flex items-center gap-2 text-sm text-emerald-700 animate-pop-in"><CheckCircle2 className="h-4 w-4" />{resetSent}</p>
-            : <Button type="submit" variant="outline" className="w-full" loading={sending} disabled={!identifier.includes('@')}>Email me a reset link</Button>}
+            : <Button type="submit" variant="outline" className="w-full" loading={sending} disabled={!identifier.includes('@')}>{tx('account:emailMeAResetLink')}</Button>}
         </form>
       )}
 
-      <p className="mt-8 text-center text-sm text-gray-500">New to {brand}? <Link className="font-medium text-primary hover:underline" to="/signup">Create a free workspace</Link></p>
+      <p className="mt-8 text-center text-sm text-gray-500"><Rich k="account:newToBrandCreateAFree" v={{ brand }} c={{ a: <Link className="font-medium text-primary hover:underline" to="/signup" /> }} /></p>
     </AuthLayout>
   )
 }

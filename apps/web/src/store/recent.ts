@@ -1,3 +1,5 @@
+import { writeDate } from '@workspace/core'
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { useAuthStore } from './auth'
 
@@ -64,14 +66,14 @@ export function clearRecent() {
 /** Relative-time helper, e.g. "4m ago". */
 export function timeAgo(ts: number): string {
   const s = Math.max(1, Math.round((Date.now() - ts) / 1000))
-  if (s < 60) return `${s}s ago`
+  if (s < 60) return tx('nav:shortSecondsAgo', { s })
   const m = Math.round(s / 60)
-  if (m < 60) return `${m}m ago`
+  if (m < 60) return tx('nav:shortMinutesAgo', { m })
   const h = Math.round(m / 60)
-  if (h < 24) return `${h}h ago`
+  if (h < 24) return tx('nav:shortHoursAgo', { h })
   const d = Math.round(h / 24)
-  if (d < 30) return `${d}d ago`
-  return new Date(ts).toLocaleDateString()
+  if (d < 30) return tx('nav:shortDaysAgo', { d })
+  return writeDate(new Date(ts))
 }
 
 /** Live recently-viewed list for the signed-in user (same-tab + cross-tab reactive). */

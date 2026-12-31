@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
@@ -48,7 +49,7 @@ export default function Records() {
     retry: 1,
   })
   if (!typeSlug) return <RecordTypeList types={recordTypes || []} loading={isLoading} failed={!!error} />
-  if (isLoading) return <div className="text-gray-500">Loading…</div>
+  if (isLoading) return <div className="text-gray-500">{tx('common:loading')}</div>
   const current = recordTypes?.find((rt) => rt.slug === typeSlug)
   if (!current) return <ItemUnavailable error={error} onRetry={refetch} />
   return <RecordsOfType key={current.id} recordType={current} />
@@ -94,7 +95,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
   const [bulkSeats, setBulkSeats] = useState<RecordItem[] | null>(null)
 
   useEffect(() => {
-    pushRecent({ url: `/records/${recordType.slug}`, label: recordType.name, sublabel: 'Records', kind: 'record-type', icon: recordType.icon })
+    pushRecent({ url: `/records/${recordType.slug}`, label: recordType.name, sublabel: tx('common:records'), kind: 'record-type', icon: recordType.icon })
   }, [recordType.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { configuredFields, visibleSlugs, toggleColumn } = useVisibleColumns(recordType)
@@ -148,11 +149,11 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
       Promise.all(ids.map((id) => api.put(`/records/${id}`, { values: [{ field_id: field.id, value }] }))),
     ...optimistic<{ ids: number[]; field: RecordField; value: unknown }>(queryClient,
       [{ key: ['records'], update: (old, v) => patchRows(old, v.ids, (r) => ({ ...r, values: { ...r.values, [v.field.slug]: v.value } })) }],
-      (err) => { refresh(); toast.error(apiError(err, 'Could not update')) }),
+      (err) => { refresh(); toast.error(apiError(err, tx('records:couldNotUpdate'))) }),
     onSuccess: (_d, v) => {
       refresh()
       setSelectedIds(new Set())
-      toast.success(`${v.field.name} turned ${v.value ? 'on' : 'off'}${v.ids.length > 1 ? ` for ${v.ids.length} records` : ''}`)
+      toast.success(v.value ? tx('records:nameTurnedOnForCountRecords', { count: v.ids.length, name: v.field.name }) : tx('records:nameTurnedOffForCountRecords', { count: v.ids.length, name: v.field.name }))
     },
   })
 
@@ -163,11 +164,11 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
     },
     ...optimistic<{ kind: 'archive' | 'delete' | 'duplicate'; ids: number[] }>(queryClient,
       [{ key: ['records'], update: (old, v) => (v.kind === 'duplicate' ? old : dropRows(old, v.ids)) }],
-      (err) => toast.error(apiError(err, 'Action failed'))),
+      (err) => toast.error(apiError(err, tx('records:actionFailed')))),
     onSuccess: (_d, v) => {
       refresh()
       setSelectedIds(new Set())
-      toast.success(v.kind === 'duplicate' ? 'Record duplicated' : `${v.ids.length} record${v.ids.length === 1 ? '' : 's'} ${v.kind === 'archive' ? 'archived' : 'deleted'}`)
+      toast.success(v.kind === 'duplicate' ? tx('records:recordDuplicated') : v.kind === 'archive' ? tx('records:countRecordsArchived', { count: v.ids.length }) : tx('records:countRecordsDeleted', { count: v.ids.length }))
     },
   })
 
@@ -175,13 +176,13 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
     mutationFn: async (name: string) => api.post('/views', {
       name, record_type_id: recordType.id, filters: { ...filters, __tab: tab }, sort: { field: sort, order }, visible_columns: visibleSlugs,
     }),
-    onSuccess: (_d, name) => { refetchViews(); setSavingView(false); setViewName(''); toast.success(`View "${name}" saved`) },
-    onError: (err) => toast.error(apiError(err, 'Failed to save view')),
+    onSuccess: (_d, name) => { refetchViews(); setSavingView(false); setViewName(''); toast.success(tx('records:viewNameSaved', { name })) },
+    onError: (err) => toast.error(apiError(err, tx('records:failedToSaveView'))),
   })
 
   const deleteView = useMutation({
     mutationFn: async (id: number) => api.delete(`/views/${id}`),
-    ...optimistic<number>(queryClient, dropFrom((id) => id, 'saved-views'), (err) => toast.error(apiError(err, 'Could not delete the view'))),
+    ...optimistic<number>(queryClient, dropFrom((id) => id, 'saved-views'), (err) => toast.error(apiError(err, tx('common:couldNotDeleteTheView')))),
     onSuccess: () => { setActiveView(null); refetchViews() },
   })
 
@@ -203,13 +204,13 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
   }
 
   const tabs: { id: Tab; label: string; count: number | null | undefined; tone?: string }[] = [
-    { id: 'all', label: 'All', count: summary?.total },
+    { id: 'all', label: tx('common:all'), count: summary?.total },
     ...(sf.expiry ? [
-      { id: 'expiring' as Tab, label: 'Expiring soon', count: summary?.expiring, tone: 'text-amber-700' },
-      { id: 'expired' as Tab, label: 'Expired', count: summary?.expired, tone: 'text-red-600' },
+      { id: 'expiring' as Tab, label: tx('common:expiringSoon'), count: summary?.expiring, tone: 'text-amber-700' },
+      { id: 'expired' as Tab, label: tx('common:expired'), count: summary?.expired, tone: 'text-red-600' },
     ] : []),
-    ...(recordType.track_ownership && sf.assignee ? [{ id: 'unassigned' as Tab, label: 'Unassigned', count: summary?.unassigned }] : []),
-    ...(sf.autoRenew ? [{ id: 'auto_off' as Tab, label: 'Auto-renew off', count: summary?.auto_renew_off, tone: 'text-amber-700' }] : []),
+    ...(recordType.track_ownership && sf.assignee ? [{ id: 'unassigned' as Tab, label: tx('records:unassigned'), count: summary?.unassigned }] : []),
+    ...(sf.autoRenew ? [{ id: 'auto_off' as Tab, label: tx('records:autoRenewOff'), count: summary?.auto_renew_off, tone: 'text-amber-700' }] : []),
   ]
 
   const canInType = useAuthStore((s) => s.canInType)
@@ -219,12 +220,12 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
   const selCount = selectedIds.size
   const sortable: { slug: string; name: string; field_type?: string }[] = [
     ...(sf.expiry ? [sf.expiry] : []),
-    ...(recordType.track_ownership && sf.assignee ? [{ ...sf.assignee, name: 'Holder' }] : []),
-    { slug: 'name', name: 'Name' },
+    ...(recordType.track_ownership && sf.assignee ? [{ ...sf.assignee, name: tx('common:holder') }] : []),
+    { slug: 'name', name: tx('common:name') },
     ...(recordType.fields || []).filter((f) => f.active && f.sortable !== false && !['long_text', 'multi_select', 'secret'].includes(f.field_type) && ![sf.expiry?.slug, sf.assignee?.slug].includes(f.slug)).sort((a, b) => a.display_order - b.display_order),
   ]
   const sortField = sortable.find((f) => f.slug === sort)
-  const sortLabel = sortField?.name || 'Name'
+  const sortLabel = sortField?.name || tx('common:name')
   const onSort = (slug: string) => { if (sort === slug) setOrder(order === 'asc' ? 'desc' : 'asc'); else { setSort(slug); setOrder('asc') } setPage(1) }
 
   return (
@@ -243,12 +244,12 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
         <div className="flex items-center gap-2">
           {canCreate && (
             <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
-              <Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span>
+              <Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('common:import')}</span>
             </Button>
           )}
           {canCreate && (
             <Button size="sm" onClick={() => setForm({ record: null })}>
-              <Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add record</span>
+              <Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('records:addRecord')}</span>
             </Button>
           )}
         </div>
@@ -282,13 +283,13 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
         <div className="relative min-w-[180px] flex-1 max-sm:basis-full sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
-            placeholder={recordType.track_ownership ? 'Search people, products, emails…' : 'Search…'}
+            placeholder={recordType.track_ownership ? tx('records:searchPeopleProductsEmails') : tx('common:search2')}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             className="h-9 pl-9 pr-8"
           />
           {search && (
-            <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700" onClick={() => { setSearch(''); setPage(1) }} aria-label="Clear search">
+            <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700" onClick={() => { setSearch(''); setPage(1) }} aria-label={tx('common:clearSearch')}>
               <X className="h-4 w-4" />
             </button>
           )}
@@ -298,9 +299,9 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
           align="left"
           panelClassName="w-64 max-h-96 overflow-y-auto p-1.5"
           trigger={
-            <Button variant="outline" size="sm" title="Sort">
+            <Button variant="outline" size="sm" title={tx('common:sort')}>
               <ArrowUpDown className="h-3.5 w-3.5 sm:mr-1.5" />
-              <span className="max-sm:sr-only">Sort: {sortLabel}</span>
+              <span className="max-sm:sr-only">{tx('records:sortSortLabel', { sortLabel })}</span>
             </Button>
           }
         >
@@ -333,7 +334,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
           trigger={
             <Button variant="outline" size="sm" className={cn(activeView && 'border-primary/50 text-primary')}>
               <Star className={cn('h-3.5 w-3.5 sm:mr-1.5', activeView && 'fill-current')} />
-              <span className="hidden sm:inline max-w-[140px] truncate">{activeView?.name || 'Views'}</span>
+              <span className="hidden sm:inline max-w-[140px] truncate">{activeView?.name || tx('common:views')}</span>
             </Button>
           }
         >
@@ -342,24 +343,24 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
               {(savedViews || []).map((v) => (
                 <div key={v.id} className={cn('group flex items-center rounded-md hover:bg-gray-50', activeView?.id === v.id && 'bg-primary/5')}>
                   <button className="flex-1 truncate px-2.5 py-2 text-left text-sm" onClick={() => { applyView(v); close() }}>{v.name}</button>
-                  <button className="p-1.5 text-gray-300 hover:text-red-600" aria-label={`Delete view ${v.name}`} onClick={() => deleteView.mutate(v.id)}>
+                  <button className="p-1.5 text-gray-300 hover:text-red-600" aria-label={tx('common:deleteViewName', { name: v.name })} onClick={() => deleteView.mutate(v.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
               {(savedViews || []).length > 0 && <div className="my-1 h-px bg-gray-100" />}
               <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-gray-50" onClick={() => { setSavingView(true); close() }}>
-                <Save className="h-3.5 w-3.5" /> Save current view…
+                <Save className="h-3.5 w-3.5" />{' '}{tx('common:saveCurrentView')}
               </button>
               <button
                 className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-gray-50"
                 onClick={() => {
                   try { localStorage.setItem(startKey, JSON.stringify({ tab, filters, sort, order })) } catch { /* ignore */ }
-                  toast.success('This view now opens by default')
+                  toast.success(tx('common:thisViewNowOpensByDefault'))
                   close()
                 }}
               >
-                <Star className="h-3.5 w-3.5" /> Open this view by default
+                <Star className="h-3.5 w-3.5" />{' '}{tx('common:openThisViewByDefault')}
               </button>
             </>
           )}
@@ -367,11 +368,11 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
         <Popover
           align="right"
           panelClassName="w-52 p-2"
-          trigger={<Button variant="outline" size="sm" aria-label="More options"><MoreVertical className="h-3.5 w-3.5" /></Button>}
+          trigger={<Button variant="outline" size="sm" aria-label={tx('common:moreOptions')}><MoreVertical className="h-3.5 w-3.5" /></Button>}
         >
           <label className="flex items-center gap-2 rounded px-1.5 py-1.5 text-sm cursor-pointer hover:bg-gray-50">
             <input type="checkbox" className="h-4 w-4 accent-primary" checked={includeArchived} onChange={(e) => { setIncludeArchived(e.target.checked); setPage(1) }} />
-            Show archived
+            {tx('records:showArchived')}
           </label>
         </Popover>
       </div>
@@ -381,14 +382,14 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
       {/* Table */}
       {recordsError ? (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-red-50 p-4 text-sm text-red-700">
-          Failed to load records: {apiError(recordsError, 'Unknown error')}
-          <Button variant="outline" size="sm" onClick={refresh}>Retry</Button>
+          {tx('records:failedToLoadRecordsApiError', { apiError: apiError(recordsError, tx('records:unknownError')) })}
+          <Button variant="outline" size="sm" onClick={refresh}>{tx('records:retry')}</Button>
         </div>
       ) : recordsLoading && !recordsData ? (
         <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-12 rounded-lg bg-gray-100 animate-pulse" />)}</div>
       ) : (
         <TableCard className="min-h-0 shrink" footer={
-          <TablePager shown={recordsData?.items.length || 0} total={recordsData?.total || 0} noun="records" page={page} pages={recordsData?.total_pages || 1} onPage={setPage}
+          <TablePager shown={recordsData?.items.length || 0} total={recordsData?.total || 0} noun={tx('records:records')} page={page} pages={recordsData?.total_pages || 1} onPage={setPage}
             pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1) }} />
         }>
           <TableScrollArea className="overflow-x-hidden">
@@ -402,7 +403,7 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
               onSort={onSort}
               onView={(r) => navigate(`/records/${recordType.slug}/${r.id}`)}
               onEdit={(r) => setForm({ record: r })}
-              onArchive={canDelete ? (r) => { if (confirm(`Archive "${r.name}"?`)) recordAction.mutate({ kind: 'archive', ids: [r.id] }) } : undefined}
+              onArchive={canDelete ? (r) => { if (confirm(tx('records:archiveName', { name: r.name }))) recordAction.mutate({ kind: 'archive', ids: [r.id] }) } : undefined}
               onDuplicate={canCreate ? (r) => recordAction.mutate({ kind: 'duplicate', ids: [r.id] }) : undefined}
               onSeatAction={recordType.track_ownership ? (mode, record) => setSeatAction({ mode, record }) : undefined}
               onToggle={canEdit ? (r, field, value) => setValue.mutate({ ids: [r.id], field, value }) : undefined}
@@ -416,33 +417,33 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
       {/* Bulk actions */}
       {selCount > 0 && (
         <div className="fixed bottom-4 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur">
-          <span className="mr-1 text-sm font-semibold">{selCount} selected</span>
+          <span className="mr-1 text-sm font-semibold">{tx('records:selcountSelected', { selCount })}</span>
           {canEdit && recordType.track_ownership && (
             <Button size="sm" onClick={() => setBulkSeats((recordsData?.items || []).filter((r) => selectedIds.has(r.id)))}>
-              <Users className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Reassign / swap…</span>
+              <Users className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('records:reassignSwap')}</span>
             </Button>
           )}
           {canEdit && sf.autoRenew && (
             <>
               <Button variant="outline" size="sm" onClick={() => setValue.mutate({ ids: [...selectedIds], field: sf.autoRenew!, value: true })}>
-                <ToggleRight className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Auto-renew on</span>
+                <ToggleRight className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('common:autoRenewOn')}</span>
               </Button>
               <Button variant="outline" size="sm" onClick={() => setValue.mutate({ ids: [...selectedIds], field: sf.autoRenew!, value: false })}>
-                <ToggleLeft className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Off</span>
+                <ToggleLeft className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('common:off')}</span>
               </Button>
             </>
           )}
           {canDelete && !includeArchived && (
             <Button variant="outline" size="sm" onClick={() => recordAction.mutate({ kind: 'archive', ids: [...selectedIds] })}>
-              <Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Archive</span>
+              <Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('records:archive')}</span>
             </Button>
           )}
           {canDelete && (
-            <Button variant="destructive" size="sm" onClick={() => { if (confirm(`Move ${selCount} record(s) to Trash?`)) recordAction.mutate({ kind: 'delete', ids: [...selectedIds] }) }}>
-              <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Delete</span>
+            <Button variant="destructive" size="sm" onClick={() => { if (confirm(tx('records:moveSelCountRecordSToTrash', { selCount }))) recordAction.mutate({ kind: 'delete', ids: [...selectedIds] }) }}>
+              <Trash2 className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">{tx('common:delete')}</span>
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelectedIds(new Set())}>Clear</Button>
+          <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelectedIds(new Set())}>{tx('common:clear')}</Button>
         </div>
       )}
 
@@ -462,24 +463,24 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
       )}
       {savingView && (
         <Modal
-          title="Save view"
+          title={tx('common:saveView')}
           size="sm"
           onClose={() => setSavingView(false)}
           footer={
             <>
-              <Button variant="outline" onClick={() => setSavingView(false)}>Cancel</Button>
-              <Button disabled={!viewName.trim() || saveView.isPending} loading={saveView.isPending} onClick={() => saveView.mutate(viewName.trim())}>Save</Button>
+              <Button variant="outline" onClick={() => setSavingView(false)}>{tx('common:cancel')}</Button>
+              <Button disabled={!viewName.trim() || saveView.isPending} loading={saveView.isPending} onClick={() => saveView.mutate(viewName.trim())}>{tx('common:save')}</Button>
             </>
           }
         >
           <Input
             autoFocus
-            placeholder="e.g. Sampan licenses"
+            placeholder={tx('records:eGSampanLicenses')}
             value={viewName}
             onChange={(e) => setViewName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && viewName.trim()) saveView.mutate(viewName.trim()) }}
           />
-          <p className="mt-2 text-xs text-gray-400">Saves the tab, filters, sort and columns. Only you can see it.</p>
+          <p className="mt-2 text-xs text-gray-400">{tx('common:savesTheTabFiltersSortAnd')}</p>
         </Modal>
       )}
     </div>
@@ -500,8 +501,8 @@ function RecordTypeList({ types, loading, failed }: { types: RecordType[]; loadi
   )
 
   let body
-  if (failed) body = <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">Failed to load record types. Please refresh.</div>
-  else if (loading) body = <div className="text-gray-500">Loading…</div>
+  if (failed) body = <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">{tx('records:failedToLoadRecordTypesPlease')}</div>
+  else if (loading) body = <div className="text-gray-500">{tx('common:loading')}</div>
   else if (mode === 'list' || mode === 'details') {
     body = (
       <div className="divide-y rounded-lg border bg-white shadow-sm">
@@ -524,7 +525,7 @@ function RecordTypeList({ types, loading, failed }: { types: RecordType[]; loadi
               {icon(rt)}
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-semibold">{rt.name}</h3>
-                <p className="mt-0.5 line-clamp-2 text-sm text-gray-500">{rt.description || 'No description'}</p>
+                <p className="mt-0.5 line-clamp-2 text-sm text-gray-500">{rt.description || tx('records:noDescription')}</p>
               </div>
               <ChevronDown className="mt-1 h-4 w-4 -rotate-90 text-gray-300 group-hover:text-primary" />
             </CardContent>
@@ -538,8 +539,8 @@ function RecordTypeList({ types, loading, failed }: { types: RecordType[]; loadi
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Records</h1>
-          <p className="mt-1 text-sm text-gray-500">Pick a record type to see its records.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{tx('common:records')}</h1>
+          <p className="mt-1 text-sm text-gray-500">{tx('records:pickARecordTypeToSee')}</p>
         </div>
         <ViewSwitcher mode={mode} onChange={(m) => { setMode(m); setPage(1) }} />
       </div>
@@ -551,8 +552,8 @@ function RecordTypeList({ types, loading, failed }: { types: RecordType[]; loadi
 
 function directionLabel(field: { field_type?: string } | undefined, dir: 'asc' | 'desc'): string {
   const t = field?.field_type
-  if (t === 'date' || t === 'datetime') return dir === 'asc' ? 'Soonest first' : 'Latest first'
-  if (t && ['integer', 'decimal', 'currency', 'percentage'].includes(t)) return dir === 'asc' ? 'Low → high' : 'High → low'
-  if (t === 'boolean') return dir === 'asc' ? 'No first' : 'Yes first'
+  if (t === 'date' || t === 'datetime') return dir === 'asc' ? tx('records:soonestFirst') : tx('records:latestFirst')
+  if (t && ['integer', 'decimal', 'currency', 'percentage'].includes(t)) return dir === 'asc' ? tx('common:lowHigh') : tx('common:highLow')
+  if (t === 'boolean') return dir === 'asc' ? tx('records:noFirst') : tx('records:yesFirst')
   return dir === 'asc' ? 'A → Z' : 'Z → A'
 }

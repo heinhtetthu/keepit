@@ -1,3 +1,4 @@
+import { tx, shownOptions, locale } from '@/i18n'
 import { useSessionState } from '@/lib/session-state'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -40,40 +41,41 @@ export default function RenewalReports({ section, picker }: { section: RenewalSe
 
 type Seat = AllocationReport['records'][number]
 type UnitRow = { id: string; business_unit: string | null; currency: string | null; allocated: number; seats: number; days: number }
-const num = (n: number) => (n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })
+const num = (n: number) => (n || 0).toLocaleString(locale(), { maximumFractionDigits: 2 })
 const SEAT_COLUMNS: Column<Seat>[] = [
-  { id: 'name', label: 'Seat', sort: 'name', locked: true, render: (r) => (
+  { id: 'name', label: tx('reports:seat'), sort: 'name', locked: true, render: (r) => (
     <span className="inline-flex items-center gap-2 whitespace-nowrap font-medium text-gray-900">{r.name}<Badge variant="secondary">{r.status}</Badge></span>) },
-  { id: 'product', label: 'Product', sort: 'product', render: (r) => r.product || <span className="text-gray-300">-</span> },
-  { id: 'holder', label: 'Holder · BU', sort: 'holder', nowrap: false, render: (r) => (
+  { id: 'product', label: tx('reports:product'), sort: 'product', render: (r) => r.product || <span className="text-gray-300">-</span> },
+  { id: 'holder', label: tx('reports:holderBU'), sort: 'holder', nowrap: false, render: (r) => (
     <div className="space-y-0.5 text-xs">{r.spans.map((s) => (
       <div key={`${s.assignment_id}-${s.from}`} className="whitespace-nowrap"><span className="font-medium text-gray-800">{s.employee_name}</span>{s.business_unit && <span className="text-gray-500"> · {s.business_unit}</span>}</div>
     ))}</div>) },
-  { id: 'span', label: 'Span', sort: 'from', render: (r) => <div className="space-y-0.5 text-xs tabular-nums">{r.spans.map((s) => <div key={`${s.assignment_id}-${s.from}`}>{s.from} to {s.to}</div>)}</div> },
-  { id: 'days', label: 'Days', sort: 'days', align: 'right', render: (r) => <div className="space-y-0.5 text-xs">{r.spans.map((s) => <div key={`${s.assignment_id}-${s.from}`}>{s.days}</div>)}</div> },
-  { id: 'allocated', label: 'Allocated', sort: 'allocated', align: 'right', render: (r) => (
+  { id: 'span', label: tx('reports:span'), sort: 'from', render: (r) => <div className="space-y-0.5 text-xs tabular-nums">{r.spans.map((s) => <div key={`${s.assignment_id}-${s.from}`}>{tx('reports:fromToTo', { from: s.from, to: s.to })}</div>)}</div> },
+  { id: 'days', label: tx('reports:days'), sort: 'days', align: 'right', render: (r) => <div className="space-y-0.5 text-xs">{r.spans.map((s) => <div key={`${s.assignment_id}-${s.from}`}>{s.days}</div>)}</div> },
+  { id: 'allocated', label: tx('reports:allocated'), sort: 'allocated', align: 'right', render: (r) => (
     <div className="space-y-0.5 text-xs">{r.spans.map((s) => <div key={`${s.assignment_id}-${s.from}`}>{num(s.allocated)}{s.currency ? ` ${s.currency}` : ''}</div>)}</div>) },
 ]
 const UNIT_COLUMNS: Column<UnitRow>[] = [
-  { id: 'unit', label: 'Business unit', sort: 'business_unit', locked: true, render: (r) => <span className="font-medium text-gray-900">{r.business_unit || '(no BU)'}</span> },
-  { id: 'currency', label: 'Currency', sort: 'currency', render: (r) => r.currency || 'Unspecified' },
-  { id: 'unit_allocated', label: 'Allocated', sort: 'allocated', align: 'right', render: (r) => num(r.allocated) },
-  { id: 'unit_seats', label: 'Seats', sort: 'seats', align: 'right', render: (r) => r.seats },
-  { id: 'unit_days', label: 'Seat days', sort: 'days', align: 'right', render: (r) => r.days.toLocaleString() },
+  { id: 'unit', label: tx('common:businessUnit'), sort: 'business_unit', locked: true, render: (r) => <span className="font-medium text-gray-900">{r.business_unit || tx('reports:noBU')}</span> },
+  { id: 'currency', label: tx('common:currency'), sort: 'currency', render: (r) => r.currency || tx('reports:unspecified') },
+  { id: 'unit_allocated', label: tx('reports:allocated'), sort: 'allocated', align: 'right', render: (r) => num(r.allocated) },
+  { id: 'unit_seats', label: tx('reports:seats'), sort: 'seats', align: 'right', render: (r) => r.seats },
+  { id: 'unit_days', label: tx('reports:seatDays'), sort: 'days', align: 'right', render: (r) => r.days.toLocaleString(locale()) },
 ]
 const SEAT_SORTS: SortDef[] = [
-  { id: 'name', label: 'Seat' }, { id: 'product', label: 'Product' }, { id: 'holder', label: 'Holder' },
-  { id: 'from', label: 'Span start', kind: 'date' }, { id: 'days', label: 'Days', kind: 'number' }, { id: 'allocated', label: 'Allocated', kind: 'number' },
+  { id: 'name', label: tx('reports:seat') }, { id: 'product', label: tx('reports:product') }, { id: 'holder', label: tx('common:holder') },
+  { id: 'from', label: tx('reports:spanStart'), kind: 'date' }, { id: 'days', label: tx('reports:days'), kind: 'number' }, { id: 'allocated', label: tx('reports:allocated'), kind: 'number' },
 ]
 const UNIT_SORTS: SortDef[] = [
-  { id: 'allocated', label: 'Allocated', kind: 'number' }, { id: 'business_unit', label: 'Business unit' }, { id: 'currency', label: 'Currency' },
-  { id: 'seats', label: 'Seats', kind: 'number' }, { id: 'days', label: 'Seat days', kind: 'number' },
+  { id: 'allocated', label: tx('reports:allocated'), kind: 'number' }, { id: 'business_unit', label: tx('common:businessUnit') }, { id: 'currency', label: tx('common:currency') },
+  { id: 'seats', label: tx('reports:seats'), kind: 'number' }, { id: 'days', label: tx('reports:seatDays'), kind: 'number' },
 ]
 
+const NO_BU = '(no BU)' // saved filters hold this word
 const seatValue = (r: Seat, k: string): unknown => {
   switch (k) {
     case 'holder': return r.spans.map((s) => s.employee_name)
-    case 'business_unit': return r.spans.map((s) => s.business_unit || '(no BU)')
+    case 'business_unit': return r.spans.map((s) => s.business_unit || NO_BU)
     case 'from': return r.spans[0]?.from ?? null
     case 'days': return r.spans.reduce((n, s) => n + (s.days || 0), 0)
     case 'allocated': return r.allocated ?? r.spans.reduce((n, s) => n + (s.allocated || 0), 0)
@@ -120,12 +122,12 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
   const fields = useMemo(() => {
     const uniq = (vals: (string | null | undefined)[]) => [...new Set(vals.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b))
     return [
-      filterField('product', 'Product', 'select', uniq(seats.map((s) => s.product))),
-      filterField('status', 'Status', 'select', uniq(seats.map((s) => s.status))),
-      filterField('holder', 'Holder', 'select', uniq(seats.flatMap((s) => s.spans.map((x) => x.employee_name)))),
-      filterField('business_unit', 'Business unit', 'select', uniq(seats.flatMap((s) => s.spans.map((x) => x.business_unit || '(no BU)')))),
-      filterField('days', 'Days held', 'integer'),
-      filterField('allocated', 'Allocated', 'currency'),
+      filterField('product', tx('reports:product'), 'select', uniq(seats.map((s) => s.product))),
+      filterField('status', tx('common:status'), 'select', shownOptions(uniq(seats.map((s) => s.status)))),
+      filterField('holder', tx('common:holder'), 'select', uniq(seats.flatMap((s) => s.spans.map((x) => x.employee_name)))),
+      filterField('business_unit', tx('common:businessUnit'), 'select', uniq(seats.flatMap((s) => s.spans.map((x) => x.business_unit || NO_BU))).map((v) => ({ value: v, label: v === NO_BU ? tx('reports:noBU') : v }))),
+      filterField('days', tx('reports:daysHeld'), 'integer'),
+      filterField('allocated', tx('reports:allocated'), 'currency'),
     ]
   }, [seats])
 
@@ -143,7 +145,7 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
     const map = new Map<string, UnitRow>()
     for (const seat of seatView.all) {
       for (const s of seat.spans) {
-        const name = s.business_unit || '(no BU)'
+        const name = s.business_unit || tx('reports:noBU')
         if ((bu.length && !bu.includes(name)) || (who.length && !who.includes(s.employee_name))) continue
         const id = JSON.stringify([s.business_unit, s.currency])
         const row = map.get(id) ?? { id, business_unit: s.business_unit, currency: s.currency, allocated: 0, seats: 0, days: 0 }
@@ -161,13 +163,13 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
     try {
       const { data } = await api.post('/reports/jobs', { kind: 'allocation', record_type_id: typeId, start, end, product: product || undefined })
       setJob(data.id); t.setPage(1); client.invalidateQueries({ queryKey: ['export-jobs'] })
-    } catch { setError('Could not queue allocation. Check the date range and permissions.') }
+    } catch { setError(tx('reports:couldNotQueueAllocationCheckThe')) }
     finally { setQueueing(false) }
   }
   // Unfiltered: the worker's full CSV. Filtered: the rows on screen.
   const exportCsv = () => {
     if (!job) return
-    if (!filtered) { downloadReportJob(job, 'allocation').catch(() => setError('Allocation download failed. Check permissions and regenerate.')); return }
+    if (!filtered) { downloadReportJob(job, 'allocation').catch(() => setError(tx('reports:allocationDownloadFailedCheckPermissionsAnd'))); return }
     if (unitsTab) downloadCsv('allocation-units', ['Business unit', 'Currency', 'Allocated', 'Seats', 'Seat days'], unitView.all.map((r) => [r.business_unit || '', r.currency || '', r.allocated, r.seats, r.days]))
     else downloadCsv('allocation-seats', ['Seat', 'Status', 'Product', 'Holder', 'Business unit', 'From', 'To', 'Days', 'Allocated', 'Currency'],
       seatView.all.flatMap((r) => r.spans.map((s) => [r.name, r.status, r.product || '', s.employee_name, s.business_unit || '', s.from, s.to, s.days, s.allocated, s.currency || ''])))
@@ -176,7 +178,7 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
   if (tracked.length === 0) return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-2">{picker}</div>
-      <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">No record type tracks ownership yet. Turn on ownership tracking for a type (for example Licenses) to see cost by business unit.</p>
+      <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">{tx('reports:noRecordTypeTracksOwnershipYet')}</p>
     </>
   )
   const validWindow = !!start && !!end && end >= start
@@ -184,40 +186,40 @@ function Allocation({ recordTypes, picker, initialJob }: { recordTypes: RecordTy
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         {picker}
-        <Input type="date" className="h-9 w-40" value={start} onChange={(e) => setStart(e.target.value)} aria-label="From" />
-        <span className="text-gray-400">to</span>
-        <Input type="date" className="h-9 w-40" value={end} onChange={(e) => setEnd(e.target.value)} aria-label="To" />
+        <Input type="date" className="h-9 w-40" value={start} onChange={(e) => setStart(e.target.value)} aria-label={tx('reports:from')} />
+        <span className="text-gray-400">{tx('reports:to2')}</span>
+        <Input type="date" className="h-9 w-40" value={end} onChange={(e) => setEnd(e.target.value)} aria-label={tx('reports:to')} />
         {productOptions.length > 0 && (
-          <Select className="w-44" value={product} onChange={(e) => setProduct(e.target.value)} aria-label="Product">
-            <option value="">All products</option>
+          <Select className="w-44" value={product} onChange={(e) => setProduct(e.target.value)} aria-label={tx('reports:product')}>
+            <option value="">{tx('reports:allProducts')}</option>
             {productOptions.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
         )}
-        <Button size="sm" onClick={generate} disabled={queueing || !typeId || !validWindow}><Play className="h-3.5 w-3.5 sm:mr-1.5" />Generate</Button>
-        {canExport && <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!report || !seats.length}><Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">CSV</span></Button>}
+        <Button size="sm" onClick={generate} disabled={queueing || !typeId || !validWindow}><Play className="h-3.5 w-3.5 sm:mr-1.5" />{tx('reports:generate')}</Button>
+        {canExport && <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!report || !seats.length}><Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('reports:csv')}</span></Button>}
       </div>
       <p className="shrink-0 text-sm text-gray-500">
-        {!validWindow ? <span className="text-amber-600">Pick a valid date window.</span>
-          : busy ? 'Calculating…'
-          : report ? <>Seat costs prorated by exact days held, {report.record_type_name}, {report.start} to {report.end} ({report.window_days} days). Generate again after changing the window.</>
-          : 'Each seat cost is prorated by exact days held per business unit inside the window. Pick a window and generate.'}
+        {!validWindow ? <span className="text-amber-600">{tx('reports:pickAValidDateWindow')}</span>
+          : busy ? tx('reports:calculating')
+          : report ? <>{tx('reports:seatCostsProratedByExactDays', { record_type_name: report.record_type_name, start: report.start, end: report.end, window_days: report.window_days })}</>
+          : tx('reports:eachSeatCostIsProratedBy')}
       </p>
       {(error || status?.error) && <p role="alert" className="shrink-0 rounded-md bg-red-50 p-3 text-sm text-red-700">{error || status.error}</p>}
 
       {report && <>
-        <TableTabs tabs={[{ id: 'seats', label: 'Seats', count: seatView.total }, { id: 'units', label: 'Business units', count: units.length }]} value={t.tab}
+        <TableTabs tabs={[{ id: 'seats', label: tx('reports:seats'), count: seatView.total }, { id: 'units', label: tx('reports:businessUnits'), count: units.length }]} value={t.tab}
           onChange={(id) => { t.setTab(id); t.setSort(id === 'units' ? 'allocated' : 'name', id === 'units' ? 'desc' : 'asc') }} />
-        <TableToolbar state={t} searchPlaceholder="Seat, product, holder, unit…" filterFields={fields} sorts={unitsTab ? UNIT_SORTS : SEAT_SORTS}
+        <TableToolbar state={t} searchPlaceholder={tx('reports:seatProductHolderUnit')} filterFields={fields} sorts={unitsTab ? UNIT_SORTS : SEAT_SORTS}
           columns={unitsTab ? UNIT_COLUMNS : SEAT_COLUMNS} />
         {unitsTab
           ? <DataTable rows={unitView.rows} rowKey={(r) => r.id} columns={UNIT_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
-              fetching={isFetching} empty={<EmptyRows icon={<Users className="h-9 w-9" />} title="No business units" hint={filtered ? 'Clear the search or filters.' : undefined} />}
-              pager={{ page: t.page, pages: unitView.pages, total: unitView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'units' }} />
+              fetching={isFetching} empty={<EmptyRows icon={<Users className="h-9 w-9" />} title={tx('reports:noBusinessUnits')} hint={filtered ? tx('reports:clearTheSearchOrFilters') : undefined} />}
+              pager={{ page: t.page, pages: unitView.pages, total: unitView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('reports:units') }} />
           : <DataTable rows={seatView.rows} rowKey={(r) => r.record_id} columns={SEAT_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
               fetching={isFetching} rowClassName={() => 'align-top'}
-              empty={<EmptyRows title="No seats" hint={filtered ? 'Clear the search or filters.' : 'No tracked records with ownership history in this window.'} />}
-              pager={{ page: t.page, pages: seatView.pages, total: seatView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'seats' }} />}
-        {report.truncated && <p className="shrink-0 text-xs text-amber-700">Showing the first 5,000 seats. Download the CSV for all of them.</p>}
+              empty={<EmptyRows title={tx('reports:noSeats')} hint={filtered ? tx('reports:clearTheSearchOrFilters') : tx('reports:noTrackedRecordsWithOwnershipHistory')} />}
+              pager={{ page: t.page, pages: seatView.pages, total: seatView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('reports:seats2') }} />}
+        {report.truncated && <p className="shrink-0 text-xs text-amber-700">{tx('reports:showingTheFirst5000Seats')}</p>}
       </>}
     </>
   )
@@ -236,25 +238,25 @@ function ExportRecords({ recordTypes, picker }: { recordTypes: RecordType[]; pic
     try {
       await api.post('/reports/jobs', { kind: format, record_type_id: selectedType })
       client.invalidateQueries({ queryKey: ['export-jobs'] })
-      setMessage({ ok: true, text: 'Queued. It appears in My downloads when ready.' })
-    } catch { setMessage({ ok: false, text: 'Download failed. Please try again.' }) } finally { setDownloading(null) }
+      setMessage({ ok: true, text: tx('reports:queuedItAppearsInMyDownloads') })
+    } catch { setMessage({ ok: false, text: tx('reports:downloadFailedPleaseTryAgain') }) } finally { setDownloading(null) }
   }
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         {picker}
-        <Select className="w-56" value={selectedType || ''} onChange={(e) => setSelectedType(Number(e.target.value) || null)} aria-label="Record type">
-          <option value="">Choose a record type…</option>
+        <Select className="w-56" value={selectedType || ''} onChange={(e) => setSelectedType(Number(e.target.value) || null)} aria-label={tx('common:recordType')}>
+          <option value="">{tx('reports:chooseARecordType')}</option>
           {recordTypes.map((rt) => <option key={rt.id} value={rt.id}>{rt.name}</option>)}
         </Select>
         {canExport && <>
-          <Button size="sm" onClick={() => download('excel')} disabled={!selectedType || downloading !== null}>{downloading === 'excel' ? 'Preparing…' : 'Export Excel'}</Button>
-          <Button size="sm" variant="outline" onClick={() => download('pdf')} disabled={!selectedType || downloading !== null}>{downloading === 'pdf' ? 'Preparing…' : 'Export PDF'}</Button>
+          <Button size="sm" onClick={() => download('excel')} disabled={!selectedType || downloading !== null}>{downloading === 'excel' ? tx('common:preparing') : tx('reports:exportExcel')}</Button>
+          <Button size="sm" variant="outline" onClick={() => download('pdf')} disabled={!selectedType || downloading !== null}>{downloading === 'pdf' ? tx('common:preparing') : tx('reports:exportPDF')}</Button>
         </>}
       </div>
-      {!canExport && <p className="text-sm text-amber-600">You do not have permission to export reports.</p>}
+      {!canExport && <p className="text-sm text-amber-600">{tx('reports:youDoNotHavePermissionTo')}</p>}
       {message && <p role="status" className={message.ok ? 'text-sm text-green-700' : 'rounded-md bg-red-50 p-3 text-sm text-red-700'}>{message.text}</p>}
-      <p className="text-sm text-gray-500">Exports run in the background so you can keep working. Find finished files under My downloads.</p>
+      <p className="text-sm text-gray-500">{tx('reports:exportsRunInTheBackgroundSo')}</p>
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { tx, shown } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { CalendarClock, Download, Eye, FileImage, FileSpreadsheet, FileText, Hash, MessageSquare, Paperclip, Unlink, Upload, UserRound, X } from 'lucide-react'
 import { DOCUMENT_CATEGORIES, daysUntil, errorMessage, formatBytes, formatDate, useApi, useAssetMutation, useDocuments, type Document } from '@workspace/core'
@@ -8,7 +9,7 @@ import { Select } from '@/components/ui/select'
 import RowMenu from '@/components/ui/menu'
 import { toast } from '@/components/ui/toaster'
 import { EmptyState, Field, useCan, useConfirm } from '@/components/assets/shared'
-import { Fact, Facts, GridCard, Missing, Notes, Pill, Timeline, plural } from '@/components/assets/LogKit'
+import { Fact, Facts, GridCard, Missing, Notes, Pill, Timeline } from '@/components/assets/LogKit'
 import { DiscussionDialog } from '@/components/collab/Discussion'
 import LinkPicker, { type LinkItem } from './LinkPicker'
 import { cn } from '@/lib/utils'
@@ -47,21 +48,21 @@ export function UploadDialog({ link, linkLabel, files: dropped, onClose, onUploa
       try { const d = await m.mutateAsync(file); done++; onUploaded?.(d) } catch (e) { errors[idOf(file)] = errorMessage(e) }
     }
     setBusy(false)
-    if (done) toast.success(done === 1 ? 'Document uploaded' : `${done} documents uploaded`)
+    if (done) toast.success(done === 1 ? tx('documents:documentUploaded') : tx('documents:doneDocumentsUploaded', { done }))
     if (!Object.keys(errors).length) { onClose(); return }
     setFailed(errors)
     setFiles((now) => now.filter((x) => errors[idOf(x)]))
   }
   return (
-    <Modal title={files.length > 1 ? `Upload ${files.length} documents` : 'Upload documents'} onClose={onClose} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!files.length || tooBig.length > 0} loading={busy} onClick={() => void upload()}>{!busy && <Upload className="h-4 w-4" />}{busy ? 'Uploading…' : files.length > 1 ? `Upload ${files.length} files` : 'Upload'}</Button>
+    <Modal title={files.length > 1 ? tx('documents:uploadCountDocuments', { count: files.length }) : tx('common:uploadDocuments')} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+      <Button disabled={!files.length || tooBig.length > 0} loading={busy} onClick={() => void upload()}>{!busy && <Upload className="h-4 w-4" />}{busy ? tx('documents:uploading', { count: files.length }) : files.length > 1 ? tx('documents:uploadCountFiles', { count: files.length }) : tx('documents:upload')}</Button>
     </>}>
       <div className="space-y-3">
         <label className={cn('flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed p-5 text-center text-sm text-gray-500 hover:bg-gray-50', over && 'border-primary bg-primary-soft')}
           onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}>
           <Paperclip className="h-5 w-5" />
-          {files.length ? 'Add more files' : 'Drop files or click to choose (PDF, image, text, CSV, Office · max 10 MB each)'}
+          {files.length ? tx('documents:addMoreFiles') : tx('documents:dropFilesOrClickToChoose')}
           <input type="file" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = '' }} />
         </label>
         {files.length > 0 && (
@@ -70,21 +71,21 @@ export function UploadDialog({ link, linkLabel, files: dropped, onClose, onUploa
               <li key={idOf(x)} className="flex items-start gap-2 p-2">
                 <FileKind mime={x.type} />
                 <div className="min-w-0 flex-1">
-                  <Input aria-label={`Title for ${x.name}`} value={titles[idOf(x)] ?? x.name} onChange={(e) => setTitles({ ...titles, [idOf(x)]: e.target.value })} className="h-8" />
+                  <Input aria-label={tx('documents:titleForName', { name: x.name })} value={titles[idOf(x)] ?? x.name} onChange={(e) => setTitles({ ...titles, [idOf(x)]: e.target.value })} className="h-8" />
                   <p className="mt-0.5 truncate text-xs text-gray-500">{x.name} · {formatBytes(x.size)}</p>
-                  {(failed[idOf(x)] || x.size > MAX_BYTES) && <p className="text-xs text-red-600">{failed[idOf(x)] ?? 'Larger than 10 MB'}</p>}
+                  {(failed[idOf(x)] || x.size > MAX_BYTES) && <p className="text-xs text-red-600">{failed[idOf(x)] ?? tx('documents:largerThan10MB')}</p>}
                 </div>
-                <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setFiles(files.filter((y) => y !== x))} className="press rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X className="h-4 w-4" /></button>
+                <button type="button" aria-label={tx('common:removeName', { name: x.name })} onClick={() => setFiles(files.filter((y) => y !== x))} className="press rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X className="h-4 w-4" /></button>
               </li>
             ))}
           </ul>
         )}
-        {files.length > 1 && <p className="text-xs text-gray-500">These details are used for every file. You can change each one later.</p>}
+        {files.length > 1 && <p className="text-xs text-gray-500">{tx('documents:theseDetailsAreUsedForEvery')}</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{DOCUMENT_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-          <Field label="Reference no."><Input value={f.reference_number} onChange={(e) => setF({ ...f, reference_number: e.target.value })} /></Field>
-          <Field label="Expiry date" hint="Warranties, contracts, licenses: shown in alerts"><Input type="date" value={f.expiry_date} onChange={(e) => setF({ ...f, expiry_date: e.target.value })} /></Field>
-          <Field label="Tags" hint="Comma-separated"><Input value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
+          <Field label={tx('documents:category')}><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{DOCUMENT_CATEGORIES.map((c) => <option key={c} value={c}>{shown(c)}</option>)}</Select></Field>
+          <Field label={tx('documents:referenceNo')}><Input value={f.reference_number} onChange={(e) => setF({ ...f, reference_number: e.target.value })} /></Field>
+          <Field label={tx('common:expiryDate')} hint={tx('documents:warrantiesContractsLicensesShownInAlerts')}><Input type="date" value={f.expiry_date} onChange={(e) => setF({ ...f, expiry_date: e.target.value })} /></Field>
+          <Field label={tx('documents:tags')} hint={tx('documents:commaSeparated')}><Input value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
         </div>
         <LinkPicker value={links} onChange={setLinks} />
       </div>
@@ -115,10 +116,10 @@ export function PreviewDialog({ doc, onClose }: { doc: Document; onClose: () => 
     return () => { if (objectUrl) URL.revokeObjectURL(objectUrl) }
   }, [api, doc.id, doc.mime_type])
   return (
-    <Modal size="lg" title={doc.title} subtitle={`${doc.category} · ${doc.file_name}`} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Close</Button><DownloadButton doc={doc} /></>}>
-      {!doc.previewable ? <p className="text-sm text-gray-500">No preview for this file type. Download it to open.</p>
+    <Modal size="lg" title={doc.title} subtitle={`${shown(doc.category)} · ${doc.file_name}`} onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>{tx('common:close2')}</Button><DownloadButton doc={doc} /></>}>
+      {!doc.previewable ? <p className="text-sm text-gray-500">{tx('documents:noPreviewForThisFileType')}</p>
         : text !== null ? <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded bg-gray-50 p-3 text-xs">{text}</pre>
-        : !url ? <p className="text-sm text-gray-400">Loading preview…</p>
+        : !url ? <p className="text-sm text-gray-400">{tx('documents:loadingPreview')}</p>
         : doc.mime_type === 'application/pdf' ? <iframe title={doc.title} src={url} className="h-[65vh] w-full rounded border" />
         : <img loading="lazy" decoding="async" src={url} alt={doc.title} className="mx-auto max-h-[65vh] rounded" />}
     </Modal>
@@ -134,7 +135,7 @@ export function DownloadButton({ doc, variant = 'default' }: { doc: Document; va
         const a = Object.assign(window.document.createElement('a'), { href: URL.createObjectURL(blob), download: doc.file_name })
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
       } catch (e) { toast.error(errorMessage(e)) }
-    }}><Download className="h-4 w-4" />{variant !== 'ghost' && <span className="ml-1.5">Download</span>}</Button>
+    }}><Download className="h-4 w-4" />{variant !== 'ghost' && <span className="ml-1.5">{tx('documents:download')}</span>}</Button>
   )
 }
 
@@ -152,36 +153,36 @@ export function LinkedDocuments({ link, label }: { link: EntityRef; label?: stri
   const docs = data?.items ?? []
   const canUpload = can('document.upload')
   const expiring = docs.filter((d) => { const n = daysUntil(d.expiry_date); return n !== null && n <= 60 }).length
-  const button = canUpload && <Button size="sm" variant="outline" onClick={() => setUpload([])}><Upload className="h-4 w-4" />Upload</Button>
+  const button = canUpload && <Button size="sm" variant="outline" onClick={() => setUpload([])}><Upload className="h-4 w-4" />{tx('common:upload')}</Button>
   return (
     <div className={cn('animate-page-in space-y-4 rounded-xl', over && 'outline-dashed outline-2 outline-offset-4 outline-primary')}
       onDragOver={canUpload ? (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } } : undefined}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
       onDrop={canUpload ? (e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) setUpload([...e.dataTransfer.files]) } : undefined}>
-      {isLoading ? <p className="text-sm text-gray-400">Loading…</p> : docs.length === 0
-        ? <EmptyState icon={<FileText className="h-8 w-8" />} title="No documents yet"><p className="mb-3">{canUpload ? 'Drop invoices, warranties or contracts here, or choose them from your computer.' : 'Invoices, warranties and contracts linked here appear in this tab.'}</p>{button}</EmptyState>
+      {isLoading ? <p className="text-sm text-gray-400">{tx('common:loading')}</p> : docs.length === 0
+        ? <EmptyState icon={<FileText className="h-8 w-8" />} title={tx('documents:noDocumentsYet')}><p className="mb-3">{canUpload ? tx('documents:dropInvoicesWarrantiesOrContractsHere') : tx('documents:invoicesWarrantiesAndContractsLinkedHere')}</p>{button}</EmptyState>
         : (
-          <Timeline grid count={docs.length} title={`${plural(docs.length, 'document')}${expiring ? ` · ${expiring} expired or ending soon` : ''}`} action={button}>
+          <Timeline grid count={docs.length} title={`${tx('documents:countDocuments', { count: docs.length })}${expiring ? ` ${tx('documents:expiringExpiredOrEndingSoon', { expiring })}` : ''}`} action={button}>
             {docs.map((d) => {
               const left = daysUntil(d.expiry_date)
               return (
                 <GridCard key={d.id} label={d.title} leading={<FileKind mime={d.mime_type} />}
                   title={<button type="button" className="break-words text-left hover:text-primary hover:underline" onClick={() => setPreview(d)}>{d.title}</button>}
-                  sub={`${d.category} · ${formatBytes(d.size_bytes)} · added ${formatDate(d.created_at)}`}
-                  pills={left !== null && <Pill tone={left < 0 ? 'red' : left <= 60 ? 'amber' : 'gray'}>{left < 0 ? `Expired ${formatDate(d.expiry_date)}` : left <= 60 ? `Ends in ${plural(left, 'day')}` : `Until ${formatDate(d.expiry_date)}`}</Pill>}
+                  sub={tx('documents:categorySizeAddedDate', { category: shown(d.category), size: formatBytes(d.size_bytes), date: formatDate(d.created_at) })}
+                  pills={left !== null && <Pill tone={left < 0 ? 'red' : left <= 60 ? 'amber' : 'gray'}>{left < 0 ? left <= 60 ? tx('documents:expiredDate', { date: formatDate(d.expiry_date) }) : tx('documents:expiredDate', { date: formatDate(d.expiry_date) }) : left <= 60 ? tx('documents:endsInPlural', { plural: tx('common:countDays', { count: left }) }) : tx('common:untilDate', { date: formatDate(d.expiry_date) })}</Pill>}
                   actions={<>
                     <DownloadButton doc={d} variant="ghost" />
-                    <RowMenu label={`Actions for ${d.title}`} items={[
-                      { label: 'Preview', icon: <Eye />, onSelect: () => setPreview(d) },
-                      { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalk(d) },
-                      { label: 'Remove from here', icon: <Unlink />, divider: true, hidden: !can('document.edit'), onSelect: () => confirm('Remove from here', `“${d.title}” stays in Documents, but is no longer linked to this page.`, () => unlink.mutateAsync(d), 'Remove') },
+                    <RowMenu label={tx('common:actionsForTitle', { title: d.title })} items={[
+                      { label: tx('common:preview'), icon: <Eye />, onSelect: () => setPreview(d) },
+                      { label: tx('common:commentsTasks'), icon: <MessageSquare />, onSelect: () => setTalk(d) },
+                      { label: tx('documents:removeFromHere'), icon: <Unlink />, divider: true, hidden: !can('document.edit'), onSelect: () => confirm(tx('documents:removeFromHere'), tx('documents:titleStaysInDocumentsButIs', { title: d.title }), () => unlink.mutateAsync(d), tx('documents:remove')) },
                     ]} />
                   </>}>
                   <Facts className="sm:grid-cols-2">
-                    <Fact icon={<FileText />} label="File">{d.file_name}</Fact>
-                    <Fact icon={<UserRound />} label="Uploaded by">{d.uploaded_by_name || <Missing />}</Fact>
-                    <Fact icon={<Hash />} label="Reference no.">{d.reference_number || <Missing>None</Missing>}</Fact>
-                    <Fact icon={<CalendarClock />} label="Expiry date">{d.expiry_date ? formatDate(d.expiry_date) : <Missing>None</Missing>}</Fact>
+                    <Fact icon={<FileText />} label={tx('documents:file')}>{d.file_name}</Fact>
+                    <Fact icon={<UserRound />} label={tx('documents:uploadedBy')}>{d.uploaded_by_name || <Missing />}</Fact>
+                    <Fact icon={<Hash />} label={tx('documents:referenceNo')}>{d.reference_number || <Missing>{tx('common:none')}</Missing>}</Fact>
+                    <Fact icon={<CalendarClock />} label={tx('common:expiryDate')}>{d.expiry_date ? formatDate(d.expiry_date) : <Missing>{tx('common:none')}</Missing>}</Fact>
                   </Facts>
                   {d.tags.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.tags.map((t) => <Pill key={t} tone="gray">{t}</Pill>)}</div>}
                   <Notes text={d.description} />

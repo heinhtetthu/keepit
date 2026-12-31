@@ -1,3 +1,4 @@
+import { tx, said } from '@/i18n'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -36,9 +37,9 @@ interface Props {
 type Step = 1 | 2 | 3
 
 const STEPS = [
-  { n: 1, label: 'Upload file' },
-  { n: 2, label: 'Map & review' },
-  { n: 3, label: 'Import' },
+  { n: 1, label: tx('import:uploadFile') },
+  { n: 2, label: tx('import:mapReview') },
+  { n: 3, label: tx('common:import') },
 ]
 
 export default function ImportWizard({ recordType, onClose }: Props) {
@@ -67,7 +68,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
       setPreview(res.data)
       setMapping(res.data.mapping)
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.response?.data?.detail || 'Could not read that file. Make sure it is a valid .xlsx or .csv with headers in the first row.')
+      setError(err.response?.data?.error?.message || err.response?.data?.detail || tx('import:couldNotReadThatFileMake'))
       setPreview(null)
       setStep(1) // stay on the upload step so the user can pick a different file
     } finally {
@@ -109,11 +110,11 @@ export default function ImportWizard({ recordType, onClose }: Props) {
       const res = await api.post(`/record-types/${recordType.id}/import/commit`, fd)
       setDone(res.data)
       setStep(3)
-      toast.success(`Imported ${res.data.created} record${res.data.created === 1 ? '' : 's'} into ${recordType.name}`)
+      toast.success(tx('import:importedCountRecordsIntoName', { count: res.data.created, name: recordType.name }))
       queryClient.invalidateQueries({ queryKey: ['records'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     } catch (err: any) {
-      const msg = err.response?.data?.error?.message || 'Import failed'
+      const msg = err.response?.data?.error?.message || tx('common:importFailed')
       setError(msg)
       toast.error(msg)
     } finally {
@@ -133,10 +134,10 @@ export default function ImportWizard({ recordType, onClose }: Props) {
         <div className="border-b px-4 sm:px-6 pt-4 sm:pt-5 pb-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold">Import records</h2>
-              <p className="text-sm text-gray-500">into {recordType.name}</p>
+              <h2 className="text-lg font-semibold">{tx('import:importRecords')}</h2>
+              <p className="text-sm text-gray-500">{tx('import:intoName', { name: recordType.name })}</p>
             </div>
-            <Button variant="ghost" size="icon" onClick={() => !busy && onClose()} aria-label="Close">
+            <Button variant="ghost" size="icon" onClick={() => !busy && onClose()} aria-label={tx('common:close')}>
               <X className="h-5 w-5" />
             </Button>
           </div>
@@ -181,8 +182,8 @@ export default function ImportWizard({ recordType, onClose }: Props) {
               onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0] || null) }}
             >
               <FileSpreadsheet className="mx-auto h-10 w-10 text-gray-400" />
-              <p className="mt-3 font-medium">Drop a spreadsheet here, or click to browse</p>
-              <p className="mt-1 text-sm text-gray-500">.xlsx or .csv - first row must contain column headers</p>
+              <p className="mt-3 font-medium">{tx('import:dropASpreadsheetHereOrClick')}</p>
+              <p className="mt-1 text-sm text-gray-500">{tx('import:xlsxOrCsvFirstRowMust')}</p>
               <div className="mt-4 flex justify-center">
                 <a
                   className="inline-flex items-center text-sm text-primary hover:underline"
@@ -190,7 +191,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                   download
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Download className="h-4 w-4 mr-1" /> Download a template with example formats
+                  <Download className="h-4 w-4 mr-1" />{' '}{tx('import:downloadATemplateWithExampleFormats')}
                 </a>
               </div>
               <input
@@ -210,22 +211,22 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                   className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
                   onClick={() => { setStep(1); setPreview(null) }}
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Change file
+                  <ArrowLeft className="h-3.5 w-3.5" />{' '}{tx('import:changeFile')}
                 </button>
                 <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium">
-                  {preview.total_rows} rows
+                  {tx('import:totalRowsRows', { total_rows: preview.total_rows })}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-green-50 border border-green-200 px-2.5 py-1 text-xs font-medium text-green-700">
-                  <CheckCircle2 className="h-3 w-3" /> {preview.summary.ok} ready
+                  <CheckCircle2 className="h-3 w-3" />{' '}{tx('import:okReady', { ok: preview.summary.ok })}
                 </span>
                 {preview.summary.warnings > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 border border-orange-200 px-2.5 py-1 text-xs font-medium text-orange-700">
-                    <AlertTriangle className="h-3 w-3" /> {preview.summary.warnings} warnings
+                    <AlertTriangle className="h-3 w-3" />{' '}{tx('import:warningsWarnings', { warnings: preview.summary.warnings })}
                   </span>
                 )}
                 {preview.summary.errors > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700">
-                    <XCircle className="h-3 w-3" /> {preview.summary.errors} errors
+                    <XCircle className="h-3 w-3" />{' '}{tx('import:errorsErrors', { errors: preview.summary.errors })}
                   </span>
                 )}
               </div>
@@ -234,7 +235,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                 <div className="rounded-md border border-red-100 bg-red-50/60 p-3 text-xs text-red-700 space-y-0.5 max-h-24 overflow-y-auto">
                   {preview.preview_rows.flatMap((row) =>
                     row.errors.map((err, ei) => (
-                      <p key={`${row.row}-${ei}`}>Row {row.row}: {err}</p>
+                      <p key={`${row.row}-${ei}`}>{tx('import:rowRowErr', { row: row.row, err: said(err) })}</p>
                     )),
                   )}
                 </div>
@@ -242,7 +243,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
               {preview.summary.warnings > 0 && preview.summary.errors === 0 && (
                 <div className="rounded-md border border-orange-100 bg-orange-50/60 p-3 text-xs text-orange-700 max-h-20 overflow-y-auto">
                   {preview.preview_rows.flatMap((row) =>
-                    row.warnings.map((w, wi) => <p key={`${row.row}-${wi}`}>Row {row.row}: {w}</p>),
+                    row.warnings.map((w, wi) => <p key={`${row.row}-${wi}`}>{tx('import:rowRowValue', { row: row.row, value: said(w) })}</p>),
                   )}
                 </div>
               )}
@@ -250,14 +251,14 @@ export default function ImportWizard({ recordType, onClose }: Props) {
               {/* Mapping */}
               <div className="rounded-lg border overflow-hidden">
                 <div className="bg-gray-50 border-b px-3 py-2 text-xs font-medium text-gray-600 flex items-center justify-between">
-                  <span>Column mapping</span>
-                  <span className="text-gray-400 font-normal">change any column you don't want mapped</span>
+                  <span>{tx('import:columnMapping')}</span>
+                  <span className="text-gray-400 font-normal">{tx('import:changeAnyColumnYouDontWant')}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1 gap-x-4 p-2.5">
                   {preview.headers.map((h, i) => (
                     <div key={i} className="flex items-center gap-2 rounded-md px-1 py-1 text-sm hover:bg-gray-50">
                       <span className="font-medium text-gray-700 min-w-0 flex-1 truncate" title={h}>
-                        {h || `Column ${i + 1}`}
+                        {h || tx('import:columnValue', { value: i + 1 })}
                       </span>
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-300" />
                       <Select
@@ -269,14 +270,14 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                         value={targetValue(h)}
                         onChange={(e) => changeMapping(h, e.target.value)}
                       >
-                        <option value="__auto__">Auto (unmapped)</option>
-                        <option value="__name__">Record name</option>
+                        <option value="__auto__">{tx('import:autoUnmapped')}</option>
+                        <option value="__name__">{tx('common:recordName')}</option>
                         {preview.field_list.map((f) => (
                           <option key={f.slug} value={f.slug}>
                             {f.name}{f.required ? ' ★' : ''} ({f.field_type})
                           </option>
                         ))}
-                        <option value="__ignore__">Ignore</option>
+                        <option value="__ignore__">{tx('import:ignore')}</option>
                       </Select>
                     </div>
                   ))}
@@ -290,7 +291,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                     <tr>
                       <th className="px-2.5 py-2 text-left w-10">#</th>
                       <th className="px-2.5 py-2 text-left w-10"></th>
-                      <th className="px-2.5 py-2 text-left">Name</th>
+                      <th className="px-2.5 py-2 text-left">{tx('common:name')}</th>
                       {preview.field_list.filter((f) => mapping && Object.values(mapping).includes(f.slug)).slice(0, 4).map((f) => (
                         <th key={f.slug} className="px-2.5 py-2 text-left">{f.name}</th>
                       ))}
@@ -319,7 +320,7 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                 </table>
               </div>
               {preview.total_rows > 30 && (
-                <p className="text-xs text-gray-400">Showing first 30 of {preview.total_rows} rows.</p>
+                <p className="text-xs text-gray-400">{tx('import:showingFirst30OfTotalRows', { total_rows: preview.total_rows })}</p>
               )}
             </>
           )}
@@ -328,9 +329,9 @@ export default function ImportWizard({ recordType, onClose }: Props) {
             <div className="space-y-4 py-4 text-center">
               <CheckCircle2 className="h-14 w-14 text-green-600 mx-auto" />
               <div className="space-y-1">
-                <p className="text-xl font-semibold">{done.created} record{done.created === 1 ? '' : 's'} imported</p>
+                <p className="text-xl font-semibold">{tx('import:countRecordsImported', { count: done.created })}</p>
                 <p className="text-sm text-gray-500">
-                  {done.created} created · {done.skipped} skipped (invalid rows and duplicates) of {done.total_in_file} rows
+                  {tx('import:createdCreatedSkippedSkippedInvalidRows', { created: done.created, skipped: done.skipped, total_in_file: done.total_in_file })}
                 </p>
               </div>
               <div className="flex justify-center gap-2 pt-2">
@@ -338,9 +339,9 @@ export default function ImportWizard({ recordType, onClose }: Props) {
                   variant="outline"
                   onClick={() => { setDone(null); setFile(null); setPreview(null); setMapping({}); setStep(1) }}
                 >
-                  Import another file
+                  {tx('import:importAnotherFile')}
                 </Button>
-                <Button onClick={onClose}>Done</Button>
+                <Button onClick={onClose}>{tx('common:done')}</Button>
               </div>
             </div>
           )}
@@ -350,26 +351,26 @@ export default function ImportWizard({ recordType, onClose }: Props) {
         {step === 2 && preview && (
           <div className="border-t bg-gray-50/70 px-4 sm:px-6 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-b-xl">
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-gray-500 text-xs">If a record name already exists:</span>
+              <span className="text-gray-500 text-xs">{tx('import:ifARecordNameAlreadyExists')}</span>
               <Select className="h-8 rounded-md border border-input px-2 text-xs bg-white" value={conflicts} onChange={(e) => setConflicts(e.target.value as 'skip' | 'rename')}>
-                <option value="skip">Skip that row</option>
-                <option value="rename">Import with a new name</option>
+                <option value="skip">{tx('import:skipThatRow')}</option>
+                <option value="rename">{tx('import:importWithANewName')}</option>
               </Select>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
               <Button onClick={commit} disabled={busy || importable === 0}>
                 <Upload className="h-4 w-4 mr-1" />
-                {busy ? 'Importing…' : `Import ${importable} row${importable === 1 ? '' : 's'}`}
+                {busy ? tx('common:importing', { count: importable }) : tx('import:importCountRows', { count: importable })}
               </Button>
             </div>
           </div>
         )}
         {step === 1 && (
           <div className="border-t bg-gray-50/70 px-4 sm:px-6 py-3 flex justify-between rounded-b-xl">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
             <Button variant="outline" onClick={() => fileRef.current?.click()}>
-              <Upload className="h-4 w-4 mr-1" /> Browse files
+              <Upload className="h-4 w-4 mr-1" />{' '}{tx('import:browseFiles')}
             </Button>
           </div>
         )}

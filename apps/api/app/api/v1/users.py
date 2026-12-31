@@ -25,24 +25,27 @@ AVATAR_ALLOWED_MIMES = {"image/png", "image/jpeg", "image/webp"}
 def _me_response(user: User) -> CurrentUser:
     return CurrentUser(
         id=user.id, email=user.email, username=user.username, name=user.name,
-        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner, theme=user.theme, is_platform_owner=bool(user.is_platform_owner and user.support_for_id is None),
+        has_avatar=user.has_avatar, is_superuser=user.is_superuser, is_owner=user.is_owner, theme=user.theme, language=user.language, is_platform_owner=bool(user.is_platform_owner and user.support_for_id is None),
         is_platform_admin=bool(user.is_platform_admin and user.support_for_id is None),
         permissions=list(user.permissions), roles=[r.name for r in user.roles],
     )
 
 
 class PreferencesIn(BaseModel):
-    theme: Literal["light", "dark", "system"]
+    """Only what is sent changes."""
+    theme: Literal["light", "dark", "system"] | None = None
+    language: Literal["en", "my"] | None = None
 
 
 @router.put("/me/preferences", response_model=CurrentUser)
 async def update_my_preferences(data: PreferencesIn, db: AsyncSession = Depends(get_db, scope="function"),
                                 user: User = Depends(get_current_user)):
-    """Your own light/dark choice; it follows you into every workspace you belong to."""
+    """Your own light/dark choice and language; they follow you into every workspace you belong to."""
     from app.services.identity import linked_rows
-    user.theme = data.theme
-    for row in await linked_rows(db, user):
-        row.theme = data.theme
+    changes = data.model_dump(exclude_none=True)
+    for row in [user, *await linked_rows(db, user)]:
+        for field, value in changes.items():
+            setattr(row, field, value)
     from app.services.identity import system_scope
     async with system_scope(db):
         await db.flush()

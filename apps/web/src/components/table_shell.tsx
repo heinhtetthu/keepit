@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { userKey } from '@/store/auth'
 import { forwardRef, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -108,9 +110,9 @@ export function RowsPerPageSelect({ value, onChange }: {
 }) {
   return (
     <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-gray-500">
-      <span className="max-sm:sr-only">Rows per page</span>
-      <span className="sm:hidden" aria-hidden="true">Rows</span>
-      <div className="w-[5.25rem]" aria-label="Rows per page">
+      <span className="max-sm:sr-only">{tx('table:rowsPerPage')}</span>
+      <span className="sm:hidden" aria-hidden="true">{tx('table:rows')}</span>
+      <div className="w-[5.25rem]" aria-label={tx('table:rowsPerPage')}>
         <Combobox compact className="h-8 text-xs" value={String(value)} onChange={(v) => v && onChange(Number(v))}
           options={PAGE_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))} />
       </div>
@@ -129,18 +131,18 @@ export function MiniPager({ page, pages, onPage }: {
         className="p-2 sm:p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
         disabled={page <= 1}
         onClick={() => onPage(page - 1)}
-        aria-label="Previous page"
+        aria-label={tx('table:previousPage')}
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
       <span className="text-xs text-gray-500 px-1 whitespace-nowrap">
-        Page <span className="font-medium text-gray-700">{page}</span> of {pages}
+        <Rich k="table:pagePageOfPages" v={{ page, pages }} c={{ s: <span className="font-medium text-gray-700" /> }} />
       </span>
       <button
         className="p-2 sm:p-1.5 rounded-md text-gray-400 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-default"
         disabled={page >= pages}
         onClick={() => onPage(page + 1)}
-        aria-label="Next page"
+        aria-label={tx('table:nextPage')}
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -155,8 +157,7 @@ export function TableFooterInfo({ shown, total, noun }: {
 }) {
   return (
     <p className="text-xs sm:text-sm text-gray-500">
-      Showing <span className="font-medium text-gray-700">{shown}</span> of{' '}
-      <span className="font-medium text-gray-700">{total}</span>{noun ? ` ${noun}` : ''}
+      <Rich k="table:showingShownOfTotalValue" v={{ shown, total, value: noun ? ` ${noun}` : '' }} c={{ s: <span className="font-medium text-gray-700" /> }} />
     </p>
   )
 }

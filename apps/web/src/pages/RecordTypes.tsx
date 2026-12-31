@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -34,23 +36,23 @@ interface FieldDraft {
 }
 
 const FIELD_TYPES = [
-  { value: 'text', label: 'Text' },
-  { value: 'secret', label: 'Protected text (encrypted, masked, excluded from exports)' },
-  { value: 'long_text', label: 'Long Text' },
-  { value: 'integer', label: 'Integer' },
-  { value: 'decimal', label: 'Decimal' },
-  { value: 'currency', label: 'Currency' },
-  { value: 'percentage', label: 'Percentage' },
-  { value: 'date', label: 'Date' },
-  { value: 'datetime', label: 'Date & Time' },
-  { value: 'boolean', label: 'Boolean (Yes/No)' },
-  { value: 'email', label: 'Email' },
-  { value: 'phone', label: 'Phone' },
-  { value: 'url', label: 'URL' },
-  { value: 'select', label: 'Dropdown (select one)' },
-  { value: 'multi_select', label: 'Multi Select' },
-  { value: 'employee', label: 'Employee or shared account' },
-  { value: 'business_unit', label: 'Business Unit (from BU list)' },
+  { value: 'text', label: tx('types:text') },
+  { value: 'secret', label: tx('types:protectedTextEncryptedMaskedExcludedFrom') },
+  { value: 'long_text', label: tx('types:longText') },
+  { value: 'integer', label: tx('types:integer') },
+  { value: 'decimal', label: tx('types:decimal') },
+  { value: 'currency', label: tx('common:currency') },
+  { value: 'percentage', label: tx('types:percentage') },
+  { value: 'date', label: tx('common:date') },
+  { value: 'datetime', label: tx('types:dateTime') },
+  { value: 'boolean', label: tx('types:booleanYesNo') },
+  { value: 'email', label: tx('common:email') },
+  { value: 'phone', label: tx('types:phone') },
+  { value: 'url', label: tx('types:url') },
+  { value: 'select', label: tx('types:dropdownSelectOne') },
+  { value: 'multi_select', label: tx('types:multiSelect') },
+  { value: 'employee', label: tx('types:employeeOrSharedAccount') },
+  { value: 'business_unit', label: tx('types:businessUnitFromBUList') },
 ]
 
 const emptyField = (): FieldDraft => ({ name: '', field_type: 'text', required: false, options: '', help_text: '' })
@@ -130,7 +132,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
     try {
       onReorder(recordType.id, ordered.map((f) => f.id))
     } catch (e) {
-      setError('Failed to reorder fields')
+      setError(tx('types:failedToReorderFields'))
     }
   }
 
@@ -141,11 +143,11 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           <div>
             <h2 className="text-lg font-semibold flex items-center gap-2">
               <TypeIcon icon={recordType.icon} className="h-5 w-5 text-gray-400" />
-              Manage fields
+              {tx('types:manageFields')}
             </h2>
             <p className="text-sm text-gray-500">{recordType.name}</p>
           </div>
-          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">
+          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label={tx('common:close')}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -158,20 +160,20 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           <div>
             <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1.5">
               <CalendarClock className="h-4 w-4 text-gray-400" />
-              Renewal / Expiry field (used for reminders)
+              {tx('types:renewalExpiryFieldUsedForReminders')}
             </label>
             <Select
               className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
               value={recordType.reminder_field_id ?? ''}
               onChange={(e) => onSetReminder(recordType.id, e.target.value ? Number(e.target.value) : null)}
             >
-              <option value="">None</option>
+              <option value="">{tx('common:none')}</option>
               {dateFields.map((f) => (
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
             </Select>
             {dateFields.length === 0 && (
-              <p className="text-xs text-gray-400 mt-1">Add a Date field below to enable renewal reminders.</p>
+              <p className="text-xs text-gray-400 mt-1">{tx('types:addADateFieldBelowTo')}</p>
             )}
           </div>
           )}
@@ -184,7 +186,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           <div>
             <label className="flex items-center justify-between cursor-pointer">
               <span className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
-                Ownership tracking (reassign + history)
+                {tx('types:ownershipTrackingReassignHistory')}
               </span>
               <input
                 type="checkbox"
@@ -195,9 +197,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
               />
             </label>
             <p className="text-xs text-gray-400 mt-1">
-              {recordType.track_ownership
-                ? 'Records of this type have a Reassign button and an ownership history; they appear in the License allocation report.'
-                : 'Enable for asset-type records (e.g. license seats) whose holder changes over time. Requires Assigned To / Business Unit / Cost fields by name.'}
+              {recordType.track_ownership ? tx('types:recordsOfThisTypeHaveA') : tx('types:enableForAssetTypeRecordsE')}
             </p>
           </div>
           )}
@@ -206,13 +206,11 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           {canEditType && (
           <div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-gray-700">Bulk add (several records at once)</span>
-              <Switch checked={canBulkAdd(recordType)} disabled={!seatFields(recordType).assignee} label="Bulk add" onChange={(on) => onSetBulkAdd(recordType.id, on)} />
+              <span className="text-sm font-medium text-gray-700">{tx('types:bulkAddSeveralRecordsAtOnce')}</span>
+              <Switch checked={canBulkAdd(recordType)} disabled={!seatFields(recordType).assignee} label={tx('types:bulkAdd')} onChange={(on) => onSetBulkAdd(recordType.id, on)} />
             </div>
             <p className="text-xs text-gray-400 mt-1">
-              {seatFields(recordType).assignee
-                ? 'When on, adding a record asks for one or several, and several are each paired with an employee. Good for licences bought together.'
-                : 'Add an Employee field below to use this: bulk add pairs each record with a holder.'}
+              {seatFields(recordType).assignee ? tx('types:whenOnAddingARecordAsks') : tx('types:addAnEmployeeFieldBelowTo')}
             </p>
           </div>
           )}
@@ -222,7 +220,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           <div>
             <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1.5">
               <Bot className="h-4 w-4 text-gray-400" />
-              Reminder bot for this type
+              {tx('types:reminderBotForThisType')}
             </label>
             <Select
               className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
@@ -230,15 +228,13 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
               onChange={(e) => onSetBot(recordType.id, e.target.value ? Number(e.target.value) : null)}
               disabled={busy}
             >
-              <option value="">Each recipient's own bot</option>
+              <option value="">{tx('types:eachRecipientsOwnBot')}</option>
               {(bots || []).map((b) => (
-                <option key={b.id} value={b.id}>{b.name}{b.active ? '' : ' (inactive)'}</option>
+                <option key={b.id} value={b.id}>{b.active ? b.name : tx('common:nameInactive', { name: b.name })}</option>
               ))}
             </Select>
             <p className="text-xs text-gray-400 mt-1">
-              {recordType.telegram_bot_id
-                ? 'Reminders for this type are sent with this bot only.'
-                : 'Reminders are sent with the bot configured for each recipient.'}
+              {recordType.telegram_bot_id ? tx('types:remindersForThisTypeAreSent') : tx('types:remindersAreSentWithTheBot')}
             </p>
           </div>
           )}
@@ -246,11 +242,10 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           {/* Existing fields (reorderable) */}
           <div>
             <h3 className="text-sm font-medium text-gray-700 mb-2">
-              Fields <span className="text-gray-400 font-normal">({fields.length})</span>
-              {canEditField && ' - drag order with arrows'}
+              {canEditField ? <Rich k="types:fieldsCountDragOrderWithArrows" v={{ count: fields.length }} c={{ s: <span className="text-gray-400 font-normal" /> }} /> : <Rich k="types:fieldsCount" v={{ count: fields.length }} c={{ s: <span className="text-gray-400 font-normal" /> }} />}
             </h3>
             {fields.length === 0 ? (
-              <p className="text-sm text-gray-400 py-4 text-center border border-dashed rounded-md">No fields yet</p>
+              <p className="text-sm text-gray-400 py-4 text-center border border-dashed rounded-md">{tx('types:noFieldsYet')}</p>
             ) : (
               <div className="border rounded-md divide-y">
                 {fields.map((f, i) => (
@@ -262,7 +257,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                         <button
                           className="p-0.5 text-gray-300 hover:text-gray-700 disabled:invisible"
                           disabled={busy}
-                          aria-label={`Move ${f.name} up`}
+                          aria-label={tx('types:moveNameUp', { name: f.name })}
                           onClick={() => moveField(i, -1)}
                         >
                           <ChevronUp className="h-3.5 w-3.5" />
@@ -270,7 +265,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                         <button
                           className="p-0.5 text-gray-300 hover:text-gray-700 disabled:invisible"
                           disabled={busy}
-                          aria-label={`Move ${f.name} down`}
+                          aria-label={tx('types:moveNameDown', { name: f.name })}
                           onClick={() => moveField(i, 1)}
                         >
                           <ChevronDown className="h-3.5 w-3.5" />
@@ -284,14 +279,14 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                       </div>
                       <span className="text-xs text-gray-500 whitespace-nowrap">{TYPE_LABELS[f.field_type] || f.field_type}</span>
                       {recordType.reminder_field_id === f.id && (
-                        <Badge variant="warning" className="shrink-0">reminder</Badge>
+                        <Badge variant="warning" className="shrink-0">{tx('types:reminder')}</Badge>
                       )}
                       {canEditField && (
                       <button
                         className="p-1 rounded text-gray-300 hover:text-primary hover:bg-primary/5 shrink-0"
                         disabled={busy}
-                        title={`Edit "${f.name}"`}
-                        aria-label={`Edit ${f.name}`}
+                        title={tx('types:editName', { name: f.name })}
+                        aria-label={tx('common:editName', { name: f.name })}
                         onClick={() => setEditingField(f)}
                       >
                         <Pencil className="h-4 w-4" />
@@ -301,10 +296,10 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                       <button
                         className="p-1 rounded text-gray-300 hover:text-red-600 hover:bg-red-50 shrink-0 disabled:opacity-30"
                         disabled={busy}
-                        title={`Delete "${f.name}"`}
-                        aria-label={`Delete ${f.name}`}
+                        title={tx('types:deleteName', { name: f.name })}
+                        aria-label={tx('common:deleteName', { name: f.name })}
                         onClick={() => {
-                          if (confirm(`Delete field "${f.name}"? Values stored for this field will be removed.`)) {
+                          if (confirm(tx('types:deleteFieldNameValuesStoredFor', { name: f.name }))) {
                             onDeleteField(f)
                           }
                         }}
@@ -317,7 +312,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                       <div className="px-3 pb-2.5 pl-12 bg-gray-50/50 border-t border-dashed">
                         <div className="pt-2 pb-1 flex items-center justify-between">
                           <span className="text-xs font-medium text-gray-500">
-                            Dropdown options ({(f.options || []).length})
+                            {tx('types:dropdownOptionsCount', { count: (f.options || []).length })}
                           </span>
                           {canEditField && (
                             <OptionAddForm busy={busy} onAdd={(value) => onAddOption(f.id, value)} />
@@ -331,7 +326,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                               <button
                                 className="p-0.5 rounded text-gray-300 hover:text-red-600 disabled:opacity-30"
                                 disabled={busy}
-                                title={`Remove "${opt.label}"`}
+                                title={tx('types:removeLabel', { label: opt.label })}
                                 onClick={() => onDeleteOption(f.id, opt.id)}
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -340,7 +335,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                             </div>
                           ))}
                           {(!f.options || f.options.length === 0) && canEditField && (
-                            <p className="text-xs text-gray-400">No options yet - add the choices that should appear in forms.</p>
+                            <p className="text-xs text-gray-400">{tx('types:noOptionsYetAddTheChoices')}</p>
                           )}
                         </div>
                       </div>
@@ -364,21 +359,21 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
           {/* Add field */}
           {canCreateField && (
           <div className="border rounded-md p-4 bg-gray-50 space-y-3">
-            <h3 className="text-sm font-medium text-gray-700">Add a field</h3>
+            <h3 className="text-sm font-medium text-gray-700">{tx('types:addAField')}</h3>
             <form onSubmit={submitField} className="space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-gray-500">Field name</label>
+                  <label className="text-xs font-medium text-gray-500">{tx('types:fieldName')}</label>
                   <Input
                     className="h-9"
-                    placeholder="e.g. Account Manager"
+                    placeholder={tx('types:eGAccountManager')}
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-gray-500">Type</label>
+                  <label className="text-xs font-medium text-gray-500">{tx('common:type')}</label>
                   <Select
                     className="h-9"
                     value={draft.field_type}
@@ -392,10 +387,10 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
               </div>
               {needsOptions && (
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-gray-500">Dropdown options (comma-separated)</label>
+                  <label className="text-xs font-medium text-gray-500">{tx('types:dropdownOptionsCommaSeparated')}</label>
                   <Input
                     className="h-9"
-                    placeholder="e.g. Active, Pending, Closed"
+                    placeholder={tx('types:eGActivePendingClosed')}
                     value={draft.options}
                     onChange={(e) => setDraft({ ...draft, options: e.target.value })}
                   />
@@ -409,21 +404,21 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
                     checked={draft.required}
                     onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
                   />
-                  Required
+                  {tx('types:required')}
                 </label>
                 <Button type="submit" size="sm" className="h-9" disabled={busy || !draft.name.trim()}>
                   <Plus className="h-4 w-4 mr-1" />
-                  Add field
+                  {tx('common:addField')}
                 </Button>
               </div>
             </form>
-            <p className="text-xs text-gray-400">Changes apply immediately - no migrations, existing records are unaffected.</p>
+            <p className="text-xs text-gray-400">{tx('types:changesApplyImmediatelyNoMigrationsExisting')}</p>
           </div>
           )}
         </div>
 
         <div className="flex justify-end px-6 py-4 border-t">
-          <Button variant="outline" onClick={onClose}>Done</Button>
+          <Button variant="outline" onClick={onClose}>{tx('common:done')}</Button>
         </div>
       </div>
     </div>
@@ -433,13 +428,13 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
 /* ---------------- Page ---------------- */
 
 const TYPE_SORTS: SortDef[] = [
-  { id: 'name', label: 'Name' }, { id: 'description', label: 'Description' }, { id: 'fields', label: 'Fields', kind: 'number' },
-  { id: 'reminders', label: 'Reminders' }, { id: 'status', label: 'Status' },
+  { id: 'name', label: tx('common:name') }, { id: 'description', label: tx('common:description') }, { id: 'fields', label: tx('types:fields'), kind: 'number' },
+  { id: 'reminders', label: tx('types:reminders') }, { id: 'status', label: tx('common:status') },
 ]
 /* Column picker choices for the details view (cells are built inside the page). */
 const TYPE_COLUMNS = [
-  { id: 'name', label: 'Type', locked: true }, { id: 'description', label: 'Description' }, { id: 'fields', label: 'Fields' },
-  { id: 'reminders', label: 'Reminders' }, { id: 'bot', label: 'Reminder bot' }, { id: 'ownership', label: 'Ownership' }, { id: 'status', label: 'Status' },
+  { id: 'name', label: tx('common:type'), locked: true }, { id: 'description', label: tx('common:description') }, { id: 'fields', label: tx('types:fields') },
+  { id: 'reminders', label: tx('types:reminders') }, { id: 'bot', label: tx('types:reminderBot') }, { id: 'ownership', label: tx('types:ownership') }, { id: 'status', label: tx('common:status') },
 ]
 
 export default function RecordTypes() {
@@ -494,21 +489,21 @@ export default function RecordTypes() {
       setFieldDrafts([emptyField()])
       setFormError('')
     },
-    onError: (err: any) => setFormError(err.response?.data?.error?.message || 'Failed to create record type'),
+    onError: (err: any) => setFormError(err.response?.data?.error?.message || tx('types:failedToCreateRecordType')),
   })
 
   const addFieldMutation = useMutation({
     mutationFn: async (arg: { typeId: number; payload: unknown }) =>
       api.post(`/record-types/${arg.typeId}/fields`, arg.payload),
     onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to add field'),
+    onError: (err: any) => alert(err.response?.data?.error?.message || tx('types:failedToAddField')),
   })
 
   const editFieldMutation = useMutation({
     mutationFn: async (arg: { fieldId: number; payload: unknown }) =>
       api.put(`/record-types/fields/${arg.fieldId}`, arg.payload),
     onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to update field'),
+    onError: (err: any) => alert(err.response?.data?.error?.message || tx('types:failedToUpdateField')),
   })
 
   const deleteFieldMutation = useMutation({
@@ -544,21 +539,21 @@ const setReminderMutation = useMutation({
     mutationFn: async (arg: { fieldId: number; value: string; label?: string }) =>
       api.post(`/record-types/fields/${arg.fieldId}/options`, { value: arg.value, label: arg.label || arg.value }),
     onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to add option'),
+    onError: (err: any) => alert(err.response?.data?.error?.message || tx('types:failedToAddOption')),
   })
 
   const deleteOptionMutation = useMutation({
     mutationFn: async (arg: { fieldId: number; optionId: number }) =>
       api.delete(`/record-types/fields/${arg.fieldId}/options/${arg.optionId}`),
     onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to remove option'),
+    onError: (err: any) => alert(err.response?.data?.error?.message || tx('types:failedToRemoveOption')),
   })
 
   const setBotMutation = useMutation({
     mutationFn: async (arg: { typeId: number; botId: number | null }) =>
       api.put(`/record-types/${arg.typeId}`, { telegram_bot_id: arg.botId }),
     onSuccess: invalidate,
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to set reminder bot'),
+    onError: (err: any) => alert(err.response?.data?.error?.message || tx('types:failedToSetReminderBot')),
   })
 
   const deleteTypeMutation = useMutation({
@@ -567,7 +562,7 @@ const setReminderMutation = useMutation({
       invalidate()
       setDeletingType(null)
     },
-    onError: (err: any) => alert(err.response?.data?.error?.message || 'Failed to delete record type'),
+    onError: (err: any) => alert(err.response?.data?.error?.message || tx('types:failedToDeleteRecordType')),
   })
 
   const editTypeMutation = useMutation({
@@ -578,7 +573,7 @@ const setReminderMutation = useMutation({
       setEditingType(null)
       setFormError('')
     },
-    onError: (err: any) => setFormError(err.response?.data?.error?.message || 'Failed to update record type'),
+    onError: (err: any) => setFormError(err.response?.data?.error?.message || tx('types:failedToUpdateRecordType')),
   })
 
   const handleCreate = (e: React.FormEvent) => {
@@ -586,7 +581,7 @@ const setReminderMutation = useMutation({
     setFormError('')
     const named = fieldDrafts.filter((f) => f.name.trim())
     if (named.length === 0) {
-      setFormError('Add at least one field')
+      setFormError(tx('types:addAtLeastOneField'))
       return
     }
     createMutation.mutate({
@@ -603,10 +598,10 @@ const setReminderMutation = useMutation({
   const allTypes = recordTypes || []
   const botName = (id: number | null) => (bots || []).find((b) => b.id === id)?.name ?? null
   const filterFields = useMemo(() => [
-    filterField('status', 'Status', 'select', [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]),
-    filterField('reminders', 'Reminders', 'select', [{ value: 'on', label: 'Reminders on' }, { value: 'off', label: 'Reminders off' }]),
-    filterField('track_ownership', 'Tracks ownership', 'boolean'),
-    ...(bots?.length ? [filterField('bot', 'Reminder bot', 'select', bots.map((b) => ({ value: String(b.id), label: b.name })))] : []),
+    filterField('status', tx('common:status'), 'select', [{ value: 'active', label: tx('common:active') }, { value: 'inactive', label: tx('common:inactive') }]),
+    filterField('reminders', tx('types:reminders'), 'select', [{ value: 'on', label: tx('types:remindersOn') }, { value: 'off', label: tx('types:remindersOff') }]),
+    filterField('track_ownership', tx('types:tracksOwnership'), 'boolean'),
+    ...(bots?.length ? [filterField('bot', tx('types:reminderBot'), 'select', bots.map((b) => ({ value: String(b.id), label: b.name })))] : []),
   ], [bots])
   const typeValue = (rt: RecordType, slug: string): unknown => ({
     name: rt.name, description: rt.description, fields: rt.fields?.length || 0, status: rt.active ? 'active' : 'inactive',
@@ -614,18 +609,18 @@ const setReminderMutation = useMutation({
   } as Record<string, unknown>)[slug]
   const view = clientRows(allTypes, t, filterFields, typeValue, (rt) => `${rt.name} ${rt.description ?? ''} ${rt.slug}`)
   const shownTypes = view.rows
-  const pager = { page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'record types' }
+  const pager = { page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('common:recordTypes') }
 
   /* Open the type's record list for users who can browse records */
   const openRecords = (slug: string) => canViewRecords && navigate(`/records/${slug}`)
 
   /* Bottom action cluster shared by all view formats */
   const typeActions = (rt: RecordType) => (
-    <div className="flex items-center gap-1 shrink-0">
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
       {canEditType && !!seatFields(rt).assignee && (
         <span className="mr-2 inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-gray-500">
-          Bulk add
-          <Switch checked={rt.bulk_add} label={`Bulk add for ${rt.name}`} title="Offer “Several at once” when adding records of this type"
+          {tx('types:bulkAdd')}
+          <Switch checked={rt.bulk_add} label={tx('types:bulkAddForName', { name: rt.name })} title={tx('types:offerSeveralAtOnceWhenAdding')}
             onChange={(on) => setBulkAddMutation.mutate({ typeId: rt.id, value: on })} />
         </span>
       )}
@@ -635,14 +630,14 @@ const setReminderMutation = useMutation({
           onClick={(e) => { e.stopPropagation(); setManaging(rt) }}
         >
           <Settings2 className="h-3.5 w-3.5" />
-          Manage fields
+          {tx('types:manageFields')}
         </button>
       )}
       {canEditType && (
         <button
           className="p-1.5 rounded text-gray-300 hover:text-primary hover:bg-primary/5 transition-colors"
-          title={`Edit "${rt.name}"`}
-          aria-label={`Edit ${rt.name}`}
+          title={tx('types:editName', { name: rt.name })}
+          aria-label={tx('common:editName', { name: rt.name })}
           onClick={(e) => { e.stopPropagation(); setEditingType(rt) }}
         >
           <Pencil className="h-3.5 w-3.5" />
@@ -651,8 +646,8 @@ const setReminderMutation = useMutation({
       {canDeleteType && (
         <button
           className="p-1.5 rounded text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors"
-          title={`Delete "${rt.name}"`}
-          aria-label={`Delete ${rt.name}`}
+          title={tx('types:deleteName', { name: rt.name })}
+          aria-label={tx('common:deleteName', { name: rt.name })}
           onClick={(e) => {
             e.stopPropagation()
             setDeletingType(rt)
@@ -667,7 +662,7 @@ const setReminderMutation = useMutation({
   /* Meta chips shared by all view formats */
   const fieldsChip = (rt: RecordType) => (
     <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 whitespace-nowrap">
-      {rt.fields?.length || 0} fields
+      {tx('types:countFields', { count: rt.fields?.length || 0 })}
     </span>
   )
 
@@ -675,21 +670,21 @@ const setReminderMutation = useMutation({
     rt.reminder_field_id ? (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200/70 px-2 py-0.5 text-[11px] font-medium text-amber-700 whitespace-nowrap shrink-0">
         <CalendarClock className="h-3 w-3" />
-        Reminders on
+        {tx('types:remindersOn')}
       </span>
     ) : showOff ? (
       <span className="inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-[11px] text-gray-400 whitespace-nowrap shrink-0">
-        Reminders off
+        {tx('types:remindersOff')}
       </span>
     ) : null
   )
 
   const body = (() => {
     if (error) {
-      return <div className="p-4 rounded-md bg-red-50 text-red-700 text-sm">Failed to load record types.</div>
+      return <div className="p-4 rounded-md bg-red-50 text-red-700 text-sm">{tx('types:failedToLoadRecordTypes')}</div>
     }
     if (isLoading) {
-      return <div className="text-gray-500">Loading...</div>
+      return <div className="text-gray-500">{tx('types:loading')}</div>
     }
     const footer = (
       <div className="flex shrink-0 items-center rounded-xl border bg-gray-50/70 px-4 py-2 shadow-soft">
@@ -697,7 +692,7 @@ const setReminderMutation = useMutation({
       </div>
     )
     if (viewMode !== 'details' && !shownTypes.length) {
-      return <div className="rounded-lg border bg-white"><EmptyRows title={allTypes.length ? 'No record types match' : 'No record types yet'} hint={allTypes.length ? undefined : ''} /></div>
+      return <div className="rounded-lg border bg-white"><EmptyRows title={allTypes.length ? tx('types:noRecordTypesMatch') : tx('types:noRecordTypesYet')} hint={allTypes.length ? undefined : ''} /></div>
     }
     if (viewMode === 'thumbnail') {
       return (
@@ -717,9 +712,9 @@ const setReminderMutation = useMutation({
                       </div>
                       <h3 className="font-semibold text-lg group-hover:text-primary transition-colors truncate" title={rt.name}>{rt.name}</h3>
                     </div>
-                    <Badge variant={rt.active ? 'success' : 'secondary'} className="shrink-0">{rt.active ? 'Active' : 'Inactive'}</Badge>
+                    <Badge variant={rt.active ? 'success' : 'secondary'} className="shrink-0">{rt.active ? tx('common:active') : tx('common:inactive')}</Badge>
                   </div>
-                  <p className="text-sm text-gray-500 mt-2 line-clamp-2">{rt.description || 'No description'}</p>
+                  <p className="text-sm text-gray-500 mt-2 line-clamp-2">{rt.description || tx('types:noDescription')}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 flex-wrap mt-4 pt-3 border-t">
                   <div className="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -752,10 +747,10 @@ const setReminderMutation = useMutation({
               >
                 {rt.name}
               </button>
-              <span className="text-sm text-gray-500 truncate hidden sm:block flex-1 min-w-[100px]">{rt.description || 'No description'}</span>
+              <span className="text-sm text-gray-500 truncate hidden sm:block flex-1 min-w-[100px]">{rt.description || tx('types:noDescription')}</span>
               {fieldsChip(rt)}
               {remindersChip(rt)}
-              <Badge variant={rt.active ? 'success' : 'secondary'} className="shrink-0">{rt.active ? 'Active' : 'Inactive'}</Badge>
+              <Badge variant={rt.active ? 'success' : 'secondary'} className="shrink-0">{rt.active ? tx('common:active') : tx('common:inactive')}</Badge>
               <div className="flex items-center gap-1 sm:ml-auto">{typeActions(rt)}</div>
             </div>
           ))}
@@ -766,7 +761,7 @@ const setReminderMutation = useMutation({
     }
     // details
     const columns: Column<RecordType>[] = [
-      { id: 'name', label: 'Type', sort: 'name', locked: true, render: (rt) => (
+      { id: 'name', label: tx('common:type'), sort: 'name', locked: true, render: (rt) => (
         <div className="flex items-center gap-2.5">
           <div className="h-8 w-8 rounded-md bg-gray-50 border flex items-center justify-center shrink-0">
             <TypeIcon icon={rt.icon} className="h-4 w-4 text-gray-600" />
@@ -774,17 +769,17 @@ const setReminderMutation = useMutation({
           <button className={nameLinkCls(canViewRecords)} onClick={(e) => { e.stopPropagation(); openRecords(rt.slug) }} title={rt.name}>{rt.name}</button>
         </div>
       ) },
-      { id: 'description', label: 'Description', sort: 'description', className: 'max-w-[320px] truncate text-gray-500', render: (rt) => <span title={rt.description || ''}>{rt.description || 'No description'}</span> },
-      { id: 'fields', label: 'Fields', sort: 'fields', render: (rt) => fieldsChip(rt) },
-      { id: 'reminders', label: 'Reminders', sort: 'reminders', render: (rt) => remindersChip(rt, true) },
-      { id: 'bot', label: 'Reminder bot', render: (rt) => botName(rt.telegram_bot_id) || <span className="text-gray-400">-</span> },
-      { id: 'ownership', label: 'Ownership', render: (rt) => rt.track_ownership ? 'Tracked' : <span className="text-gray-400">-</span> },
-      { id: 'status', label: 'Status', sort: 'status', render: (rt) => <Badge variant={rt.active ? 'success' : 'secondary'}>{rt.active ? 'Active' : 'Inactive'}</Badge> },
+      { id: 'description', label: tx('common:description'), sort: 'description', className: 'max-w-[320px] truncate text-gray-500', render: (rt) => <span title={rt.description || ''}>{rt.description || tx('types:noDescription')}</span> },
+      { id: 'fields', label: tx('types:fields'), sort: 'fields', render: (rt) => fieldsChip(rt) },
+      { id: 'reminders', label: tx('types:reminders'), sort: 'reminders', render: (rt) => remindersChip(rt, true) },
+      { id: 'bot', label: tx('types:reminderBot'), render: (rt) => botName(rt.telegram_bot_id) || <span className="text-gray-400">-</span> },
+      { id: 'ownership', label: tx('types:ownership'), render: (rt) => rt.track_ownership ? tx('types:tracked') : <span className="text-gray-400">-</span> },
+      { id: 'status', label: tx('common:status'), sort: 'status', render: (rt) => <Badge variant={rt.active ? 'success' : 'secondary'}>{rt.active ? tx('common:active') : tx('common:inactive')}</Badge> },
     ]
     return (
       <DataTable rows={shownTypes} rowKey={(rt) => rt.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         onRowClick={canViewRecords ? (rt) => openRecords(rt.slug) : undefined} actions={(rt) => typeActions(rt)}
-        empty={<EmptyRows title={allTypes.length ? 'No record types match' : 'No record types yet'} hint={allTypes.length ? undefined : canCreateType ? 'Create one to start tracking renewals.' : ''} />}
+        empty={<EmptyRows title={allTypes.length ? tx('types:noRecordTypesMatch') : tx('types:noRecordTypesYet')} hint={allTypes.length ? undefined : canCreateType ? tx('types:createOneToStartTrackingRenewals') : ''} />}
         pager={pager} />
     )
   })()
@@ -793,23 +788,17 @@ const setReminderMutation = useMutation({
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex shrink-0 items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Record Types</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{tx('types:recordTypes')}</h1>
           <p className="text-sm text-gray-500">
-            {canViewRecords && canManageFields
-              ? 'Click a type to view its records, or manage its fields.'
-              : canViewRecords
-                ? 'Click a type to view its records.'
-                : canManageFields
-                  ? 'Manage the fields of each record type.'
-                  : ''}
+            {canViewRecords ? canManageFields ? tx('types:clickATypeToViewIts') : tx('types:clickATypeToViewIts2') : canManageFields ? tx('types:manageTheFieldsOfEachRecord') : ''}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {canCreateType && <Button onClick={() => setShowCreate(true)}>+ Create Record Type</Button>}
+          {canCreateType && <Button onClick={() => setShowCreate(true)}>{tx('types:createRecordType')}</Button>}
         </div>
       </div>
 
-      <TableToolbar state={t} searchPlaceholder="Search record types…" filterFields={filterFields} sorts={TYPE_SORTS}
+      <TableToolbar state={t} searchPlaceholder={tx('types:searchRecordTypes')} filterFields={filterFields} sorts={TYPE_SORTS}
         columns={viewMode === 'details' ? TYPE_COLUMNS : undefined}>
         <ViewSwitcher mode={viewMode} onChange={changeViewMode} />
       </TableToolbar>
@@ -861,8 +850,8 @@ const setReminderMutation = useMutation({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowCreate(false)}>
           <div className="w-full max-w-2xl max-h-[85vh] flex flex-col bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 py-4 border-b">
-              <h2 className="text-lg font-semibold">Create Record Type</h2>
-              <button onClick={() => setShowCreate(false)} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">
+              <h2 className="text-lg font-semibold">{tx('types:createRecordType2')}</h2>
+              <button onClick={() => setShowCreate(false)} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label={tx('common:close')}>
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -871,15 +860,15 @@ const setReminderMutation = useMutation({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="space-y-1 md:col-span-1">
-                  <label className="text-xs font-medium text-gray-500">Name *</label>
-                  <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Insurance" required />
+                  <label className="text-xs font-medium text-gray-500">{tx('types:name')}</label>
+                  <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={tx('types:eGInsurance')} required />
                 </div>
                 <div className="space-y-1 md:col-span-1">
-                  <label className="text-xs font-medium text-gray-500">Description</label>
-                  <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional" />
+                  <label className="text-xs font-medium text-gray-500">{tx('common:description')}</label>
+                  <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={tx('common:optional')} />
                 </div>
                 <div className="space-y-1 md:col-span-1">
-                  <label className="text-xs font-medium text-gray-500">Icon</label>
+                  <label className="text-xs font-medium text-gray-500">{tx('types:icon')}</label>
                   <IconPicker value={form.icon} onChange={(v) => setForm({ ...form, icon: v })} />
                 </div>
               </div>
@@ -887,19 +876,19 @@ const setReminderMutation = useMutation({
               {canViewBots && (
               <div className="space-y-1">
                 <label className="text-xs font-medium text-gray-500 flex items-center gap-1.5">
-                  <Bot className="h-3.5 w-3.5" /> Reminder bot (optional)
+                  <Bot className="h-3.5 w-3.5" />{' '}{tx('types:reminderBotOptional')}
                 </label>
                 <Select
                   className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                   value={form.telegram_bot_id}
                   onChange={(e) => setForm({ ...form, telegram_bot_id: e.target.value })}
                 >
-                  <option value="">Each recipient's own bot</option>
+                  <option value="">{tx('types:eachRecipientsOwnBot')}</option>
                   {(bots || []).map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}{b.active ? '' : ' (inactive)'}</option>
+                    <option key={b.id} value={b.id}>{b.active ? b.name : tx('common:nameInactive', { name: b.name })}</option>
                   ))}
                 </Select>
-                <p className="text-xs text-gray-400">When set, reminders for this type are sent with this bot only.</p>
+                <p className="text-xs text-gray-400">{tx('types:whenSetRemindersForThisType')}</p>
               </div>
               )}
 
@@ -907,10 +896,10 @@ const setReminderMutation = useMutation({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-medium text-gray-700">
-                    Fields <span className="text-gray-400 font-normal">(define at least one)</span>
+                    <Rich k="types:fieldsDefineAtLeastOne" c={{ s: <span className="text-gray-400 font-normal" /> }} />
                   </h3>
                   <Button type="button" variant="outline" size="sm" onClick={() => setFieldDrafts([...fieldDrafts, emptyField()])}>
-                    <Plus className="h-4 w-4 mr-1" /> Add field
+                    <Plus className="h-4 w-4 mr-1" />{' '}{tx('common:addField')}
                   </Button>
                 </div>
 
@@ -925,30 +914,30 @@ const setReminderMutation = useMutation({
                     return (
                       <div key={idx} className="rounded-md border p-3 bg-gray-50 space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-gray-400">Field {idx + 1}</span>
+                          <span className="text-xs font-medium text-gray-400">{tx('types:fieldIdx', { idx: idx + 1 })}</span>
                           <button
                             type="button"
                             className="p-1 rounded text-gray-300 hover:text-red-600 hover:bg-red-50 disabled:opacity-30"
                             onClick={() => setFieldDrafts(fieldDrafts.filter((_, i) => i !== idx))}
                             disabled={fieldDrafts.length <= 1}
-                            title={fieldDrafts.length <= 1 ? 'At least one field is required' : 'Remove'}
-                            aria-label={`Remove field ${idx + 1}`}
+                            title={fieldDrafts.length <= 1 ? tx('types:atLeastOneFieldIsRequired') : tx('common:remove')}
+                            aria-label={tx('types:removeFieldIdx', { idx: idx + 1 })}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                           <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-500">Field name</label>
+                            <label className="text-xs font-medium text-gray-500">{tx('types:fieldName')}</label>
                             <Input
                               className="h-9"
-                              placeholder="e.g. Policy Number"
+                              placeholder={tx('types:eGPolicyNumber')}
                               value={draft.name}
                               onChange={(e) => update({ name: e.target.value })}
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-500">Type</label>
+                            <label className="text-xs font-medium text-gray-500">{tx('common:type')}</label>
                             <Select
                               className="h-9"
                               value={draft.field_type}
@@ -963,11 +952,11 @@ const setReminderMutation = useMutation({
                         <div className="flex flex-col md:flex-row md:items-end gap-2.5">
                           <div className="space-y-1 flex-1">
                             <label className="text-xs font-medium text-gray-500">
-                              {needsOptions ? 'Dropdown options (comma-separated)' : 'Help text (optional)'}
+                              {needsOptions ? tx('types:dropdownOptionsCommaSeparated') : tx('types:helpTextOptional')}
                             </label>
                             <Input
                               className="h-9"
-                              placeholder={needsOptions ? 'Active, Pending, Closed' : 'Shown under the field in forms'}
+                              placeholder={needsOptions ? tx('types:activePendingClosed') : tx('types:shownUnderTheFieldInForms')}
                               value={needsOptions ? draft.options : draft.help_text}
                               onChange={(e) => update(needsOptions ? { options: e.target.value } : { help_text: e.target.value })}
                             />
@@ -979,7 +968,7 @@ const setReminderMutation = useMutation({
                               checked={draft.required}
                               onChange={(e) => update({ required: e.target.checked })}
                             />
-                            Required
+                            {tx('types:required')}
                           </label>
                         </div>
                       </div>
@@ -989,9 +978,9 @@ const setReminderMutation = useMutation({
               </div>
             </form>
             <div className="flex justify-end gap-2 px-6 py-4 border-t">
-              <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>{tx('common:cancel')}</Button>
               <Button onClick={handleCreate} loading={createMutation.isPending}>
-                {createMutation.isPending ? 'Creating...' : 'Create record type'}
+                {createMutation.isPending ? tx('types:creating') : tx('types:createRecordType3')}
               </Button>
             </div>
           </div>
@@ -1013,8 +1002,8 @@ function EditFieldModal({ field, onClose, onSave, busy }: {
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="w-full max-h-[90dvh] max-w-sm overflow-y-auto bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b">
-          <h2 className="text-base font-semibold">Edit field</h2>
-          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">
+          <h2 className="text-base font-semibold">{tx('types:editField')}</h2>
+          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label={tx('common:close')}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -1031,12 +1020,12 @@ function EditFieldModal({ field, onClose, onSave, busy }: {
           className="px-5 py-4 space-y-4"
         >
           <div className="space-y-1">
-            <label className="text-sm font-medium">Field name <span className="text-red-500">*</span></label>
+            <label className="text-sm font-medium">{tx('types:fieldName')}{' '}<span className="text-red-500">*</span></label>
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus />
-            <p className="text-xs text-gray-400">Renaming keeps the values already stored.</p>
+            <p className="text-xs text-gray-400">{tx('types:renamingKeepsTheValuesAlreadyStored')}</p>
           </div>
           <div className="space-y-1">
-            <label className="text-sm font-medium">Field type</label>
+            <label className="text-sm font-medium">{tx('types:fieldType')}</label>
             <Select
               value={form.field_type}
               onChange={(e) => setForm({ ...form, field_type: e.target.value })}
@@ -1047,7 +1036,7 @@ function EditFieldModal({ field, onClose, onSave, busy }: {
             </Select>
             {!isCurrentType && (
               <p className="text-xs text-amber-600">
-                Changing the type changes how existing values are interpreted.
+                {tx('types:changingTheTypeChangesHowExisting')}
               </p>
             )}
           </div>
@@ -1058,11 +1047,11 @@ function EditFieldModal({ field, onClose, onSave, busy }: {
               checked={form.required}
               onChange={(e) => setForm({ ...form, required: e.target.checked })}
             />
-            Required
+            {tx('types:required')}
           </label>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={busy || !form.name.trim()}>Save changes</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
+            <Button type="submit" disabled={busy || !form.name.trim()}>{tx('common:saveChanges')}</Button>
           </div>
         </form>
       </div>
@@ -1085,7 +1074,7 @@ function OptionAddForm({ busy, onAdd }: { busy: boolean; onAdd: (value: string) 
     >
       <Input
         className="h-8 text-xs"
-        placeholder="New option (e.g. Active)"
+        placeholder={tx('types:newOptionEGActive')}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
@@ -1114,48 +1103,46 @@ function DeleteTypeModal({ recordType, recordCount, onClose, onConfirm, busy }: 
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <h2 className="text-base font-semibold flex items-center gap-2 text-red-600">
             <TriangleAlert className="h-5 w-5" />
-            {step === 1 ? 'Delete record type' : 'Final confirmation'}
+            {step === 1 ? tx('types:deleteRecordType') : tx('types:finalConfirmation')}
           </h2>
-          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">
+          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label={tx('common:close')}>
             <X className="h-5 w-5" />
           </button>
         </div>
         {step === 1 ? (
           <div className="px-5 py-4 space-y-4">
             <p className="text-sm text-gray-700">
-              You are about to delete <span className="font-semibold">{recordType.name}</span>.
+              <Rich k="types:youAreAboutToDeleteName" v={{ name: recordType.name }} c={{ s: <span className="font-semibold" /> }} />
             </p>
             <div className="p-3 rounded-md bg-red-50 text-red-700 text-sm space-y-1">
-              <p>Every record of this type will be <strong>permanently deleted</strong>.</p>
-              <p className="text-xs text-red-500">This includes all field values, imported data and history. This cannot be undone.</p>
+              <p><Rich k="types:everyRecordOfThisTypeWill" c={{ strong: <strong /> }} /></p>
+              <p className="text-xs text-red-500">{tx('types:thisIncludesAllFieldValuesImported')}</p>
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
               <Button type="button" className="bg-red-600 hover:bg-red-700 text-white" onClick={() => setStep(2)}>
-                Continue
+                {tx('common:continue')}
               </Button>
             </div>
           </div>
         ) : (
           <div className="px-5 py-4 space-y-4">
             <p className="text-sm text-gray-700">
-              Delete <span className="font-semibold">{recordType.name}</span>
-              {recordCount > 0 && <> and its <span className="font-semibold">{recordCount}</span> field definitions</>}
-              {recordCount > 0 ? ', including every stored record value?' : '?'}
+              <Rich k={recordCount > 0 ? 'types:deleteWithFields' : 'types:deleteType'} v={{ name: recordType.name, count: recordCount }} c={{ s: <span className="font-semibold" /> }} />
             </p>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-red-600" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-              <span className="text-gray-700">I understand this action is permanent and cannot be undone.</span>
+              <span className="text-gray-700">{tx('types:iUnderstandThisActionIsPermanent')}</span>
             </label>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>Keep it</Button>
+              <Button type="button" variant="outline" onClick={onClose}>{tx('common:keepIt')}</Button>
               <Button
                 type="button"
                 className="bg-red-600 hover:bg-red-700 text-white"
                 disabled={!ack || busy}
                 onClick={onConfirm}
               >
-                {busy ? 'Deleting...' : 'Delete permanently'}
+                {busy ? tx('types:deleting') : tx('common:deletePermanently')}
               </Button>
             </div>
           </div>
@@ -1192,28 +1179,28 @@ function EditTypeModal({ recordType, onClose, onSave, busy }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="w-full max-h-[90dvh] max-w-md overflow-y-auto bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b">
-          <h2 className="text-base font-semibold">Edit record type</h2>
-          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label="Close">
+          <h2 className="text-base font-semibold">{tx('types:editRecordType')}</h2>
+          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600" aria-label={tx('common:close')}>
           <X className="h-5 w-5" />
           </button>
         </div>
         <form onSubmit={submit} className="px-5 py-4 space-y-4">
           <div className="space-y-1">
-            <label className="text-sm font-medium">Name <span className="text-red-500">*</span></label>
+            <label className="text-sm font-medium">{tx('common:name')}{' '}<span className="text-red-500">*</span></label>
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus />
           </div>
           <div className="space-y-1">
-            <label className="text-sm font-medium">Description</label>
-            <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional" />
+            <label className="text-sm font-medium">{tx('common:description')}</label>
+            <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={tx('common:optional')} />
           </div>
           <div className="space-y-1">
-            <label className="text-sm font-medium">Icon</label>
+            <label className="text-sm font-medium">{tx('types:icon')}</label>
             <IconPicker value={form.icon} onChange={(v) => setForm({ ...form, icon: v })} />
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
             <Button type="submit" disabled={busy || !form.name.trim()}>
-              {busy ? 'Saving...' : 'Save changes'}
+              {busy ? tx('common:saving2') : tx('common:saveChanges')}
             </Button>
           </div>
         </form>
@@ -1229,15 +1216,15 @@ function RenewEarlySetting({ recordType }: { recordType: RecordType }) {
   const qc = useQueryClient()
   const save = useMutation({
     mutationFn: async (days: number) => api.put(`/record-types/${recordType.id}`, { renew_before_days: days }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['record-types'] }); toast.success('Renewal timing saved') },
-    onError: (err: any) => toast.error(err?.response?.data?.error?.message || 'Could not save renewal timing'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['record-types'] }); toast.success(tx('types:renewalTimingSaved')) },
+    onError: (err: any) => toast.error(err?.response?.data?.error?.message || tx('types:couldNotSaveRenewalTiming')),
   })
   const current = recordType.renew_before_days ?? 0
   return (
     <div>
       <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1.5">
         <CalendarClock className="h-4 w-4 text-gray-400" />
-        Renew early
+        {tx('types:renewEarly')}
       </label>
       <Select
         className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
@@ -1245,13 +1232,12 @@ function RenewEarlySetting({ recordType }: { recordType: RecordType }) {
         disabled={save.isPending}
         onChange={(e) => save.mutate(Number(e.target.value))}
       >
-        <option value={0}>On the expiry date</option>
-        {!EARLY_PRESETS.includes(current) && current > 0 && <option value={current}>{current} days before expiry</option>}
-        {EARLY_PRESETS.map((d) => <option key={d} value={d}>{d} days before expiry</option>)}
+        <option value={0}>{tx('types:onTheExpiryDate')}</option>
+        {!EARLY_PRESETS.includes(current) && current > 0 && <option value={current}>{tx('types:currentDaysBeforeExpiry', { current })}</option>}
+        {EARLY_PRESETS.map((d) => <option key={d} value={d}>{tx('types:dateDaysBeforeExpiry', { date: d })}</option>)}
       </Select>
       <p className="text-xs text-gray-400 mt-1">
-        Auto-renew records renew this many days early and their expiry moves forward right away (useful for domains, so nobody can grab them).
-        Records with auto-renew off get their alert on that day. Single records can still override this.
+        {tx('types:autoRenewRecordsRenewThisMany')}
       </p>
     </div>
   )

@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
@@ -13,8 +14,8 @@ export default function MoreMenu({ groups, onClose, wide = false }: {
   wide?: boolean
 }) {
   return (
-    <BottomSheet title="Menu" onClose={onClose}>
-      <nav aria-label="All pages" className="space-y-4 px-1 pb-2">
+    <BottomSheet title={tx('nav:menu')} onClose={onClose}>
+      <nav aria-label={tx('nav:allPages')} className="space-y-4 px-1 pb-2">
         {groups.map((g) => (
           <section key={g.label ?? 'top'}>
             {g.label && <h3 className="px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{g.label}</h3>}

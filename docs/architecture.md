@@ -163,7 +163,8 @@ twice. See [reminders.md](reminders.md).
 
 ## Clients
 
-* **Web** (`apps/web`): public pages (landing at `/welcome`, sign-in, sign-up, invites,
+* **Web** (`apps/web`): public pages (landing at `/` when signed out,
+  and at `/welcome`, sign-in, sign-up, invites,
   reset, terms, privacy) and a protected app shell. Pages load through `lazyPage()`;
   routes are wrapped in `RequirePermission`. `lib/api.ts` refreshes the access token on a
   401. Branding (colour, logo, favicon) is applied at runtime by `lib/branding.tsx`.

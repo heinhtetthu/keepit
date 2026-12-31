@@ -9,6 +9,7 @@
 - TanStack Query
 - React Router
 - Zustand (auth state)
+- i18next (see [translation.md](translation.md))
 
 ## Structure
 
@@ -25,6 +26,7 @@ apps/web/
 │   ├── pages/         # Route pages
 │   ├── store/         # Zustand stores
 │   ├── lib/           # API client, utils
+│   ├── i18n/          # Translations and languages
 │   └── types/         # TypeScript types
 ├── public/
 └── package.json

@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
@@ -127,7 +129,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
       const v = values[f.slug]
       const empty = v === '' || v === null || v === undefined ||
         (Array.isArray(v) && v.length === 0)
-      if (f.required && empty && !(record && f.field_type === 'secret')) errs[f.slug] = `${f.name} is required`
+      if (f.required && empty && !(record && f.field_type === 'secret')) errs[f.slug] = tx('records:nameIsRequiredField', { name: f.name })
     }
     setFieldErrors(errs)
     return Object.keys(errs).length === 0
@@ -138,7 +140,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
     setError('')
     setFieldErrors({})
     if (!name.trim()) {
-      setError('Name is required')
+      setError(tx('records:nameIsRequired'))
       return
     }
     if (!validate()) return
@@ -168,7 +170,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
         detail?.detail?.error?.message ||
         (typeof detail?.detail === 'string' ? detail.detail : null) ||
         err.message ||
-        'Failed to save record'
+        tx('records:failedToSaveRecord')
       setError(msg)
     } finally {
       setLoading(false)
@@ -204,7 +206,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onClick={onClose}>
       <Card className="w-full sm:max-w-2xl max-h-[94vh] sm:max-h-[90vh] rounded-t-xl sm:rounded-xl flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <CardHeader className="p-4 sm:p-6 pb-2 border-b bg-white z-10">
-          <CardTitle className="text-lg">{record ? 'Edit' : 'Add'} {recordType.name}</CardTitle>
+          <CardTitle className="text-lg">{record ? tx('common:editName', { name: recordType.name }) : tx('records:addName', { name: recordType.name })}</CardTitle>
         </CardHeader>
         <CardContent className="p-4 sm:p-6 min-h-0 flex-1 overflow-y-auto">
           <form onSubmit={handleSubmit} className="space-y-4" id="record-form">
@@ -223,7 +225,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
               <div className="space-y-1">
                 <label className="text-sm font-medium">
-                  Name <span className="text-red-500">*</span>
+                  {tx('common:name')}{' '}<span className="text-red-500">*</span>
                 </label>
                 <div className="flex gap-2">
                   <Input value={name} onChange={(e) => { setName(e.target.value); setNameTouched(true) }} required />
@@ -233,32 +235,32 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
                       variant="outline"
                       size="sm"
                       className="h-10 shrink-0"
-                      title={`Use "${suggestedName}"`}
+                      title={tx('records:useSuggestedName', { suggestedName })}
                       onClick={applyAutoName}
                     >
                       <RefreshCw className="h-3.5 w-3.5 mr-1" />
-                      Auto name
+                      {tx('records:autoName')}
                     </Button>
                   )}
                 </div>
                 {isTracked && (
                   <p className="text-xs text-gray-400">
-                    {suggestedName ? <>Suggested: <span className="font-medium">{suggestedName}</span></> : 'Fills automatically as "{Product Name} - {Assigned To}".'}
+                    {suggestedName ? <><Rich k="records:suggestedSuggestedName" v={{ suggestedName }} c={{ s: <span className="font-medium" /> }} /></> : tx('records:fillsAutomaticallyAsProductNameAssigned')}
                   </p>
                 )}
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Business status</label>
+                <label className="text-sm font-medium">{tx('records:businessStatus')}</label>
                 <SearchableSelect
                   options={[
-                    { value: 'active', label: 'Active' },
-                    { value: 'inactive', label: 'Inactive' },
-                    { value: 'pending', label: 'Pending' },
-                    { value: 'expired', label: 'Expired' },
+                    { value: 'active', label: tx('common:active') },
+                    { value: 'inactive', label: tx('common:inactive') },
+                    { value: 'pending', label: tx('records:pending') },
+                    { value: 'expired', label: tx('common:expired') },
                   ]}
                   value={status}
                   onChange={(v) => setStatus(v as string)}
-                  placeholder="Select status"
+                  placeholder={tx('records:selectStatus')}
                 />
               </div>
             </div>
@@ -271,9 +273,9 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
         </CardContent>
         {/* Sticky footer */}
         <div className="border-t bg-gray-50 p-3 sm:p-4 flex justify-end gap-2 sticky bottom-0 sm:static">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
           <Button type="submit" form="record-form" disabled={loading}>
-            {loading ? 'Saving…' : record ? 'Save Changes' : 'Create Record'}
+            {loading ? record ? tx('common:saving') : tx('common:saving') : record ? tx('records:saveChanges') : tx('records:createRecord')}
           </Button>
         </div>
       </Card>
@@ -316,15 +318,15 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
         <SearchableSelect
           options={[
             ...emps.map((e) => {
-              const bus = [...(e.shared ? ['Shared'] : []), ...e.business_units]
+              const bus = [...(e.shared ? [tx('common:shared')] : []), ...e.business_units]
               const buTag = bus.length ? bus.slice(0, 2).join(' / ') + (bus.length > 2 ? '…' : '') : null
               return { value: e.name, label: buTag ? `${e.name} · ${buTag}` : e.name, keywords: e.email ?? '' }
             }),
-            { value: CUSTOM_ASSIGNEE, label: 'Other (type manually)…' },
+            { value: CUSTOM_ASSIGNEE, label: tx('records:otherTypeManually') },
           ]}
           value={v ?? ''}
           onChange={(val) => onChange(val)}
-          placeholder={field.required ? 'Select a holder…' : 'Select a holder or leave empty'}
+          placeholder={field.required ? tx('records:selectAHolder') : tx('records:selectAHolderOrLeaveEmpty')}
         />
       )
     }
@@ -334,10 +336,10 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
           type="text"
           value={v === CUSTOM_ASSIGNEE ? '' : (v ?? '')}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Team / external name"
+          placeholder={tx('records:teamExternalName')}
         />
         <button type="button" className="text-xs text-primary hover:underline" onClick={() => onChange('')}>
-          ← back to the list
+          {tx('records:backToTheList')}
         </button>
       </div>
     )
@@ -352,11 +354,11 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
         <SearchableSelect
           options={[
             ...bus,
-            { value: CUSTOM_BU, label: 'Other (type manually)…' },
+            { value: CUSTOM_BU, label: tx('records:otherTypeManually') },
           ]}
           value={v ?? ''}
           onChange={(val) => onChange(val)}
-          placeholder={field.required ? 'Select business unit…' : 'Select business unit or leave empty'}
+          placeholder={field.required ? tx('records:selectBusinessUnit') : tx('records:selectBusinessUnitOrLeaveEmpty')}
         />
       )
     }
@@ -366,10 +368,10 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
           type="text"
           value={v === CUSTOM_BU ? '' : (v ?? '')}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Business unit name"
+          placeholder={tx('records:businessUnitName')}
         />
         <button type="button" className="text-xs text-primary hover:underline" onClick={() => onChange('')}>
-          ← back to business unit list
+          {tx('records:backToBusinessUnitList')}
         </button>
       </div>
     )
@@ -377,7 +379,7 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
 
   switch (field.field_type) {
     case 'secret':
-      return wrap(<div className="space-y-1"><Input type="password" autoComplete="new-password" value={v ?? ''} onChange={e => onChange(e.target.value)} placeholder={editing ? 'Leave blank to keep protected value' : 'Protected value'} /><p className="text-xs text-gray-500">Encrypted and masked. Not searchable or included in reminders/exports.</p></div>)
+      return wrap(<div className="space-y-1"><Input type="password" autoComplete="new-password" value={v ?? ''} onChange={e => onChange(e.target.value)} placeholder={editing ? tx('records:leaveBlankToKeepProtectedValue') : tx('records:protectedValue')} /><p className="text-xs text-gray-500">{tx('records:encryptedAndMaskedNotSearchableOr')}</p></div>)
     case 'long_text':
       return wrap(
         <textarea
@@ -390,8 +392,8 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
       return wrap(
         <div className="flex w-fit rounded-md border border-input overflow-hidden" role="group" aria-label={field.name}>
           {[
-            { label: 'No', value: false },
-            { label: 'Yes', value: true },
+            { label: tx('common:no'), value: false },
+            { label: tx('common:yes'), value: true },
           ].map((opt) => {
             const active = v === opt.value || (v == null && opt.value === false)
             return (
@@ -420,7 +422,7 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
           options={(field.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
           value={v ?? ''}
           onChange={(val) => onChange(val as string)}
-          placeholder="Select..."
+          placeholder={tx('records:select')}
         />
       )
     case 'multi_select':
@@ -430,7 +432,7 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, holder
           options={(field.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
           value={Array.isArray(v) ? v : []}
           onChange={(val) => onChange(val as string[])}
-          placeholder="Select one or more..."
+          placeholder={tx('records:selectOneOrMore')}
         />
       )
     case 'integer':

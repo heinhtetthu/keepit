@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { WifiOff } from 'lucide-react'
 
@@ -23,7 +24,7 @@ export default function ConnectionBanner() {
   return (
     <div role="status" className="flex items-center justify-center gap-2 bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-800">
       <WifiOff className="h-3.5 w-3.5" />
-      {offline ? 'You are offline. Changes will not be saved until the connection is back.' : 'Keepit cannot reach its server right now. Retrying automatically…'}
+      {offline ? tx('nav:youAreOfflineChangesWillNot') : tx('nav:keepitCannotReachItsServerRight')}
     </div>
   )
 }

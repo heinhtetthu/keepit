@@ -1,3 +1,4 @@
+import { tx, said, locale } from '@/i18n'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { lazyPage } from '../../components/Progress'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -25,17 +26,17 @@ const RenewalReports = lazyPage(() => import('./RenewalReports'))
 type ReportDef = { key: string; group: 'Assets' | 'Renewals'; title: string; description: string; icon: typeof Laptop; permission: string; dated?: boolean }
 
 const REPORTS: ReportDef[] = [
-  { key: 'inventory', group: 'Assets', title: 'Asset inventory', description: 'Every asset with holder, status, value and warranty', icon: Boxes, permission: 'asset.view' },
-  { key: 'repairs', group: 'Assets', title: 'Repairs & costs', description: 'What broke, who fixed it and what it cost', icon: Wrench, permission: 'itlog.view', dated: true },
-  { key: 'maintenance', group: 'Assets', title: 'Maintenance checks', description: 'Checks done and issues found', icon: ClipboardCheck, permission: 'itlog.view', dated: true },
-  { key: 'borrows', group: 'Assets', title: 'Borrows', description: 'Items lent out, due and overdue', icon: Handshake, permission: 'itlog.view', dated: true },
-  { key: 'warranties', group: 'Assets', title: 'Warranty expiry', description: 'Warranties ending soon or already expired', icon: ShieldCheck, permission: 'asset.view', dated: true },
-  { key: 'holders', group: 'Assets', title: 'Who holds what', description: 'Assets per person and business unit', icon: Users, permission: 'asset.view' },
-  { key: 'lifecycle', group: 'Assets', title: 'Lifecycle & replacement', description: 'Age, replacement dates and book value', icon: Hourglass, permission: 'asset.view' },
-  { key: 'forecast', group: 'Renewals', title: 'Renewal forecast', description: 'Upcoming renewal costs by month', icon: TrendingUp, permission: 'report.view' },
-  { key: 'allocation', group: 'Renewals', title: 'License cost allocation', description: 'Seat costs by business unit', icon: BarChart3, permission: 'report.view' },
-  { key: 'export', group: 'Renewals', title: 'Export records', description: 'Excel or PDF of a record type', icon: FileDown, permission: 'report.view' },
-  { key: 'downloads', group: 'Renewals', title: 'My downloads', description: 'Reports you generated recently', icon: Download, permission: 'report.view' },
+  { key: 'inventory', group: 'Assets', title: tx('reports:assetInventory'), description: tx('reports:everyAssetWithHolderStatusValue'), icon: Boxes, permission: 'asset.view' },
+  { key: 'repairs', group: 'Assets', title: tx('reports:repairsCosts'), description: tx('reports:whatBrokeWhoFixedItAnd'), icon: Wrench, permission: 'itlog.view', dated: true },
+  { key: 'maintenance', group: 'Assets', title: tx('common:maintenanceChecks'), description: tx('reports:checksDoneAndIssuesFound'), icon: ClipboardCheck, permission: 'itlog.view', dated: true },
+  { key: 'borrows', group: 'Assets', title: tx('common:borrows'), description: tx('reports:itemsLentOutDueAndOverdue'), icon: Handshake, permission: 'itlog.view', dated: true },
+  { key: 'warranties', group: 'Assets', title: tx('reports:warrantyExpiry'), description: tx('reports:warrantiesEndingSoonOrAlreadyExpired'), icon: ShieldCheck, permission: 'asset.view', dated: true },
+  { key: 'holders', group: 'Assets', title: tx('reports:whoHoldsWhat'), description: tx('reports:assetsPerPersonAndBusinessUnit'), icon: Users, permission: 'asset.view' },
+  { key: 'lifecycle', group: 'Assets', title: tx('reports:lifecycleReplacement'), description: tx('reports:ageReplacementDatesAndBookValue'), icon: Hourglass, permission: 'asset.view' },
+  { key: 'forecast', group: 'Renewals', title: tx('reports:renewalForecast'), description: tx('reports:upcomingRenewalCostsByMonth'), icon: TrendingUp, permission: 'report.view' },
+  { key: 'allocation', group: 'Renewals', title: tx('reports:licenseCostAllocation'), description: tx('reports:seatCostsByBusinessUnit'), icon: BarChart3, permission: 'report.view' },
+  { key: 'export', group: 'Renewals', title: tx('reports:exportRecords'), description: tx('reports:excelOrPDFOfARecord'), icon: FileDown, permission: 'report.view' },
+  { key: 'downloads', group: 'Renewals', title: tx('reports:myDownloads'), description: tx('reports:reportsYouGeneratedRecently'), icon: Download, permission: 'report.view' },
 ]
 const ASSET_KINDS = new Set(['inventory', 'repairs', 'maintenance', 'borrows', 'warranties', 'holders', 'lifecycle'])
 
@@ -52,7 +53,7 @@ export default function Reports() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="shrink-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Reports</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{tx('common:reports')}</h1>
         <p className="mt-1 text-sm text-gray-500">{current.description}</p>
       </div>
       <section key={current.key} className="flex min-h-0 min-w-0 flex-1 animate-page-in flex-col gap-4">
@@ -68,7 +69,7 @@ function ReportPicker({ reports, current, onPick }: { reports: ReportDef[]; curr
   const groups = (['Assets', 'Renewals'] as const).map((g) => ({ g, items: reports.filter((r) => r.group === g) })).filter((x) => x.items.length)
   return (
     <Popover align="left" panelClassName="w-[min(34rem,calc(100vw-2rem))] p-2" trigger={
-      <Button variant="outline" className="h-9 gap-2 pl-2 pr-2.5 font-medium" aria-label={`Report: ${current.title}. Change report`}>
+      <Button variant="outline" className="h-9 gap-2 pl-2 pr-2.5 font-medium" aria-label={tx('reports:reportTitleChangeReport', { title: current.title })}>
         <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground"><current.icon className="h-3.5 w-3.5" /></span>
         <span className="max-w-[12rem] truncate">{current.title}</span>
         <ChevronDown className="h-4 w-4 text-gray-400" />
@@ -78,7 +79,7 @@ function ReportPicker({ reports, current, onPick }: { reports: ReportDef[]; curr
         <div className="grid gap-x-2 sm:grid-cols-2">
           {groups.map(({ g, items }) => (
             <div key={g}>
-              <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{g}</p>
+              <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{said(g)}</p>
               {items.map((r) => {
                 const active = r.key === current.key
                 return (
@@ -101,8 +102,8 @@ function ReportPicker({ reports, current, onPick }: { reports: ReportDef[]; curr
 }
 
 const RANGES = [
-  { key: '30', label: 'Last 30 days' }, { key: '90', label: 'Last 90 days' }, { key: 'year', label: 'This year' },
-  { key: 'next90', label: 'Next 90 days' }, { key: 'all', label: 'All time' }, { key: 'custom', label: 'Custom…' },
+  { key: '30', label: tx('reports:last30Days') }, { key: '90', label: tx('reports:last90Days') }, { key: 'year', label: tx('reports:thisYear') },
+  { key: 'next90', label: tx('reports:next90Days') }, { key: 'all', label: tx('reports:allTime') }, { key: 'custom', label: tx('reports:custom') },
 ]
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 function rangeDates(key: string): { from?: string; to?: string } {
@@ -135,19 +136,22 @@ const BADGE: Record<string, string> = {
   'Not set': 'bg-gray-100 text-gray-600', Retired: 'bg-gray-100 text-gray-600',
 }
 const dash = <span className="text-gray-300">-</span>
+/** Columns whose values are Keepit's own words; the others hold what people typed. */
+const OWN_WORDS = new Set(['status', 'state', 'stage', 'body', 'os'])
+const read = (key: string, v: string) => (OWN_WORDS.has(key) ? said(v) : v)
 
 function cell(key: string, type: ColType, row: Row) {
   const v = row[key]
   if (v === null || v === undefined || v === '') return dash
   if (type === 'money') return formatMoney(v, (row.currency as string) || undefined)
   if (type === 'date') return <span className="tabular-nums">{formatDate(String(v))}</span>
-  if (key === 'days_left') return <span className={cn('tabular-nums', Number(v) < 0 ? 'text-red-600' : Number(v) <= 30 ? 'text-amber-700' : '')}>{Number(v) < 0 ? `${-Number(v)} days ago` : `${v} days`}</span>
-  if (BADGE[String(v)]) return <span className={cn('inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', BADGE[String(v)])}>{v}</span>
+  if (key === 'days_left') return <span className={cn('tabular-nums', Number(v) < 0 ? 'text-red-600' : Number(v) <= 30 ? 'text-amber-700' : '')}>{Number(v) < 0 ? tx('reports:numberDaysAgo', { Number: -Number(v) }) : tx('reports:valueDays', { value: v })}</span>
+  if (BADGE[String(v)]) return <span className={cn('inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', BADGE[String(v)])}>{said(String(v))}</span>
   if ((key === 'asset' || key === 'item') && row.asset_id) return <Link className="font-medium text-gray-900 hover:text-primary hover:underline" to={`/assets/${row.asset_id}`}>{v}</Link>
   if (key === 'employee' && row.employee_id) return <Link className="font-medium text-gray-900 hover:text-primary hover:underline" to={`/employees/${row.employee_id}`}>{v}</Link>
   if (key === 'asset' || key === 'item' || key === 'employee') return <span className="font-medium text-gray-900">{v}</span>
   if (key === 'serial') return <span className="font-mono text-xs">{v}</span>
-  return String(v)
+  return read(key, String(v))
 }
 
 function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode }) {
@@ -169,17 +173,17 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
   // Filters come from the report's own columns; choice filters list the values present in the rows.
   const fields = useMemo(() => cols.map((c, i) => {
     const options = c.type === 'choice'
-      ? [...new Set(all.map((r) => r[c.key]).filter((v) => v !== null && v !== undefined && v !== '').map(String))].sort((a, b) => a.localeCompare(b))
+      ? [...new Set(all.map((r) => r[c.key]).filter((v) => v !== null && v !== undefined && v !== '').map(String))].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v, label: read(c.key, v) }))
       : []
-    return filterField(c.key, c.label, FILTER_TYPE[c.type], options, i)
+    return filterField(c.key, said(c.label), FILTER_TYPE[c.type], options, i)
   }), [cols, all])
   const columns = useMemo<Column<Row>[]>(() => cols.map((c) => ({
-    id: c.key, label: c.label, sort: c.key, locked: c.key === setup.lock,
+    id: c.key, label: said(c.label), sort: c.key, locked: c.key === setup.lock,
     align: c.type === 'money' || c.type === 'number' ? 'right' : undefined,
     className: c.type === 'text' && !['asset', 'item', 'employee', 'serial'].includes(c.key) ? 'max-w-[18rem] truncate' : undefined,
     render: (r: Row) => cell(c.key, c.type, r),
   })), [cols, setup.lock])
-  const sorts = useMemo<SortDef[]>(() => cols.map((c) => ({ id: c.key, label: c.label, kind: c.type === 'date' ? 'date' : c.type === 'money' || c.type === 'number' ? 'number' : 'text' })), [cols])
+  const sorts = useMemo<SortDef[]>(() => cols.map((c) => ({ id: c.key, label: said(c.label), kind: c.type === 'date' ? 'date' : c.type === 'money' || c.type === 'number' ? 'number' : 'text' })), [cols])
 
   const view = clientRows(all, { search: t.search, filters: t.filters, sort: t.sort, order: t.order, page: t.page, pageSize: t.pageSize },
     fields, (r, k) => r[k], (r) => cols.map((c) => r[c.key] ?? '').join(' '))
@@ -205,20 +209,20 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         {picker}
         {def.dated && (
-          <Select className="w-40" value={period} onChange={(e) => { setPeriod(e.target.value); t.setPage(1) }} aria-label="Period">
+          <Select className="w-40" value={period} onChange={(e) => { setPeriod(e.target.value); t.setPage(1) }} aria-label={tx('reports:period')}>
             {RANGES.filter((r) => kind === 'warranties' || r.key !== 'next90').map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
           </Select>
         )}
         {def.dated && period === 'custom' && (
           <div className="flex items-center gap-2">
-            <Input type="date" className="h-9 w-40" value={custom.from} onChange={(e) => { setCustom({ ...custom, from: e.target.value }); t.setPage(1) }} aria-label="From" />
-            <span className="text-gray-400">to</span>
-            <Input type="date" className="h-9 w-40" value={custom.to} onChange={(e) => { setCustom({ ...custom, to: e.target.value }); t.setPage(1) }} aria-label="To" />
+            <Input type="date" className="h-9 w-40" value={custom.from} onChange={(e) => { setCustom({ ...custom, from: e.target.value }); t.setPage(1) }} aria-label={tx('reports:from')} />
+            <span className="text-gray-400">{tx('reports:to2')}</span>
+            <Input type="date" className="h-9 w-40" value={custom.to} onChange={(e) => { setCustom({ ...custom, to: e.target.value }); t.setPage(1) }} aria-label={tx('reports:to')} />
           </div>
         )}
         <Button variant="outline" size="sm" className="ml-auto" disabled={!view.total || exporting} onClick={exportCsv}
-          title={filtered ? 'Export the rows that match the current filters' : 'Export every row in this report'}>
-          <Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">{exporting ? 'Preparing…' : filtered ? `CSV (${view.total})` : 'CSV'}</span>
+          title={filtered ? tx('reports:exportTheRowsThatMatchThe') : tx('reports:exportEveryRowInThisReport')}>
+          <Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">{exporting ? tx('common:preparing') : filtered ? tx('reports:csvTotal', { total: view.total }) : tx('reports:csv')}</span>
         </Button>
       </div>
 
@@ -226,21 +230,21 @@ function AssetReportView({ def, picker }: { def: ReportDef; picker: ReactNode })
         {(data?.summary ?? [{ label: '', value: '' }, { label: '', value: '' }, { label: '', value: '' }]).map((s, i) => (
           <div key={i} className={cn('rounded-xl border bg-white px-3.5 py-2.5 shadow-soft', !data && 'skeleton h-14 border-0')}>
             {data && <>
-              <p className="truncate text-xs text-gray-500">{s.label}</p>
+              <p className="truncate text-xs text-gray-500">{said(s.label)}</p>
               <p className="break-words text-base font-semibold sm:truncate sm:text-lg tabular-nums text-gray-900">{typeof s.value === 'number' && s.currency ? formatMoney(s.value, s.currency) : s.value}</p>
-              {s.hint && <p className="truncate text-[11px] text-gray-400" title={s.hint}>{s.hint}</p>}
+              {s.hint && <p className="truncate text-[11px] text-gray-400" title={said(s.hint)}>{said(s.hint)}</p>}
             </>}
           </div>
         ))}
       </div>
 
-      <TableToolbar state={t} searchPlaceholder={`Search ${def.title.toLowerCase()}…`} filterFields={fields} sorts={sorts} columns={columns} />
+      <TableToolbar state={t} searchPlaceholder={tx('reports:searchTitle', { title: locale() ? def.title : def.title.toLowerCase() })} filterFields={fields} sorts={sorts} columns={columns} />
 
       <DataTable rows={view.rows} rowKey={(r) => r.__i} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading && !data} fetching={isFetching} error={error ? errorMessage(error) : null}
-        empty={<EmptyRows icon={<CalendarClock className="h-9 w-9" />} title="Nothing to show" hint={filtered ? 'Clear the search or filters.' : def.dated ? 'Try a wider period.' : undefined} />}
-        pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'rows' }} />
-      {data?.truncated && <p className="shrink-0 text-xs text-amber-700">Showing the first 5,000 rows. Narrow the period for a complete view.</p>}
+        empty={<EmptyRows icon={<CalendarClock className="h-9 w-9" />} title={tx('reports:nothingToShow')} hint={filtered ? tx('reports:clearTheSearchOrFilters') : def.dated ? tx('reports:tryAWiderPeriod') : undefined} />}
+        pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('reports:rows') }} />
+      {data?.truncated && <p className="shrink-0 text-xs text-amber-700">{tx('reports:showingTheFirst5000Rows')}</p>}
     </>
   )
 }

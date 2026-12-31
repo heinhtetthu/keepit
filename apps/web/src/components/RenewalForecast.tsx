@@ -1,3 +1,4 @@
+import { tx, locale } from '@/i18n'
 import { useSessionState } from '@/lib/session-state'
 import { useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -43,7 +44,7 @@ type GroupRow = MoneyGroup & { id: string; month?: string; business_unit?: strin
 
 // The API sends decimal strings; preserve cents instead of doing float arithmetic.
 function money(value: string | null) {
-  if (value === null) return 'Unknown'
+  if (value === null) return tx('common:unknown')
   const neg = value.startsWith('-')
   const [whole, fraction = ''] = value.replace('-', '').split('.')
   return `${neg ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction.padEnd(2, '0').slice(0, 2)}`
@@ -83,6 +84,9 @@ function group(items: Item[], key: (i: Item) => (string | null)[]): GroupRow[] {
 
 const PAGE = 100
 const MAX_PAGES = 20
+/** What the forecast calls rows with nothing filled in: compared, saved in views and exported in English, read in the chosen language. */
+const NAMED: Record<string, string> = { Unassigned: tx('renewals:unassigned'), Unspecified: tx('renewals:unspecified'), 'Cycle not set': tx('renewals:cycleNotSet'), 'Next expiry': tx('renewals:nextExpiry'), 'Cycle projection': tx('renewals:cycleProjection') }
+const named = (values: string[]) => values.map((value) => ({ value, label: NAMED[value] ?? value }))
 const basis = (i: Item) => (i.projected ? 'Cycle projection' : 'Next expiry')
 const itemValue = (i: Item, k: string): unknown => {
   switch (k) {
@@ -97,23 +101,23 @@ const itemValue = (i: Item, k: string): unknown => {
 }
 const groupValue = (r: GroupRow, k: string): unknown => (k === 'amount' ? (r.amount === null ? null : Number(r.amount)) : (r as unknown as Record<string, unknown>)[k])
 const amountCell = (r: MoneyGroup) => (
-  <span className="tabular-nums">{money(r.amount)}{r.unpriced_renewals > 0 && <span className="ml-2 text-xs text-amber-700">{r.unpriced_renewals} unpriced</span>}</span>
+  <span className="tabular-nums">{money(r.amount)}{r.unpriced_renewals > 0 && <span className="ml-2 text-xs text-amber-700">{tx('renewals:unpricedRenewalsUnpriced', { unpriced_renewals: r.unpriced_renewals })}</span>}</span>
 )
 
 const MONTH_COLUMNS: Column<GroupRow>[] = [
-  { id: 'month', label: 'Month', sort: 'month', locked: true, render: (r) => <span className="font-medium tabular-nums text-gray-900">{r.month}</span> },
-  { id: 'g_currency', label: 'Currency', sort: 'currency', render: (r) => r.currency || 'Unspecified' },
-  { id: 'g_amount', label: 'Known amount', sort: 'amount', align: 'right', render: amountCell },
-  { id: 'g_renewals', label: 'Renewals', sort: 'renewals', align: 'right', render: (r) => r.renewals.toLocaleString() },
+  { id: 'month', label: tx('renewals:month'), sort: 'month', locked: true, render: (r) => <span className="font-medium tabular-nums text-gray-900">{r.month}</span> },
+  { id: 'g_currency', label: tx('common:currency'), sort: 'currency', render: (r) => r.currency || tx('renewals:unspecified') },
+  { id: 'g_amount', label: tx('renewals:knownAmount'), sort: 'amount', align: 'right', render: amountCell },
+  { id: 'g_renewals', label: tx('common:renewals'), sort: 'renewals', align: 'right', render: (r) => r.renewals.toLocaleString(locale()) },
 ]
 const UNIT_COLUMNS: Column<GroupRow>[] = [
-  { id: 'unit', label: 'Business unit', sort: 'business_unit', locked: true, render: (r) => <span className="font-medium text-gray-900">{r.business_unit || 'Unassigned'}</span> },
+  { id: 'unit', label: tx('common:businessUnit'), sort: 'business_unit', locked: true, render: (r) => <span className="font-medium text-gray-900">{r.business_unit || tx('renewals:unassigned')}</span> },
   ...MONTH_COLUMNS.slice(1),
 ]
-const GROUP_SORTS = (first: SortDef): SortDef[] => [first, { id: 'currency', label: 'Currency' }, { id: 'amount', label: 'Known amount', kind: 'number' }, { id: 'renewals', label: 'Renewals', kind: 'number' }]
+const GROUP_SORTS = (first: SortDef): SortDef[] => [first, { id: 'currency', label: tx('common:currency') }, { id: 'amount', label: tx('renewals:knownAmount'), kind: 'number' }, { id: 'renewals', label: tx('common:renewals'), kind: 'number' }]
 const ITEM_SORTS: SortDef[] = [
-  { id: 'renewal_date', label: 'Renewal date', kind: 'date' }, { id: 'name', label: 'Record' }, { id: 'type_name', label: 'Record type' },
-  { id: 'business_unit', label: 'Business unit' }, { id: 'vendor', label: 'Vendor' }, { id: 'amount', label: 'Estimate', kind: 'number' },
+  { id: 'renewal_date', label: tx('renewals:renewalDate'), kind: 'date' }, { id: 'name', label: tx('common:record') }, { id: 'type_name', label: tx('renewals:recordType') },
+  { id: 'business_unit', label: tx('common:businessUnit') }, { id: 'vendor', label: tx('common:vendor') }, { id: 'amount', label: tx('renewals:estimate'), kind: 'number' },
 ]
 const TAB_SORT: Record<string, [string, 'asc' | 'desc']> = { renewals: ['renewal_date', 'asc'], months: ['month', 'asc'], units: ['amount', 'desc'] }
 
@@ -146,15 +150,15 @@ export default function RenewalForecast({ recordTypes, picker }: { recordTypes: 
   const fields = useMemo(() => {
     const uniq = (vals: (string | null | undefined)[]) => [...new Set(vals.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b))
     return [
-      filterField('type_name', 'Record type', 'select', uniq([...recordTypes.filter((x) => x.active).map((x) => x.name), ...items.map((i) => i.type_name)])),
-      filterField('business_unit', 'Business unit', 'select', uniq(['Unassigned', ...(data?.options.business_units ?? [])])),
-      filterField('vendor', 'Vendor / provider', 'select', uniq(['Unspecified', ...(data?.options.vendors ?? [])])),
-      filterField('currency', 'Currency', 'select', uniq(['Unspecified', ...(data?.options.currencies ?? [])])),
-      filterField('renewal_date', 'Renewal date', 'date'),
-      filterField('amount', 'Estimate', 'currency'),
-      filterField('basis', 'Basis', 'select', ['Next expiry', 'Cycle projection']),
-      filterField('cycle', 'Billing cycle', 'select', uniq(items.map((i) => i.cycle || 'Cycle not set'))),
-      filterField('name', 'Record name', 'text'),
+      filterField('type_name', tx('renewals:recordType'), 'select', uniq([...recordTypes.filter((x) => x.active).map((x) => x.name), ...items.map((i) => i.type_name)])),
+      filterField('business_unit', tx('common:businessUnit'), 'select', named(uniq(['Unassigned', ...(data?.options.business_units ?? [])]))),
+      filterField('vendor', tx('renewals:vendorProvider'), 'select', named(uniq(['Unspecified', ...(data?.options.vendors ?? [])]))),
+      filterField('currency', tx('common:currency'), 'select', named(uniq(['Unspecified', ...(data?.options.currencies ?? [])]))),
+      filterField('renewal_date', tx('renewals:renewalDate'), 'date'),
+      filterField('amount', tx('renewals:estimate'), 'currency'),
+      filterField('basis', tx('renewals:basis'), 'select', named(['Next expiry', 'Cycle projection'])),
+      filterField('cycle', tx('renewals:billingCycle'), 'select', named(uniq(items.map((i) => i.cycle || 'Cycle not set')))),
+      filterField('name', tx('common:recordName'), 'text'),
     ]
   }, [recordTypes, items, data])
 
@@ -174,16 +178,16 @@ export default function RenewalForecast({ recordTypes, picker }: { recordTypes: 
   const unpriced = useServer ? data!.summary.unpriced_renewals : matching.filter((i) => i.amount === null || i.currency === null).length
 
   const itemColumns = useMemo<Column<Item>[]>(() => [
-    { id: 'renewal_date', label: 'Date', sort: 'renewal_date', render: (r) => <span className="tabular-nums">{r.renewal_date}</span> },
-    { id: 'name', label: 'Record', sort: 'name', locked: true, render: (r) => canLink
+    { id: 'renewal_date', label: tx('common:date'), sort: 'renewal_date', render: (r) => <span className="tabular-nums">{r.renewal_date}</span> },
+    { id: 'name', label: tx('common:record'), sort: 'name', locked: true, render: (r) => canLink
       ? <Link className="font-medium text-gray-900 hover:text-primary hover:underline" to={`/records/${r.type_slug}/${r.record_id}`}>{r.name}</Link>
       : <span className="font-medium text-gray-900">{r.name}</span> },
-    { id: 'type_name', label: 'Type', sort: 'type_name', render: (r) => r.type_name },
-    { id: 'business_unit', label: 'Business unit', sort: 'business_unit', render: (r) => r.business_unit || <span className="text-gray-400">Unassigned</span> },
-    { id: 'vendor', label: 'Vendor', sort: 'vendor', render: (r) => r.vendor || <span className="text-gray-400">Unspecified</span> },
-    { id: 'amount', label: 'Estimate', sort: 'amount', align: 'right', render: (r) => (
-      <span className="tabular-nums">{money(r.amount)} {r.currency || <span className="text-amber-700">(currency missing)</span>}</span>) },
-    { id: 'basis', label: 'Basis', sort: 'basis', render: (r) => <span className="text-xs text-gray-500">{basis(r)} · {r.cycle || 'Cycle not set'}</span> },
+    { id: 'type_name', label: tx('common:type'), sort: 'type_name', render: (r) => r.type_name },
+    { id: 'business_unit', label: tx('common:businessUnit'), sort: 'business_unit', render: (r) => r.business_unit || <span className="text-gray-400">{tx('renewals:unassigned')}</span> },
+    { id: 'vendor', label: tx('common:vendor'), sort: 'vendor', render: (r) => r.vendor || <span className="text-gray-400">{tx('renewals:unspecified')}</span> },
+    { id: 'amount', label: tx('renewals:estimate'), sort: 'amount', align: 'right', render: (r) => (
+      <span className="tabular-nums">{money(r.amount)} {r.currency || <span className="text-amber-700">{tx('renewals:currencyMissing')}</span>}</span>) },
+    { id: 'basis', label: tx('renewals:basis'), sort: 'basis', render: (r) => <span className="text-xs text-gray-500">{named([basis(r)])[0].label} · {r.cycle || tx('renewals:cycleNotSet')}</span> },
   ], [canLink])
 
   const tab = t.tab in TAB_SORT ? t.tab : 'renewals'
@@ -202,21 +206,21 @@ export default function RenewalForecast({ recordTypes, picker }: { recordTypes: 
       groupView.all.map((r) => [tab === 'months' ? r.month : r.business_unit || 'Unassigned', r.currency || 'Unspecified', r.amount ?? '', r.renewals, r.unpriced_renewals]))
   }
 
-  const errMsg = (error as any)?.response?.data?.error?.message || (error ? 'Could not load the forecast.' : '')
+  const errMsg = (error as any)?.response?.data?.error?.message || (error ? tx('renewals:couldNotLoadTheForecast') : '')
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-2" aria-busy={isFetching}>
         {picker}
-        <Input aria-label="Forecast from (blank is today)" title="From (blank is today)" type="date" className="h-9 w-40" value={start} onChange={(e) => { setStart(e.target.value); t.setPage(1) }} />
-        <Select aria-label="Forecast months" className="w-32" value={months} onChange={(e) => { setMonths(Number(e.target.value)); t.setPage(1) }}>
-          {[3, 6, 12, 24].map((n) => <option key={n} value={n}>{n} months</option>)}
+        <Input aria-label={tx('renewals:forecastFromBlankIsToday')} title={tx('renewals:fromBlankIsToday')} type="date" className="h-9 w-40" value={start} onChange={(e) => { setStart(e.target.value); t.setPage(1) }} />
+        <Select aria-label={tx('renewals:forecastMonths')} className="w-32" value={months} onChange={(e) => { setMonths(Number(e.target.value)); t.setPage(1) }}>
+          {[3, 6, 12, 24].map((n) => <option key={n} value={n}>{tx('renewals:countMonths', { count: n })}</option>)}
         </Select>
-        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-gray-600" title="Repeat known billing cycles at the current cost">
-          <input type="checkbox" className="h-4 w-4 accent-primary" checked={repeat} onChange={(e) => { setRepeat(e.target.checked); t.setPage(1) }} />Repeat cycles
+        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-gray-600" title={tx('renewals:repeatKnownBillingCyclesAtThe')}>
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={repeat} onChange={(e) => { setRepeat(e.target.checked); t.setPage(1) }} />{tx('renewals:repeatCycles')}
         </label>
         {hasPermission('report.export') && <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={!data || isFetching}
-          title={filtered ? 'Export the rows that match the current filters' : 'Export this tab'}>
-          <Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">CSV</span>
+          title={filtered ? tx('renewals:exportTheRowsThatMatchThe') : tx('renewals:exportThisTab')}>
+          <Download className="h-4 w-4 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('renewals:csv')}</span>
         </Button>}
       </div>
 
@@ -225,15 +229,15 @@ export default function RenewalForecast({ recordTypes, picker }: { recordTypes: 
       <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
         {!data ? [0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-16 rounded-xl" />) : <>
           <div className="rounded-xl border bg-white px-3.5 py-2.5 shadow-soft">
-            <p className="truncate text-xs text-gray-500">Estimated renewals</p>
-            <p className="truncate text-lg font-semibold tabular-nums text-gray-900">{renewalCount.toLocaleString()}</p>
-            <p className="truncate text-xs text-gray-500">{data.start} to {data.end}</p>
+            <p className="truncate text-xs text-gray-500">{tx('renewals:estimatedRenewals')}</p>
+            <p className="truncate text-lg font-semibold tabular-nums text-gray-900">{renewalCount.toLocaleString(locale())}</p>
+            <p className="truncate text-xs text-gray-500">{tx('renewals:startToEnd', { start: data.start, end: data.end })}</p>
           </div>
           {totals.currencies.slice(0, 3).map((r) => (
             <div key={r.id} className="rounded-xl border bg-white px-3.5 py-2.5 shadow-soft">
-              <p className="truncate text-xs text-gray-500">{r.currency || 'Unspecified currency'} · known estimate</p>
+              <p className="truncate text-xs text-gray-500">{tx('renewals:currencyKnownEstimate', { currency: r.currency || tx('renewals:unspecifiedCurrency') })}</p>
               <p className="truncate text-lg font-semibold tabular-nums text-gray-900">{money(r.amount)}</p>
-              <p className="truncate text-xs text-gray-500">{r.renewals.toLocaleString()} renewals{r.unpriced_renewals ? ` · ${r.unpriced_renewals} unpriced` : ''}</p>
+              <p className="truncate text-xs text-gray-500">{r.unpriced_renewals ? tx('renewals:renewalsRenewalsUnpricedRenewalsUnpriced', { renewals: r.renewals.toLocaleString(locale()), unpriced_renewals: r.unpriced_renewals }) : tx('renewals:renewalsRenewals', { renewals: r.renewals.toLocaleString(locale()) })}</p>
             </div>
           ))}
         </>}
@@ -242,35 +246,35 @@ export default function RenewalForecast({ recordTypes, picker }: { recordTypes: 
       {data && (
         <details className="shrink-0 rounded-lg border bg-white px-3 py-2 text-xs text-gray-600">
           <summary className="cursor-pointer select-none">
-            {unpriced > 0 && <span className="mr-2 font-medium text-amber-700">{unpriced.toLocaleString()} renewals have no price or currency, so totals include known amounts only.</span>}
-            How this estimate is calculated
+            {unpriced > 0 && <span className="mr-2 font-medium text-amber-700">{tx('renewals:unpricedRenewalsHaveNoPriceOr', { unpriced: unpriced.toLocaleString(locale()) })}</span>}
+            {tx('renewals:howThisEstimateIsCalculated')}
           </summary>
           <div className="mt-2 space-y-1.5">
-            <p>Only active, unarchived records are included. The configured expiry date is used, not a promised payment date. Cost is the stored price per renewal; prices, seat counts and business units are assumed unchanged.</p>
-            <p>{repeat ? 'Known billing cycles repeat at the current stored price, even when auto-renew is off.' : 'Only the next renewal is included.'} Unknown cycles appear once. Each currency stays separate; no exchange rates are applied.</p>
-            <p>Outside this estimate: {data.coverage.overdue_records} overdue records, {data.coverage.missing_date_records} without a valid date, {data.coverage.one_time_records} one-time purchases. {data.coverage.single_date_records} records have no known repeat cycle.</p>
+            <p>{tx('renewals:onlyActiveUnarchivedRecordsAreIncluded')}</p>
+            <p>{repeat ? tx('renewals:knownBillingCyclesRepeatAtThe') : tx('renewals:onlyTheNextRenewalIsIncluded')}</p>
+            <p>{tx('renewals:outsideThisEstimateOverdueRecordsOverdue', { overdue_records: data.coverage.overdue_records, missing_date_records: data.coverage.missing_date_records, one_time_records: data.coverage.one_time_records, single_date_records: data.coverage.single_date_records })}</p>
           </div>
         </details>
       )}
 
       <TableTabs tabs={[
-        { id: 'renewals', label: 'Renewals', count: data ? itemView.total : null },
-        { id: 'months', label: 'By month', count: data ? totals.monthly.length : null },
-        { id: 'units', label: 'By business unit', count: data ? totals.units.length : null },
+        { id: 'renewals', label: tx('common:renewals'), count: data ? itemView.total : null },
+        { id: 'months', label: tx('renewals:byMonth'), count: data ? totals.monthly.length : null },
+        { id: 'units', label: tx('common:byBusinessUnit'), count: data ? totals.units.length : null },
       ]} value={tab} onChange={(id) => { t.setTab(id); t.setSort(TAB_SORT[id][0], TAB_SORT[id][1]) }} />
-      <TableToolbar state={t} searchPlaceholder="Record, type, unit, vendor…" filterFields={fields}
-        sorts={tab === 'renewals' ? ITEM_SORTS : GROUP_SORTS(tab === 'months' ? { id: 'month', label: 'Month', kind: 'date' } : { id: 'business_unit', label: 'Business unit' })}
+      <TableToolbar state={t} searchPlaceholder={tx('renewals:recordTypeUnitVendor')} filterFields={fields}
+        sorts={tab === 'renewals' ? ITEM_SORTS : GROUP_SORTS(tab === 'months' ? { id: 'month', label: tx('renewals:month'), kind: 'date' } : { id: 'business_unit', label: tx('common:businessUnit') })}
         columns={tab === 'renewals' ? itemColumns : tab === 'months' ? MONTH_COLUMNS : UNIT_COLUMNS} />
       {tab === 'renewals'
         ? <DataTable rows={itemView.rows} rowKey={(r) => `${r.record_id}-${r.renewal_date}`} columns={itemColumns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
             loading={isPending} fetching={isFetching} rowClassName={(r) => r.projected && 'text-gray-500'}
-            empty={<EmptyRows icon={<CalendarClock className="h-9 w-9" />} title="No renewals" hint={filtered ? 'Clear the search or filters.' : 'No renewals fall in this forecast window.'} />}
-            pager={{ page: t.page, pages: itemView.pages, total: itemView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: 'renewals' }} />
+            empty={<EmptyRows icon={<CalendarClock className="h-9 w-9" />} title={tx('renewals:noRenewals')} hint={filtered ? tx('renewals:clearTheSearchOrFilters') : tx('renewals:noRenewalsFallInThisForecast')} />}
+            pager={{ page: t.page, pages: itemView.pages, total: itemView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('renewals:renewals') }} />
         : <DataTable rows={groupView.rows} rowKey={(r) => r.id} columns={tab === 'months' ? MONTH_COLUMNS : UNIT_COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
             loading={isPending} fetching={isFetching}
-            empty={<EmptyRows icon={<CalendarClock className="h-9 w-9" />} title="No totals" hint={filtered ? 'Clear the search or filters.' : undefined} />}
-            pager={{ page: t.page, pages: groupView.pages, total: groupView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tab === 'months' ? 'months' : 'units' }} />}
-      {data?.truncated && <p className="shrink-0 text-xs text-amber-700">Showing the first {(PAGE * MAX_PAGES).toLocaleString()} renewals, so search and filters only cover those. Shorten the window for a complete view.</p>}
+            empty={<EmptyRows icon={<CalendarClock className="h-9 w-9" />} title={tx('renewals:noTotals')} hint={filtered ? tx('renewals:clearTheSearchOrFilters') : undefined} />}
+            pager={{ page: t.page, pages: groupView.pages, total: groupView.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tab === 'months' ? tx('renewals:months') : tx('renewals:units') }} />}
+      {data?.truncated && <p className="shrink-0 text-xs text-amber-700">{tx('renewals:showingTheFirstPAGERenewalsSo', { PAGE: (PAGE * MAX_PAGES).toLocaleString(locale()) })}</p>}
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { tx, said } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -59,27 +60,27 @@ export default function SystemGuide() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Guide</h1>
-          <p className="mt-1 text-sm text-gray-500">Short, practical answers. Topics follow your permissions.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{tx('activity:guide')}</h1>
+          <p className="mt-1 text-sm text-gray-500">{tx('activity:shortPracticalAnswersTopicsFollowYour')}</p>
         </div>
         <div className="relative ml-auto w-full sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input aria-label="Search the guide" placeholder="Search: borrow, reminders, passkey…" value={search} onChange={(e) => setSearch(e.target.value)}
+          <input aria-label={tx('activity:searchTheGuide')} placeholder={tx('activity:searchBorrowRemindersPasskey')} value={search} onChange={(e) => setSearch(e.target.value)}
             className="h-10 w-full rounded-xl border border-input bg-white pl-9 pr-3 text-sm text-gray-900 shadow-soft outline-none transition focus:border-primary focus:shadow-glow" />
         </div>
       </div>
 
       {isLoading && <div className="grid gap-4 lg:grid-cols-[260px_1fr]"><div className="skeleton h-80" /><div className="skeleton h-80" /></div>}
-      {error && <p role="alert" className="text-sm text-red-600">The guide could not load. Please refresh to try again.</p>}
-      {!isLoading && !error && !sections.length && <p className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">No topics match “{q}”.</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{tx('activity:theGuideCouldNotLoadPlease')}</p>}
+      {!isLoading && !error && !sections.length && <p className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">{tx('activity:noTopicsMatchValue', { value: q })}</p>}
 
       {current && (
         <div className="grid gap-5 lg:h-[calc(100dvh-12.5rem)] lg:grid-cols-[260px_1fr]">
           {/* Topic list: chips on phones, grouped list on desktop */}
-          <nav aria-label="Guide topics" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:block lg:space-y-4 lg:overflow-y-auto lg:px-0 lg:pr-1">
+          <nav aria-label={tx('activity:guideTopics')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:block lg:space-y-4 lg:overflow-y-auto lg:px-0 lg:pr-1">
             {groups.map(({ g, items }) => (
               <div key={g} className="contents lg:block">
-                <p className="hidden px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 lg:block">{g}</p>
+                <p className="hidden px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 lg:block">{said(g)}</p>
                 {items.map((s) => {
                   const I = ICONS[s.icon ?? ''] ?? BookOpen
                   const active = s.id === current.id
@@ -100,12 +101,12 @@ export default function SystemGuide() {
             <div className="flex flex-wrap items-start gap-4">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground shadow-lift"><Icon className="h-6 w-6" /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium uppercase tracking-wider text-primary">{current.group ?? 'Guide'} · {current.steps.length} steps</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-primary">{tx('activity:groupCountSteps', { group: current.group ? said(current.group) : tx('activity:guide'), count: current.steps.length })}</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight text-gray-900">{current.title}</h2>
               </div>
               {current.path !== '/system-guide' && (
                 <Link to={current.path} className="press inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-soft hover:bg-gray-50">
-                  Open page <ExternalLink className="h-3.5 w-3.5" />
+                  {tx('activity:openPage')}{' '}<ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               )}
             </div>
@@ -118,9 +119,9 @@ export default function SystemGuide() {
               ))}
             </ol>
             <div className="mt-6 flex items-center justify-between gap-2 border-t pt-4">
-              <Button variant="ghost" size="sm" disabled={idx <= 0} onClick={() => go(sections[idx - 1])}><ArrowLeft className="h-4 w-4" /><span className="max-sm:sr-only">{sections[idx - 1]?.title ?? 'Previous'}</span></Button>
-              <span className="text-xs text-gray-400">{idx + 1} / {sections.length} · use ← →</span>
-              <Button variant="ghost" size="sm" disabled={idx >= sections.length - 1} onClick={() => go(sections[idx + 1])}><span className="max-sm:sr-only">{sections[idx + 1]?.title ?? 'Next'}</span><ArrowRight className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="sm" disabled={idx <= 0} onClick={() => go(sections[idx - 1])}><ArrowLeft className="h-4 w-4" /><span className="max-sm:sr-only">{sections[idx - 1]?.title ?? tx('activity:previous')}</span></Button>
+              <span className="text-xs text-gray-400">{tx('activity:idxCountUse', { idx: idx + 1, count: sections.length })}</span>
+              <Button variant="ghost" size="sm" disabled={idx >= sections.length - 1} onClick={() => go(sections[idx + 1])}><span className="max-sm:sr-only">{sections[idx + 1]?.title ?? tx('activity:next')}</span><ArrowRight className="h-4 w-4" /></Button>
             </div>
           </article>
         </div>

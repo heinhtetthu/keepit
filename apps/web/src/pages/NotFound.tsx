@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx } from '@/i18n'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CalendarClock, LayoutDashboard, Laptop, Users } from 'lucide-react'
@@ -7,10 +9,10 @@ import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/auth'
 
 const PLACES = [
-  { to: '/dashboard', label: 'Dashboard', text: 'What needs attention today', icon: LayoutDashboard, needs: ['record.view', 'asset.view'] },
-  { to: '/assets', label: 'Assets', text: 'Devices and who holds them', icon: Laptop, needs: ['asset.view'] },
-  { to: '/renewals', label: 'Renewals', text: 'What is coming up next', icon: CalendarClock, needs: ['reminder.view'] },
-  { to: '/employees', label: 'Employees', text: 'People and what they have', icon: Users, needs: ['employee.view', 'record.view'] },
+  { to: '/dashboard', label: tx('nav:dashboard'), text: tx('nav:whatNeedsAttentionToday'), icon: LayoutDashboard, needs: ['record.view', 'asset.view'] },
+  { to: '/assets', label: tx('common:assets'), text: tx('nav:devicesAndWhoHoldsThem'), icon: Laptop, needs: ['asset.view'] },
+  { to: '/renewals', label: tx('common:renewals'), text: tx('nav:whatIsComingUpNext'), icon: CalendarClock, needs: ['reminder.view'] },
+  { to: '/employees', label: tx('common:employees'), text: tx('nav:peopleAndWhatTheyHave'), icon: Users, needs: ['employee.view', 'record.view'] },
 ]
 
 /** Any address Keepit does not have, and any page or item this person may not open: the two look the same, so
@@ -22,9 +24,9 @@ export default function NotFound() {
   const staff = useAuthStore((s) => !!s.user?.is_platform_admin)
   const has = useAuthStore((s) => s.hasPermission)
   const places = staff ? [] : PLACES.filter((p) => p.needs.some(has))
-  const home = !signedIn ? `Go to ${PRODUCT_NAME}` : staff ? 'Open the console' : places[0]?.to === '/dashboard' ? 'Open the dashboard' : 'Go to your start page'
+  const home = !signedIn ? tx('nav:goToPRODUCTNAME', { PRODUCT_NAME }) : staff ? tx('nav:openTheConsole') : places[0]?.to === '/dashboard' ? tx('nav:openTheDashboard') : tx('nav:goToYourStartPage')
   // After the frame around this page has set its own title.
-  useEffect(() => { const t = setTimeout(() => { document.title = `Page not found · ${PRODUCT_NAME}` }); return () => clearTimeout(t) }, [pathname])
+  useEffect(() => { const t = setTimeout(() => { document.title = tx('nav:pageNotFoundTitle', { product: PRODUCT_NAME }) }); return () => clearTimeout(t) }, [pathname])
   const canGoBack = typeof window !== 'undefined' && window.history.length > 1
 
   return (
@@ -37,15 +39,15 @@ export default function NotFound() {
       <div className="relative w-full max-w-xl text-center animate-page-in">
         {!signedIn && <Link to="/" className="mb-10 inline-flex items-center gap-2 text-sm font-semibold text-gray-900"><BrandLogo className="h-7 w-7" />{PRODUCT_NAME}</Link>}
         <p aria-hidden className="select-none bg-gradient-to-b from-primary to-primary/30 bg-clip-text text-[7rem] font-semibold leading-none tracking-tighter text-transparent sm:text-[9rem]">404</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">This page wandered off</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">{tx('nav:thisPageWanderedOff')}</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-gray-600">
-          There is nothing for you to open at <code className="break-all rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[13px] text-gray-800">{pathname}</code>. The link may be old, the page may have moved, or your account may not have access to it.
+          <Rich k="nav:thereIsNothingForYouTo" v={{ pathname }} c={{ code: <code className="break-all rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[13px] text-gray-800" /> }} />
         </p>
 
         <div className="mt-7 flex flex-wrap justify-center gap-2">
           {canGoBack && (
             <button type="button" onClick={() => navigate(-1)} className="press inline-flex items-center gap-1.5 rounded-lg border bg-white px-4 py-2.5 text-sm font-medium text-gray-800 shadow-soft hover:bg-gray-50">
-              <ArrowLeft className="h-4 w-4" />Go back
+              <ArrowLeft className="h-4 w-4" />{tx('nav:goBack')}
             </button>
           )}
           <Link to="/" className="press inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-soft hover:opacity-90">
@@ -55,9 +57,9 @@ export default function NotFound() {
 
         {!signedIn && (
           <p className="mt-6 text-sm text-gray-500">
-            Have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link>
+            <Rich k="nav:haveAnAccountSignIn" c={{ a: <Link to="/login" className="font-medium text-primary hover:underline" /> }} />
             <span className="mx-2 text-gray-300">·</span>
-            New here? <Link to="/signup" className="font-medium text-primary hover:underline">Create a free workspace</Link>
+            <Rich k="nav:newHereCreateAFreeWorkspace" c={{ a: <Link to="/signup" className="font-medium text-primary hover:underline" /> }} />
           </p>
         )}
         {signedIn && places.length > 0 && (
@@ -72,7 +74,7 @@ export default function NotFound() {
         )}
         {signedIn && !staff && (
           <p className="mt-6 text-xs text-gray-500">
-            Looking for help? <Link to="/system-guide" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><BookOpen className="h-3.5 w-3.5" />Open the guide</Link>
+            {tx('nav:lookingForHelp')}{' '}<Link to="/system-guide" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><BookOpen className="h-3.5 w-3.5" />{tx('nav:openTheGuide')}</Link>
           </p>
         )}
       </div>
@@ -84,5 +86,5 @@ export default function NotFound() {
 export function ItemUnavailable({ error, onRetry }: { error: unknown; onRetry: () => unknown }) {
   const status = (error as { response?: { status?: number } } | null)?.response?.status
   if (!error || (status && status >= 400 && status < 500 && status !== 408 && status !== 429)) return <NotFound />
-  return <EmptyState title="Could not load this page"><Button size="sm" variant="outline" onClick={() => onRetry()}>Try again</Button></EmptyState>
+  return <EmptyState title={tx('nav:couldNotLoadThisPage')}><Button size="sm" variant="outline" onClick={() => onRetry()}>{tx('nav:tryAgain')}</Button></EmptyState>
 }

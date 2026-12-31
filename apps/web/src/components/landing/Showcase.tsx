@@ -13,7 +13,7 @@ export function Hero() {
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
         <div className="animate-page-in">
           <p className="inline-flex items-center gap-2 rounded-full border bg-white px-3 py-1 text-xs font-medium text-gray-600"><Boxes className="h-3.5 w-3.5 text-primary" />IT assets and renewals, in one place</p>
-          <h1 className="mt-6 text-4xl font-semibold leading-[1.1] tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
+          <h1 className="mt-6 text-4xl font-semibold leading-display tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
             Everything your company owns.<br /><span className="text-primary">Who has it. When it renews.</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-gray-600">

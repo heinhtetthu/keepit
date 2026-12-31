@@ -1,3 +1,5 @@
+import Rich from '@/i18n/Rich'
+import { tx, said } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, KeyRound, RefreshCw, X } from 'lucide-react'
@@ -18,8 +20,8 @@ type AiSettings = { provider: string; provider_label: string; base_url: string; 
 type ModelList = { models: string[]; recommended?: string[]; source: 'live' | 'static'; message: string | null }
 
 const PROVIDER_HINTS: Record<string, string> = {
-  openai: 'GPT models', gemini: 'Gemini models', anthropic: 'Claude models', xai: 'Grok models', mistral: 'Mistral models',
-  deepseek: 'DeepSeek chat and reasoner', groq: 'Fast open models', openrouter: 'Many providers, one key', custom: 'Any OpenAI-compatible URL',
+  openai: tx('settings:gptModels'), gemini: tx('settings:geminiModels'), anthropic: tx('settings:claudeModels'), xai: tx('settings:grokModels'), mistral: tx('settings:mistralModels'),
+  deepseek: tx('settings:deepseekChatAndReasoner'), groq: tx('settings:fastOpenModels'), openrouter: tx('settings:manyProvidersOneKey'), custom: tx('settings:anyOpenAICompatibleURL'),
 }
 
 export default function AiSettings() {
@@ -63,8 +65,8 @@ export default function AiSettings() {
   const modelOptions: ComboOption[] = useMemo(() => {
     const ids = models?.models.length ? models.models : current?.models ?? []
     const recommended = new Set(models?.recommended ?? current?.models ?? [])
-    const list = ids.map((m) => ({ value: m, label: m, sublabel: recommended.has(m) ? 'Recommended' : undefined }))
-    return model && !ids.includes(model) ? [{ value: model, label: model, sublabel: 'custom' }, ...list] : list
+    const list = ids.map((m) => ({ value: m, label: m, sublabel: recommended.has(m) ? tx('settings:recommended') : undefined }))
+    return model && !ids.includes(model) ? [{ value: model, label: model, sublabel: tx('settings:custom') }, ...list] : list
   }, [models, current, model])
 
   const choose = (id: string) => {
@@ -78,12 +80,12 @@ export default function AiSettings() {
   const save = () => {
     setBusy('save')
     api.put('/settings/ai', body())
-      .then(() => { toast.success('AI settings saved'); setKey(''); refetch() })
+      .then(() => { toast.success(tx('settings:aiSettingsSaved')); setKey(''); refetch() })
       .catch((e) => toast.error(errorMessage(e)))
       .finally(() => setBusy(null))
   }
   const removeKey = () => api.put('/settings/ai', { ...body(), api_key: '' })
-    .then(() => { toast.success('API key removed'); refetch() }).catch((e) => toast.error(errorMessage(e)))
+    .then(() => { toast.success(tx('settings:apiKeyRemoved')); refetch() }).catch((e) => toast.error(errorMessage(e)))
   const test = () => {
     setBusy('test'); setResult(null)
     api.post('/settings/ai/test', { provider, model: model.trim(), ...(pasted ? { api_key: pasted } : {}) })
@@ -95,11 +97,11 @@ export default function AiSettings() {
 
   return (
     <Card><CardContent className="space-y-5 p-4">
-      <p className="text-sm text-gray-500">Powers open-ended questions in the Ask Keepit assistant. Built-in answers work without it. Users need the <code>assistant.use</code> permission.</p>
+      <p className="text-sm text-gray-500"><Rich k="settings:powersOpenEndedQuestionsInThe" c={{ code: <code /> }} /></p>
 
       <div className="space-y-2">
-        <p className="text-xs font-medium text-gray-600">Provider</p>
-        <div role="radiogroup" aria-label="AI provider" className="grid gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
+        <p className="text-xs font-medium text-gray-600">{tx('settings:provider')}</p>
+        <div role="radiogroup" aria-label={tx('settings:aiProvider')} className="grid gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
           {providers.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} onClick={() => choose(p.id)}
               className={cn('press flex items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition',
@@ -108,7 +110,7 @@ export default function AiSettings() {
                 {provider === p.id && <Check className="h-3 w-3" />}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-gray-900">{p.label}</span>
+                <span className="block truncate text-sm font-medium text-gray-900">{said(p.label)}</span>
                 <span className="block truncate text-[11px] text-gray-500">{PROVIDER_HINTS[p.id] ?? ''}</span>
               </span>
             </button>
@@ -117,46 +119,44 @@ export default function AiSettings() {
       </div>
 
       {isCustom && (
-        <Field label="Base URL" hint="The OpenAI-compatible API root, ending before /chat/completions. Save it to load models and test.">
-          <Input value={baseUrl} placeholder="https://llm.example.com/v1" onChange={(e) => setBaseUrl(e.target.value)} />
+        <Field label={tx('settings:baseURL')} hint={tx('settings:theOpenAICompatibleAPIRootEnding')}>
+          <Input value={baseUrl} placeholder={tx('settings:httpsLlmExampleComV1')} onChange={(e) => setBaseUrl(e.target.value)} />
         </Field>
       )}
 
       {provider && (
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-gray-600">Model</span>
+            <span className="text-xs font-medium text-gray-600">{tx('settings:model')}</span>
             {!customUnsaved && (
               <button type="button" className="inline-flex items-center gap-1 text-[11px] text-gray-500 hover:text-primary disabled:opacity-50" disabled={loadingModels} onClick={() => setReload((n) => n + 1)}>
-                <RefreshCw className={cn('h-3 w-3', loadingModels && 'animate-spin')} />Refresh list
+                <RefreshCw className={cn('h-3 w-3', loadingModels && 'animate-spin')} />{tx('settings:refreshList')}
               </button>
             )}
           </div>
           <Combobox options={modelOptions} value={model || null} allowCustom onChange={(v) => setModel(v ?? '')}
-            placeholder="Choose or type a model id" searchPlaceholder="Search or type a model id" emptyText="Type a model id to use it" />
+            placeholder={tx('settings:chooseOrTypeAModelId')} searchPlaceholder={tx('settings:searchOrTypeAModelId')} emptyText={tx('settings:typeAModelIdToUse')} />
           <p className="text-[11px] text-gray-400">
-            {loadingModels ? 'Loading models from the provider…'
-              : models?.source === 'live' ? `${models.models.length} chat models available to this key, recommended ones first.`
-                : models?.message ?? (customUnsaved ? 'Save the base URL to load models.' : 'Recommended models. Add your key to see every model it can use, or type any model id.')}
+            {loadingModels ? tx('settings:loadingModelsFromTheProvider') : models?.source === 'live' ? tx('settings:countChatModelsAvailableToThis', { count: models.models.length }) : said(models?.message) || (customUnsaved ? tx('settings:saveTheBaseURLToLoad') : tx('settings:recommendedModelsAddYourKeyTo'))}
           </p>
         </div>
       )}
 
       {provider && (
         <div className="space-y-1">
-          <span className="text-xs font-medium text-gray-600">API key</span>
+          <span className="text-xs font-medium text-gray-600">{tx('settings:apiKey')}</span>
           {hasKey && !replacing ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-sm">
               <KeyRound className="h-4 w-4 text-gray-400" />
-              <span className="flex-1 text-gray-700">A key is saved and encrypted. It is never shown again.</span>
-              <Button size="sm" variant="outline" onClick={() => setReplacing(true)}>Replace key</Button>
-              <Button size="sm" variant="ghost" className="text-red-600" onClick={removeKey}>Remove</Button>
+              <span className="flex-1 text-gray-700">{tx('settings:aKeyIsSavedAndEncrypted')}</span>
+              <Button size="sm" variant="outline" onClick={() => setReplacing(true)}>{tx('settings:replaceKey')}</Button>
+              <Button size="sm" variant="ghost" className="text-red-600" onClick={removeKey}>{tx('common:remove')}</Button>
             </div>
           ) : (
             <div className="flex gap-2">
-              <Input type="password" autoComplete="off" spellCheck={false} aria-label="API key" placeholder={`Paste your ${current?.label.replace(/ \(.*\)$/, '') ?? ''} API key`}
+              <Input type="password" autoComplete="off" spellCheck={false} aria-label={tx('settings:apiKey')} placeholder={tx('settings:pasteYourReplaceAPIKey', { provider: current?.label.replace(/ \(.*\)$/, '') ?? '' })}
                 value={key} onChange={(e) => setKey(e.target.value)} />
-              {hasKey && <Button variant="ghost" onClick={() => { setKey(''); setReplacing(false) }}>Cancel</Button>}
+              {hasKey && <Button variant="ghost" onClick={() => { setKey(''); setReplacing(false) }}>{tx('common:cancel')}</Button>}
             </div>
           )}
         </div>
@@ -171,13 +171,13 @@ export default function AiSettings() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={cn('inline-flex items-center gap-1.5 text-sm', data?.ready ? 'text-green-700' : 'text-gray-500')}>
           <span className={cn('h-2 w-2 rounded-full', data?.ready ? 'bg-green-500' : 'bg-gray-300')} />
-          {data?.ready ? `Ready: ${data.provider_label}, ${data.model}` : 'Not configured'}
+          {data?.ready ? tx('settings:readyProviderLabelModel', { provider_label: data.provider_label, model: data.model }) : tx('settings:notConfigured')}
         </span>
         <div className="flex gap-2">
           <Button variant="outline" disabled={!!busy || !provider || !model.trim() || customUnsaved || (!pasted && !hasKey)} onClick={test}>
-            {busy === 'test' ? 'Testing…' : 'Test connection'}
+            {busy === 'test' ? tx('settings:testing') : tx('settings:testConnection')}
           </Button>
-          <Button disabled={!!busy || !dirty || !provider || (isCustom && !baseUrl.trim())} onClick={save}>{busy === 'save' ? 'Saving…' : 'Save'}</Button>
+          <Button disabled={!!busy || !dirty || !provider || (isCustom && !baseUrl.trim())} onClick={save}>{busy === 'save' ? tx('common:saving') : tx('common:save')}</Button>
         </div>
       </div>
     </CardContent></Card>

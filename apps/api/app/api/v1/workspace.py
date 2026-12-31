@@ -20,6 +20,7 @@ from app.models.settings import SystemSetting
 from app.models.exchange_rate import ExchangeRate
 from app.core.config import get_settings
 from app.services.audit import log_audit
+from app.services.texts import email_html, language_of, tr
 
 router = APIRouter(tags=["workspace"])
 DB = Depends(get_db, scope="function")
@@ -379,7 +380,9 @@ async def test_email(data: EmailTestIn, db: AsyncSession = DB, user=Depends(requ
         raise ValidationException("Add a Resend API key and a sender address first")
     to = (data.to or user.email or "").strip()
     name = get_settings().APP_NAME
-    ok, err = await deliver(cfg, to, f"{name} test email", f"<p>This is a test from {name}. Email is working.</p>", f"This is a test from {name}. Email is working.")
+    lang = language_of(user)
+    body = tr(lang, "This is a test from {app}. Email is working.", app=name)
+    ok, err = await deliver(cfg, to, tr(lang, "{app} test email", app=name), email_html(lang, f"<p>{body}</p>"), body)
     await record_check(db, "email", ok, err)
     return {"ok": ok, "message": f"Sent to {to}." if ok else err}
 
