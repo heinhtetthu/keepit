@@ -1,13 +1,18 @@
 import { Link } from 'react-router-dom'
-import { Boxes, CalendarCheck, Cpu, KeyRound, Laptop, MapPin, ShieldCheck, Tag, Wallet } from 'lucide-react'
+import { Boxes, CalendarCheck, Cpu, KeyRound, Laptop, MapPin, ShieldCheck, Tag, UserMinus, Wallet } from 'lucide-react'
 import { daysUntil, formatDate, formatMoney, specLabel, todayISO, type Asset, type Assignment, type Borrow, type Seat } from '@workspace/core'
+import { Button } from '@/components/ui/button'
 import { ConditionBadge, EmptyState } from './shared'
 import { Fact, Facts, GridCard, Missing, Notes, Pill, Summary, Timeline, daysBetween, lengthOf, plural, totals } from './LogKit'
 
 const IconTile = ({ children }: { children: React.ReactNode }) => <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary [&_svg]:h-4 [&_svg]:w-4">{children}</span>
 
 /** What someone holds right now: one card per asset, with the specs and dates inside. */
-export function HeldAssets({ assets, history, borrows }: { assets: Asset[]; history: Assignment[]; borrows: Borrow[] }) {
+export function HeldAssets({ assets, history, borrows, onUnassign }: {
+  assets: Asset[]; history: Assignment[]; borrows: Borrow[]
+  /** Left out for people who cannot change assets. */
+  onUnassign?: (asset: Asset) => void
+}) {
   if (!assets.length) return <EmptyState icon={<Laptop className="h-6 w-6" />} title="Holds no assets">Assets assigned to this person show here.</EmptyState>
   const ending = assets.filter((a) => { const n = daysUntil(a.warranty_end_date); return n !== null && n >= 0 && n <= 60 }).length
   const out = borrows.filter((b) => !b.returned_date).length
@@ -24,11 +29,16 @@ export function HeldAssets({ assets, history, borrows }: { assets: Asset[]; hist
           const since = history.find((h) => h.asset_id === a.id && !h.assigned_to)?.assigned_from
           const left = daysUntil(a.warranty_end_date)
           const specs = Object.entries(a.specs ?? {}).filter(([, v]) => v)
+          // On phones it sits under the name, where there is room for the word.
+          const unassign = (className: string) => onUnassign && a.assignment_status !== 'Borrowed' && (
+            <Button variant="outline" size="xs" className={`text-red-600 hover:bg-red-50 ${className}`} aria-label={`Unassign ${a.display_name}`} onClick={() => onUnassign(a)}><UserMinus className="h-3.5 w-3.5" />Unassign</Button>
+          )
           return (
             <GridCard key={a.id} label={a.display_name} leading={<IconTile><Laptop /></IconTile>}
               title={<Link className="hover:text-primary hover:underline" to={`/assets/${a.id}`}>{a.display_name}</Link>}
               sub={[a.other_type_name || a.asset_type, a.serial_number, since && `for ${lengthOf(daysBetween(since, todayISO()))}`].filter(Boolean).join(' · ')}
-              pills={<ConditionBadge status={a.condition_status} />}>
+              pills={<><ConditionBadge status={a.condition_status} />{unassign('sm:hidden')}</>}
+              actions={unassign('max-sm:hidden')}>
               <Facts className="sm:grid-cols-2">
                 <Fact icon={<CalendarCheck />} label="Has had it since">{since ? formatDate(since) : <Missing />}</Fact>
                 <Fact icon={<ShieldCheck />} label="Warranty">{a.warranty_end_date ? <span className={left !== null && left < 0 ? 'text-red-600' : left !== null && left <= 60 ? 'font-medium text-amber-700' : ''}>{formatDate(a.warranty_end_date)}{left !== null && left < 0 ? ' (ended)' : ''}</span> : <Missing />}</Fact>

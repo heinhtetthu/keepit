@@ -92,7 +92,7 @@ export function createApi(t: Transport) {
       /** People and teams you can mention or give a task to; with an item, who can open it. */
       directory: (entity_type?: T.CollabEntity, entity_id?: number) => get<T.MentionDirectory>('/people', { entity_type, entity_id }),
       discussion: (entity: T.CollabEntity, id: number) => get<T.Discussion>(`/discussion/${entity}/${id}`),
-      comment: (entity_type: T.CollabEntity, entity_id: number, body: string) => post<T.Comment>('/comments', { entity_type, entity_id, body }),
+      comment: (entity_type: T.CollabEntity, entity_id: number, body: string, parent_id?: number) => post<T.Comment>('/comments', { entity_type, entity_id, body, parent_id }),
       editComment: (id: number, body: string) => patch<T.Comment>(`/comments/${id}`, { body }),
       removeComment: (id: number) => del(`/comments/${id}`),
       /** Comments by others that mention you or your teams. */

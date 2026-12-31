@@ -84,6 +84,11 @@ export function MentionBox({ value, onChange, directory, placeholder, onSubmit, 
     caret.current = null
   }, [value.text])
 
+  useEffect(() => {  // opened with text in it (an edit, a reply): write on from the end
+    const el = box.current
+    if (autoFocus && el) el.setSelectionRange(el.value.length, el.value.length)
+  }, [autoFocus])
+
   const look = (el: HTMLTextAreaElement) => {
     const before = el.value.slice(0, el.selectionStart)
     const m = /(^|[\s(])@([^\n@]{0,40})$/u.exec(before)

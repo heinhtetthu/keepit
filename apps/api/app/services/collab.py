@@ -199,18 +199,21 @@ async def _tell(db: AsyncSession, people: list[User], actor: User, item: Item | 
 # --- Comments ---------------------------------------------------------------
 
 def _comment_out(c: Comment, user: User, not_notified: list[str] | None = None) -> dict[str, Any]:
-    mine = c.author_id == user.id
+    here = c.removed_at is None
+    mine = here and c.author_id == user.id
     return {"id": c.id, "entity_type": c.entity_type, "entity_id": c.entity_id, "body": c.body, "author_id": c.author_id,
-            "author_name": c.author_name, "created_at": c.created_at, "edited_at": c.edited_at,
-            "can_edit": mine, "can_delete": mine or user.is_superuser, "not_notified": not_notified or []}
+            "author_name": c.author_name, "created_at": c.created_at, "edited_at": c.edited_at, "parent_id": c.parent_id, "removed": not here,
+            "can_edit": mine, "can_delete": mine or (here and user.is_superuser), "not_notified": not_notified or []}
 
 
 async def add_comment(db: AsyncSession, data: CommentIn, user: User) -> dict[str, Any]:
     item = await open_item(db, user, data.entity_type, data.entity_id)
     if not data.body.strip():
         raise ValidationException("Write something first")
+    root, replied_to = await _thread(db, item, data.parent_id)
     body, mentioned = await _resolve(db, data.body.strip())
-    c = Comment(entity_type=item.entity_type, entity_id=item.entity_id, body=body, author_id=user.id, author_name=user.name)
+    c = Comment(entity_type=item.entity_type, entity_id=item.entity_id, body=body, author_id=user.id, author_name=user.name,
+                parent_id=root.id if root else None)
     db.add(c)
     await db.flush()
     await db.refresh(c)
@@ -218,16 +221,39 @@ async def add_comment(db: AsyncSession, data: CommentIn, user: User) -> dict[str
                            f"{user.name} mentioned you on {item.label}", plain(body), item.link, _mention_key(c.id))
     # People already in the conversation hear about new comments too.
     earlier = set((await db.execute(select(Comment.author_id).where(
-        Comment.entity_type == item.entity_type, Comment.entity_id == item.entity_id, Comment.author_id.isnot(None)).distinct())).scalars())
+        Comment.entity_type == item.entity_type, Comment.entity_id == item.entity_id, Comment.author_id.isnot(None),
+        Comment.removed_at.is_(None)).distinct())).scalars())
     others = [u for u in await active_people(db) if u.id in earlier and u.id not in mentioned]
-    await _tell(db, others, user, item, "comment", f"{user.name} commented on {item.label}", plain(body), item.link)
+    await _tell(db, [u for u in others if u.id in replied_to], user, item, "comment",
+                f"{user.name} replied to your comment on {item.label}", plain(body), item.link)
+    await _tell(db, [u for u in others if u.id not in replied_to], user, item, "comment",
+                f"{user.name} commented on {item.label}", plain(body), item.link)
     await log_audit(db, "comment.create", "comment", c.id, item.label, user_id=user.id, details=plain(body)[:500])
     return _comment_out(c, user, left_out)
 
 
+async def _thread(db: AsyncSession, item: Item, parent_id: int | None) -> tuple[Comment | None, set[int | None]]:
+    """The comment that starts the thread being replied in, and whose words are answered."""
+    if parent_id is None:
+        return None, set()
+    to = await db.get(Comment, parent_id)
+    if to is None or to.removed_at is not None or (to.entity_type, to.entity_id) != (item.entity_type, item.entity_id):
+        raise NotFoundException("The comment you are replying to was deleted")
+    # Locked, so it cannot be deleted while the reply is being added.
+    root = await _lock(db, to.parent_id or to.id)
+    if root is None:
+        raise NotFoundException("The comment you are replying to was deleted")
+    return root, {to.author_id} | ({root.author_id} if root.removed_at is None else set())
+
+
+async def _lock(db: AsyncSession, comment_id: int) -> Comment | None:
+    return (await db.execute(select(Comment).where(Comment.id == comment_id).with_for_update()
+                             .execution_options(populate_existing=True))).scalar_one_or_none()
+
+
 async def _comment(db: AsyncSession, comment_id: int, user: User) -> tuple[Comment, Item]:
     c = await db.get(Comment, comment_id)
-    if c is None:
+    if c is None or c.removed_at is not None:
         raise NotFoundException("Comment not found")
     return c, await open_item(db, user, c.entity_type, c.entity_id)
 
@@ -255,7 +281,15 @@ async def delete_comment(db: AsyncSession, comment_id: int, user: User) -> None:
     c, item = await _comment(db, comment_id, user)
     if c.author_id != user.id and not user.is_superuser:
         raise ForbiddenException("Only the person who wrote a comment, or a system administrator, can delete it")
-    await db.delete(c)
+    root = await _lock(db, c.parent_id or c.id)
+    replies = await db.scalar(select(func.count()).select_from(Comment).where(Comment.parent_id == (c.parent_id or c.id))) or 0
+    if c.parent_id is None and replies:
+        c.body, c.removed_at = "", datetime.now(timezone.utc)  # other people's replies stay
+    else:
+        await db.delete(c)
+        await db.flush()
+        if c.parent_id is not None and root is not None and root.removed_at is not None and replies == 1:
+            await db.delete(root)  # that was the last reply to a comment already deleted
     await log_audit(db, "comment.delete", "comment", c.id, item.label, user_id=user.id,
                     details=f"Comment by {c.author_name}")
 

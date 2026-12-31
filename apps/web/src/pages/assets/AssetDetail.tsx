@@ -1,7 +1,7 @@
 import { bookValue, lifecycleStage } from '@/lib/lifecycle'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileUp, MessageSquare, Pencil, QrCode } from 'lucide-react'
+import { ArrowLeft, FileUp, MessageSquare, Pencil, QrCode, UserMinus } from 'lucide-react'
 import { errorMessage, formatDate, formatMoney, specLabel, daysUntil, dropFrom, dropInside, useAsset, useAssetMutation, type Borrow, type Maintenance, type Repair } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/toaster'
 import { pushRecent } from '@/store/recent'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import QrDialog from '@/components/assets/QrDialog'
-import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog } from '@/components/assets/ActionDialogs'
+import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog, UnassignDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentLog, BorrowLog, MaintenanceLog, RepairLog } from '@/components/assets/AssetLogs'
 import { AssignmentBadge, ConditionBadge, EmptyState, Tabs, useCan, useConfirm } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
@@ -30,7 +30,7 @@ export default function AssetDetail() {
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'assignments'
   const setTab = (t: Tab) => setParams((p) => { p.set('tab', t); return p }, { replace: true })
   const talk = useDiscussionCount({ entity_type: 'asset', entity_id: id })
-  const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'repair' | 'maintenance' | 'borrow' | 'qr' | 'upload'>(null)
+  const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'unassign' | 'repair' | 'maintenance' | 'borrow' | 'qr' | 'upload'>(null)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [maint, setMaint] = useState<Maintenance | null>(null)
   const [returning, setReturning] = useState<Borrow | null>(null)
@@ -65,11 +65,12 @@ export default function AssetDetail() {
           <div className="mt-2 flex flex-wrap gap-1.5"><AssignmentBadge status={a.assignment_status} /><ConditionBadge status={a.condition_status} />{deleted && <span className="text-xs text-red-600">In trash</span>}</div>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setDialog('qr')}><QrCode className="mr-1.5 h-4 w-4" />QR</Button>
+          <Button variant="outline" size="sm" onClick={() => setDialog('qr')}><QrCode className="h-4 w-4" />QR</Button>
           {!deleted && can('document.upload') && <Button variant="outline" size="sm" onClick={() => setDialog('upload')}><FileUp className="h-4 w-4" />Upload</Button>}
           {!deleted && <Button variant="outline" size="sm" onClick={() => setTab('discussion')}><MessageSquare className="h-4 w-4" />Discuss</Button>}
           {deleted ? can('asset.delete') && <Button size="sm" onClick={() => restore.mutate(undefined, { onSuccess: () => toast.success('Restored'), onError: (e) => toast.error(errorMessage(e)) })}>Restore</Button> : <>
-            {can('asset.edit') && <Button variant="outline" size="sm" onClick={() => setDialog('edit')}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>}
+            {can('asset.edit') && <Button variant="outline" size="sm" onClick={() => setDialog('edit')}><Pencil className="h-4 w-4" />Edit</Button>}
+            {can('asset.edit') && a.employee && a.assignment_status !== 'Borrowed' && <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => setDialog('unassign')}><UserMinus className="h-4 w-4 max-sm:hidden" />Unassign</Button>}
             {can('asset.edit') && !writtenOff && a.assignment_status !== 'Borrowed' && <Button size="sm" onClick={() => setDialog('assign')}>{a.employee ? 'Reassign' : 'Assign'}</Button>}
             <RowMenu items={[
               { label: 'Log repair', onSelect: () => { setRepair(null); setDialog('repair') }, hidden: !can('itlog.manage') },
@@ -138,6 +139,7 @@ export default function AssetDetail() {
 
       {dialog === 'edit' && <AssetFormDialog asset={a} onClose={() => setDialog(null)} />}
       {dialog === 'assign' && <AssignDialog asset={a} onClose={() => setDialog(null)} />}
+      {dialog === 'unassign' && <UnassignDialog asset={a} holder={a.employee?.name} onClose={() => setDialog(null)} />}
       {dialog === 'repair' && <RepairDialog asset={a} repair={repair ?? undefined} onClose={() => setDialog(null)} />}
       {dialog === 'maintenance' && <MaintenanceDialog asset={a} entry={maint ?? undefined} onClose={() => setDialog(null)} />}
       {dialog === 'borrow' && <BorrowDialog asset={a} onClose={() => setDialog(null)} />}

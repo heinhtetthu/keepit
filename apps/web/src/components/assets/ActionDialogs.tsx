@@ -22,18 +22,36 @@ export function AssignDialog({ asset, onClose }: { asset: Asset; onClose: () => 
   const [employeeId, setEmployeeId] = useState<number | null>(null)
   const [date, setDate] = useState(todayISO())
   const [remark, setRemark] = useState('')
-  const m = useAssetMutation((a, unassign: boolean) => a.assets.assign(asset.id, { employee_id: unassign ? null : employeeId, effective_date: date, remark: remark || undefined }))
+  const m = useAssetMutation((a, _: void) => a.assets.assign(asset.id, { employee_id: employeeId, effective_date: date, remark: remark || undefined }))
   return (
-    <Modal title={asset.employee ? 'Reassign or unassign' : 'Assign asset'} subtitle={asset.display_name} onClose={onClose} footer={<>
-      {asset.employee && <Button variant="outline" className="mr-auto" loading={m.isPending} onClick={() => m.mutate(true, done('Asset unassigned', onClose))}>Unassign</Button>}
+    <Modal title={asset.employee ? 'Reassign asset' : 'Assign asset'} subtitle={asset.display_name} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!employeeId || m.isPending} loading={m.isPending} onClick={() => m.mutate(false, done('Asset assigned', onClose))}>Assign</Button>
+      <Button disabled={!employeeId || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, done(asset.employee ? 'Asset reassigned' : 'Asset assigned', onClose))}>{asset.employee ? 'Reassign' : 'Assign'}</Button>
     </>}>
       <div className="space-y-3">
         {asset.employee && <p className="text-sm text-gray-600">Currently held by <b>{asset.employee.name}</b>.</p>}
-        <Field label="New holder"><EmployeePicker value={employeeId} onChange={setEmployeeId} autoOpen /></Field>
+        <Field label="New holder"><EmployeePicker value={employeeId} onChange={setEmployeeId} /></Field>
         <Field label="Effective date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Remark"><Input value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="Optional" /></Field>
+      </div>
+    </Modal>
+  )
+}
+
+/** Take an asset back from its holder. */
+export function UnassignDialog({ asset, holder, onClose }: { asset: Pick<Asset, 'id' | 'display_name'>; holder?: string; onClose: () => void }) {
+  const [date, setDate] = useState(todayISO())
+  const [location, setLocation] = useState<string | null>(null)
+  const m = useAssetMutation((a, _: void) => a.assets.assign(asset.id, { employee_id: null, effective_date: date, location: location || undefined }))
+  return (
+    <Modal title="Unassign asset" subtitle={asset.display_name} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>Cancel</Button>
+      <Button variant="destructive" loading={m.isPending} disabled={!date || m.isPending} onClick={() => m.mutate(undefined, done('Asset unassigned', onClose))}>Unassign</Button>
+    </>}>
+      <div className="space-y-3">
+        <p className="text-sm text-gray-600"><b className="text-gray-900">{holder ?? 'The holder'}</b> no longer has this asset. It becomes available for someone else, and the assignment history is kept.</p>
+        <Field label="Returned on"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Where is it kept now?"><ListPicker kind="location" noun="location" value={location} onChange={(v) => setLocation(v ?? null)} placeholder="Optional" /></Field>
       </div>
     </Modal>
   )

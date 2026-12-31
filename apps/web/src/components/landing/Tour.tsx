@@ -31,8 +31,8 @@ const TOUR: Stop[] = [
   { id: 'asset', icon: Boxes, title: 'Asset history', headline: 'One page tells an asset’s whole story', who: ['IT', 'Auditors'], shot: 'asset-detail', label: 'Assets › Dell Latitude 3540',
     text: 'Open any asset for its details and specifications, then every assignment, repair, maintenance check, borrow and document, with a full change history.',
     spots: [
-      { x: 61.4, y: 18.3, title: 'QR labels', text: 'Print a label that opens this page when someone scans it.' },
-      { x: 91.6, y: 18.3, title: 'Reassign without losing history', text: 'The previous holder’s period closes and a new one starts.' },
+      { x: 52.9, y: 18.3, title: 'QR labels', text: 'Print a label that opens this page when someone scans it.' },
+      { x: 91.6, y: 18.3, title: 'Hand over or take back', text: 'Reassign closes the previous holder’s period and starts a new one; Unassign takes the asset back. The history stays.' },
       { x: 85, y: 42, title: 'Specifications', text: 'Fields follow the asset type’s template: CPU, RAM, storage, screen.' },
       { x: 45.5, y: 58.6, title: 'Repairs, maintenance, borrows', text: 'An open repair marks the asset In repair until it is finished.' },
       { x: 80.7, y: 58.6, title: 'Every change, by whom', text: 'The History tab shows what changed, who changed it and when, and can restore an earlier version.' },
@@ -43,9 +43,10 @@ const TOUR: Stop[] = [
     spots: [
       { x: 34, y: 72, title: 'Mention people and teams', text: 'Type @ and a name. They get a notification that opens this page.' },
       { x: 94, y: 65.4, title: 'Hand out a task', text: 'Pick what to do (update, add, delete or review), who does it and by when.' },
-      { x: 67, y: 84.5, title: 'Tick it off', text: 'Anyone on the team can finish it. The person who asked is told.' },
+      { x: 66.4, y: 90, title: 'Tick it off', text: 'Anyone on the team can finish it. It stays under Completed, and the person who asked is told.' },
+      { x: 27.5, y: 95.5, title: 'Reply to a comment', text: 'Answers stay together under the comment they belong to.' },
       { x: 9.5, y: 15, title: 'Your inbox', text: 'Every message that mentions you or your teams, and every task waiting for you, in one place.' },
-      { x: 68.7, y: 18.3, title: 'Add the paperwork', text: 'Upload an invoice or warranty from here; it is linked for you.' },
+      { x: 59.9, y: 18.3, title: 'Add the paperwork', text: 'Upload an invoice or warranty from here; it is linked for you.' },
     ] },
   { id: 'renewals', icon: RefreshCcw, title: 'Renewals', headline: 'What renews next, and what renews by itself', who: ['IT', 'Finance'], shot: 'renewals', label: 'Renewals & Reminders',
     text: 'Licenses, subscriptions and domains on one timeline, grouped into overdue, this week and this month, with each one’s cost and next reminder.',

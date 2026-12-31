@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.18.0 - 2026-12-31
+
+Unassign has its own button, comments can be answered one by one, and finished tasks stay in view.
+
+### Added
+* **Unassign button** on an asset that has a holder, on each asset an employee holds, and in the row menu of the Assets list. It asks for the return date and, if you like, where the asset is kept now.
+* **Reply** under every comment. Replies stay together under the comment they answer, and the people you answer are told that you replied. Deleting a comment keeps other people's replies.
+* **Completed tasks** are listed under the open ones in a Discussion, newest first, with who finished each one and when.
+
+### Changed
+* Assign and Reassign open with the employee list closed. Reassign only changes the holder.
+* The sample conversations in the demo workspace use replies.
+
 ## 3.17.0 - 2026-12-31
 
 The demo workspace shows the newer features at work.

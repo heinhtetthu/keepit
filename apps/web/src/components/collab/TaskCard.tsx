@@ -62,7 +62,7 @@ export default function TaskCard({ task: t, showItem = false }: { task: Task; sh
               {t.assignee_team_id ? <span className="scale-75"><TeamIcon /></span> : <span className="scale-75"><Avatar name={t.assignee_name} size="sm" /></span>}
               {t.assignee_name ?? 'Nobody yet'}
             </span>
-            <Due task={t} />
+            {done ? t.completed_at && <span className="inline-flex items-center gap-1 text-green-700"><Check className="h-3.5 w-3.5" />Done {formatDate(t.completed_at)}{t.completed_by_name && ` by ${t.completed_by_name}`}</span> : <Due task={t} />}
           </div>
           {showItem && t.entity_label && (
             <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-600"><Entity className="h-3.5 w-3.5 shrink-0 text-gray-400" />

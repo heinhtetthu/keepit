@@ -3414,6 +3414,18 @@
       ],
       "title": "Entity Type",
       "type": "string"
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The comment this replies to. A reply to a reply joins the same thread.",
+      "title": "Parent Id"
      }
     },
     "required": [
@@ -3497,6 +3509,22 @@
       },
       "title": "Not Notified",
       "type": "array"
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent Id"
+     },
+     "removed": {
+      "default": false,
+      "title": "Removed",
+      "type": "boolean"
      }
     },
     "required": [
@@ -11225,7 +11253,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.17.0"
+  "version": "3.18.0"
  },
  "openapi": "3.1.0",
  "paths": {

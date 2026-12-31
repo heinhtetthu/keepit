@@ -48,6 +48,10 @@ class Comment(WorkspaceMixin, Base, TimestampMixin):
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     author_name: Mapped[str] = mapped_column(String(255), nullable=False)  # snapshot
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The comment that started the thread; replies are one level deep.
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("comments.id", ondelete="CASCADE"), index=True)
+    # Deleted, but others replied: the text is gone and only its place in the thread stays.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Task(WorkspaceMixin, Base, TimestampMixin):

@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, FileUp, Mail, MessageSquare, Pencil, Phone } from 'lucide-react'
 import EmployeeFormDialog from '@/components/EmployeeFormDialog'
-import { formatDate, useEmployeeOverview, type Borrow } from '@workspace/core'
+import { formatDate, useEmployeeOverview, type Asset, type Borrow } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import Avatar from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { pushRecent } from '@/store/recent'
-import { ReturnDialog } from '@/components/assets/ActionDialogs'
+import { ReturnDialog, UnassignDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentLog, BorrowLog } from '@/components/assets/AssetLogs'
 import { HeldAssets, HeldSeats } from '@/components/assets/HeldItems'
 import { EmptyState, Tabs, useCan } from '@/components/assets/shared'
@@ -34,6 +34,7 @@ export default function EmployeeDetail() {
   const [editing, setEditing] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [returning, setReturning] = useState<Borrow | null>(null)
+  const [freeing, setFreeing] = useState<Asset | null>(null)
   const talk = useDiscussionCount({ entity_type: 'employee', entity_id: id })
   useEffect(() => { if (data) pushRecent({ url: `/employees/${id}`, label: data.employee.name, sublabel: 'Employee', kind: 'page', icon: null }) }, [data, id])
   if (isLoading) return <p className="p-8 text-center text-sm text-gray-400">Loading…</p>
@@ -76,7 +77,7 @@ export default function EmployeeDetail() {
         { key: 'discussion' as const, label: 'Discussion', count: talk },
         { key: 'history' as const, label: 'History' },
       ]} />
-      {tab === 'assets' && <HeldAssets assets={data.assets} history={data.asset_history} borrows={data.borrows} />}
+      {tab === 'assets' && <HeldAssets assets={data.assets} history={data.asset_history} borrows={data.borrows} onUnassign={can('asset.edit') ? setFreeing : undefined} />}
       {tab === 'past' && <AssignmentLog rows={data.asset_history} by="employee" />}
       {tab === 'borrows' && <BorrowLog borrows={data.borrows} by="employee" canManage={can('itlog.manage')} onReturn={setReturning} />}
       {tab === 'seats' && <HeldSeats seats={data.seats} />}
@@ -85,6 +86,7 @@ export default function EmployeeDetail() {
       {tab === 'history' && <EntityHistory entity="employee" id={id} />}
       {uploading && <UploadDialog link={{ entity_type: 'employee', entity_id: id }} linkLabel={e.name} onClose={() => setUploading(false)} onUploaded={() => setTab('documents')} />}
       {returning && <ReturnDialog borrow={returning} onClose={() => setReturning(null)} />}
+      {freeing && <UnassignDialog asset={freeing} holder={e.name} onClose={() => setFreeing(null)} />}
       {editing && <EmployeeFormDialog employee={e} onClose={() => setEditing(false)} />}
     </div>
   )

@@ -48,7 +48,7 @@ Authorization: Bearer <access_token>
 ### Comments, tasks and teams
 - `GET /api/v1/people?entity_type=&entity_id=` - People and teams to mention, and who can open the item
 - `GET /api/v1/discussion/{type}/{id}` - Comments and tasks on an `asset`, `employee`, `record` or `document`
-- `POST /api/v1/comments`, `PATCH|DELETE /api/v1/comments/{id}` - Write, edit, delete a comment
+- `POST /api/v1/comments`, `PATCH|DELETE /api/v1/comments/{id}` - Write (`parent_id` to reply), edit, delete a comment
 - `GET /api/v1/mentions` (`unread`, `q`), `POST /api/v1/mentions/read` - Comments that mention you or your teams
 - `GET|POST /api/v1/tasks`, `GET /api/v1/tasks/counts`, `PATCH|DELETE /api/v1/tasks/{id}` - Tasks
 - `GET|POST /api/v1/teams`, `PUT|DELETE /api/v1/teams/{id}` - Teams (writes need `user.edit`)

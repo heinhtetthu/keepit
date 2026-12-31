@@ -23,7 +23,7 @@ system_settings
 - **reminder_logs** - Notification history with duplicate prevention
 - **audit_logs** - Activity tracking
 - **teams**, **team_members** - Groups of users to mention or give a task to
-- **comments**, **tasks** - Discussion on an asset, employee, record or document (`entity_type` + `entity_id`)
+- **comments**, **tasks** - Discussion on an asset, employee, record or document (`entity_type` + `entity_id`); a reply has `parent_id`
 
 ## Migrations
 

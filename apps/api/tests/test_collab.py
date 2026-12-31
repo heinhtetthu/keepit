@@ -75,6 +75,50 @@ async def test_comments_and_mentions(client):
     assert (await client.get(f"{API}/discussion/asset/999999", headers=h)).status_code == 404
 
 
+
+async def test_replies_stay_in_their_thread(client):
+    h = await _login(client)
+    ann, ann_h = await _person(client, h, "Ann", {"assets": "viewer"})
+    _, bob_h = await _person(client, h, "Bob", {"assets": "viewer"})
+    aid, other = await _asset(client, h, "REP-1"), await _asset(client, h, "REP-2")
+
+    async def say(who, body, parent=None, on=aid):
+        return await client.post(f"{API}/comments", headers=who, json={"entity_type": "asset", "entity_id": on, "body": body, "parent_id": parent})
+
+    async def thread():
+        return (await client.get(f"{API}/discussion/asset/{aid}", headers=h)).json()["comments"]
+
+    async def titles(who):
+        return [i["title"].split(" on ")[0] for i in await _bell(client, who) if i["kind"] == "comment"]
+
+    root = (await say(ann_h, "Who has the charger?")).json()
+    assert root["parent_id"] is None
+    first = (await say(bob_h, "I do", root["id"])).json()
+    assert first["parent_id"] == root["id"]
+    assert await titles(ann_h) == ["Bob replied to your comment"]
+    # A reply to a reply joins the same thread, and both people it answers are told so.
+    second = (await say(h, "Please return it", first["id"])).json()
+    assert second["parent_id"] == root["id"]
+    assert (await titles(bob_h))[0].endswith("replied to your comment") and (await titles(ann_h))[0].endswith("replied to your comment")
+
+    # Only to a comment on the same item that is still there.
+    assert (await say(h, "x", root["id"], on=other)).status_code == 404
+    assert (await say(h, "x", 999999)).status_code == 404
+
+    # Deleting a comment keeps what others replied: its text goes, its place stays.
+    assert (await client.delete(f"{API}/comments/{root['id']}", headers=ann_h)).status_code == 204
+    left = await thread()
+    assert [(c["id"], c["removed"]) for c in left] == [(root["id"], True), (first["id"], False), (second["id"], False)]
+    assert left[0]["body"] == "" and not left[0]["can_edit"] and not left[0]["can_delete"]
+    assert (await say(h, "x", root["id"])).status_code == 404
+    assert (await client.patch(f"{API}/comments/{root['id']}", headers=ann_h, json={"body": "back"})).status_code == 404
+    assert (await say(bob_h, "Returned", first["id"])).json()["parent_id"] == root["id"]
+    # With the last reply gone, nothing is left of the thread.
+    for c in (await thread())[1:]:
+        assert (await client.delete(f"{API}/comments/{c['id']}", headers=h)).status_code == 204
+    assert await thread() == []
+
+
 async def test_inbox_lists_mentions_of_me_and_my_teams(client):
     h = await _login(client)
     ann, ann_h = await _person(client, h, "Ann", {"assets": "viewer"})

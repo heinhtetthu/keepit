@@ -2,7 +2,7 @@ import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Archive, Download, FileUp, Laptop, MessageSquare, Pencil, Plus, Trash2, Upload, UserPlus } from 'lucide-react'
+import { Archive, Download, FileUp, Laptop, MessageSquare, Pencil, Plus, Trash2, Upload, UserMinus, UserPlus } from 'lucide-react'
 import {
   ASSIGNMENT_STATUSES, CONDITION_STATUSES, DEFAULT_SPEC_KEYS, csvToObjects, errorMessage, formatDate, daysUntil, specLabel, useApi,
   dropFrom, patchRows, useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
@@ -15,7 +15,7 @@ import { UploadDialog } from '@/components/documents/DocumentDialogs'
 import { DiscussionDialog } from '@/components/collab/Discussion'
 import { toast } from '@/components/ui/toaster'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
-import { AssignDialog } from '@/components/assets/ActionDialogs'
+import { AssignDialog, UnassignDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentBadge, ConditionBadge, Field, useCan, useConfirm } from '@/components/assets/shared'
 import {
   DataTable, EmptyRows, MoreMenu, TableTabs, TableToolbar, TitleCell, choices, csv, filterField, range, useTableState, yesNo,
@@ -127,6 +127,7 @@ export default function Assets() {
   const [selected, setSelected] = useState<number[]>([])
   const [dialog, setDialog] = useState<null | 'add' | 'import' | 'bulk'>(null)
   const [assignId, setAssignId] = useState<number | null>(null)
+  const [freeing, setFreeing] = useState<Asset | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   const { data: ref } = useReference()
@@ -180,7 +181,8 @@ export default function Assets() {
       { label: 'Restore', onSelect: () => restore.mutate(a.id, { onSuccess: () => toast.success('Asset restored'), onError: (e) => toast.error(errorMessage(e)) }), hidden: !can('asset.delete') },
     ] : [
       { label: 'Open', onSelect: () => navigate(`/assets/${a.id}`) },
-      { label: a.employee ? 'Reassign / unassign' : 'Assign', icon: <UserPlus />, onSelect: () => setAssignId(a.id), hidden: !can('asset.edit') || a.assignment_status === 'Borrowed' || a.condition_status === 'Written-Off' },
+      { label: a.employee ? 'Reassign' : 'Assign', icon: <UserPlus />, onSelect: () => setAssignId(a.id), hidden: !can('asset.edit') || a.assignment_status === 'Borrowed' || a.condition_status === 'Written-Off' },
+      { label: 'Unassign', icon: <UserMinus />, onSelect: () => setFreeing(a), hidden: !can('asset.edit') || !a.employee || a.assignment_status === 'Borrowed' },
       { label: 'Upload documents', icon: <FileUp />, onSelect: () => setUploadFor(a), hidden: !can('document.upload') },
       { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalkOn(a) },
       { label: 'Move to trash', icon: <Trash2 />, danger: true, divider: true, hidden: !can('asset.delete'), onSelect: () => confirm('Delete asset', `Move ${a.display_name} to trash? You can restore it later.`, () => remove.mutateAsync(a.id).then(() => toast.success('Moved to trash')), 'Delete') },
@@ -239,6 +241,7 @@ export default function Assets() {
       {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} />}
       {dialog === 'bulk' && <BulkEditDialog ids={selected} onClose={() => { setDialog(null); setSelected([]) }} />}
       {assignAsset && <AssignDialog asset={assignAsset} onClose={() => setAssignId(null)} />}
+      {freeing && <UnassignDialog asset={freeing} holder={freeing.employee?.name} onClose={() => setFreeing(null)} />}
       {confirmDialog}
     </div>
   )

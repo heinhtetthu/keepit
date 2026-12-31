@@ -166,13 +166,15 @@ async def add(ws_id: int, request, email_domain: str) -> None:
         return result
 
     def thread(kind: str, item: dict, start: float, *messages: tuple[str, str]) -> None:
-        """Comments on one item, each a few hours to two days after the one before."""
+        """A comment on one item and the replies to it, each a few hours to two days after the one before."""
         t = start
+        first: dict[str, int] = {}
         for username, body in messages:
             def say(username=username, body=body):
                 async def run(when):
                     c = await telling(username, when, lambda: act(username, "POST", "/comments", json={
-                        "entity_type": kind, "entity_id": item["id"], "body": body}))
+                        "entity_type": kind, "entity_id": item["id"], "body": body, "parent_id": first.get("id")}))
+                    first.setdefault("id", c["id"])
                     await stamp("comments", c["id"], when)
                 return run
             on(t, say())

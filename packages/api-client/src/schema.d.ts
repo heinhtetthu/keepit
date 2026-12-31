@@ -5552,6 +5552,11 @@ export interface components {
              * @enum {string}
              */
             entity_type: "asset" | "employee" | "record" | "document";
+            /**
+             * Parent Id
+             * @description The comment this replies to. A reply to a reply joins the same thread.
+             */
+            parent_id?: number | null;
         };
         /** CommentOut */
         CommentOut: {
@@ -5592,6 +5597,13 @@ export interface components {
              * @default []
              */
             not_notified: string[];
+            /** Parent Id */
+            parent_id?: number | null;
+            /**
+             * Removed
+             * @default false
+             */
+            removed: boolean;
         };
         /** CommentUpdate */
         CommentUpdate: {

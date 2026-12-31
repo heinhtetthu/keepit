@@ -32,7 +32,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, size
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     if (!panel.current?.contains(document.activeElement)) {
-      panel.current?.querySelector<HTMLElement>('[autofocus],input,textarea,button:not([aria-label="Close"])')?.focus({ preventScroll: true })
+      panel.current?.querySelector<HTMLElement>('[autofocus],[role="combobox"],input,textarea,button:not([aria-label="Close"])')?.focus({ preventScroll: true })
     }
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [close])

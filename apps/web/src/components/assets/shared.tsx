@@ -42,13 +42,12 @@ export function useCan() {
 }
 
 /** Searchable active-employee picker. */
-export function EmployeePicker({ value, onChange, includeInactive, placeholder = 'Pick an employee…', autoOpen }: {
-  value: number | null; onChange: (id: number | null) => void; includeInactive?: boolean; placeholder?: string; autoOpen?: boolean
+export function EmployeePicker({ value, onChange, includeInactive, placeholder = 'Pick an employee…' }: {
+  value: number | null; onChange: (id: number | null) => void; includeInactive?: boolean; placeholder?: string
 }) {
   const { data = [] } = useEmployees(includeInactive)
   return (
     <Combobox
-      autoOpen={autoOpen}
       value={value ? String(value) : null}
       onChange={(v) => onChange(v ? Number(v) : null)}
       placeholder={placeholder}

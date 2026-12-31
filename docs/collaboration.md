@@ -6,7 +6,9 @@ People can talk about an asset, employee, record or document on the item itself,
 
 * **Discussion** sits on each item: a tab on asset, employee and record pages, and **Comments & tasks** in the row menu of the Assets, Employees and Documents lists.
 * Type `@` in a comment to mention a person or a team.
-* **Add task** says what to do (Update, Add, Delete, Review, Other), who does it (a person or a team) and by when.
+* **Reply** answers one comment. Replies are one level deep: answering a reply joins the same thread. The people whose words you answer are told "replied to your comment"; others in the conversation are told as for any comment.
+* Deleting a comment that has replies removes its text and leaves "This comment was deleted" in its place. It goes completely with its last reply.
+* **Add task** says what to do (Update, Add, Delete, Review, Other), who does it (a person or a team) and by when. Finished tasks stay on the item under **Completed**, newest first, with who finished them and when.
 * The **Inbox** (`/inbox`, old `/tasks` links lead there) has two parts: messages that mention you or a team you are in, and tasks. Tabs: For me (both), Mentions, Tasks for me, I asked for, All open tasks, Done. The sidebar number is unread mentions plus your open tasks.
 * A mention is read once you open it from the Inbox or the bell, or choose **Mark mentions read**. Joining a team also shows its earlier mentions (as read). Your own messages, and items you can no longer open, are left out.
 * **Settings › Teams** manages teams (needs `user.edit`).
@@ -23,7 +25,7 @@ Mentions show in the Inbox and under the bell. Keepit does not send an email or 
 
 | Piece | Where |
 |---|---|
-| Tables `teams`, `team_members`, `comments`, `tasks` | `apps/api/app/models/collab.py`, migration `0024` |
+| Tables `teams`, `team_members`, `comments`, `tasks` | `apps/api/app/models/collab.py`, migrations `0024`, `0027` (replies) |
 | Access, mentions, notifications | `apps/api/app/services/collab.py` |
 | Routes | `apps/api/app/api/v1/collab.py` |
 | Web | `apps/web/src/components/collab/`, `pages/Inbox.tsx`, `pages/settings/TeamsSettings.tsx` |

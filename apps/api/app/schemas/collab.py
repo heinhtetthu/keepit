@@ -43,6 +43,7 @@ class CommentIn(BaseModel):
     entity_type: CollabEntity
     entity_id: int
     body: str = Field(min_length=1, max_length=5000, description="Mentions are written @[Name](user:5) or @[Name](team:3)")
+    parent_id: int | None = Field(default=None, description="The comment this replies to. A reply to a reply joins the same thread.")
 
 
 class CommentUpdate(BaseModel):
@@ -58,6 +59,10 @@ class CommentOut(BaseModel):
     author_name: str
     created_at: datetime
     edited_at: datetime | None = None
+    # The comment that started the thread this is a reply in.
+    parent_id: int | None = None
+    # Deleted while it had replies: no text, only its place in the thread.
+    removed: bool = False
     can_edit: bool = False
     can_delete: bool = False
     # People mentioned (or on a mentioned team) who cannot open this item, so were not notified.
