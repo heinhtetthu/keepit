@@ -41,6 +41,8 @@ async def security_health(db: AsyncSession = Depends(get_db, scope="function"), 
     admins = (await db.execute(select(User).where(User.is_superuser == True, User.is_active == True,
                                                   User.support_for_id.is_(None)))).scalars().all()
     settings = get_settings()
+    from app.models.workspace import Workspace
+    enforced = settings.REQUIRE_ADMIN_MFA and (await db.execute(select(Workspace.admin_mfa_required).where(Workspace.id == user.workspace_id))).scalar_one()
     warnings = []
     if any(verify_password('admin12345', a.hashed_password) for a in admins): warnings.append('An administrator still uses the bootstrap password. Change it in My Account.')
     if any(not a.mfa_secret for a in admins): warnings.append('One or more administrators have not enrolled an authenticator.')
@@ -54,7 +56,7 @@ async def security_health(db: AsyncSession = Depends(get_db, scope="function"), 
     if backup.get('error') or backup_age is None or backup_age > 172800: warnings.append('A successful encrypted backup is missing, failed or older than two days.')
     if verify_age is None or verify_age > 604800: warnings.append('A verified restore is missing or older than seven days.')
     return {'warnings': warnings, 'backup': backup, 'environment': settings.APP_ENV,
-            'admin_mfa_enforced': settings.REQUIRE_ADMIN_MFA, 'data_encryption_configured': bool(settings.DATA_ENCRYPTION_KEYS)}
+            'admin_mfa_enforced': enforced, 'data_encryption_configured': bool(settings.DATA_ENCRYPTION_KEYS)}
 
 
 def _age_hours(iso: str | None) -> float | None:

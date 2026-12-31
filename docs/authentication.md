@@ -15,6 +15,11 @@ Ways to sign in:
   code or a one-time recovery code. After five wrong codes sign-in pauses for 15
   minutes, after twenty for a day (`mfa.verify_limited`). Codes only count once
   the password was right; resetting the password ends the pause.
+  With `REQUIRE_ADMIN_MFA=true`, workspace admins cannot sign in with a password
+  until they have one. Keepit staff can switch that rule off for one workspace in
+  the platform console (`workspaces.admin_mfa_required`, on by default); it is
+  written to the workspace's activity log, and authenticators already set up keep
+  working. The platform console itself always needs one (`PLATFORM_ADMIN_MFA`).
 * **Passkeys** (WebAuthn: Touch ID, Windows Hello, security keys), added under
   *Settings → Password & security*.
 * **Sign in with Microsoft 365** (Pro, per workspace). A workspace admin connects
@@ -71,6 +76,9 @@ menu switches between them and can create a new workspace on the Free plan.
   7 days (`INVITE_LINK_TTL_DAYS`). Someone who already uses Keepit in another
   workspace accepts with the password they already have. The email goes out through
   the workspace's own sender if it has one; the link cannot reset a password.
+* **Who gets email:** only people who have joined. Until someone accepts their
+  invitation they get the invitation and nothing else: no password reset link and
+  no alerts.
 * **Password reset:** *Forgot password* emails a single-use link that lasts 30
   minutes and signs the person out everywhere once used. It is always sent by
   Keepit's own sender (the console's Global settings › Email, else `RESEND_*`), so a

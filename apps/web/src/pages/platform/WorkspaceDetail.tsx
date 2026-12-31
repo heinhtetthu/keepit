@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Ban, Boxes, CalendarDays, CalendarPlus, FileArchive, FileText, FolderTree, History, LifeBuoy, Mail, PlayCircle,
-  Search, Undo2, Users, Wallet,
+  Search, ShieldCheck, ShieldOff, Undo2, Users, Wallet,
 } from 'lucide-react'
 import RowMenu from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
@@ -21,12 +21,13 @@ const Empty = ({ text }: { text: string }) => <p className="px-4 py-8 text-cente
 interface Detail extends PlatformWorkspace {
   usage: Record<string, number>
   limits: Record<string, number>
-  people: { id: number; name: string; email: string; is_admin: boolean; is_active: boolean; invited: boolean; last_login: string | null }[]
+  people: { id: number; name: string; email: string; is_admin: boolean; is_active: boolean; invited: boolean; mfa: boolean; last_login: string | null }[]
+  server_requires_admin_mfa: boolean
   payments: Payment[]
   support_visits: { staff_name: string; reason: string; started_at: string; ended_at: string | null; expires_at: string }[]
   activity: { id: number; action: string; details: string | null; entity_name: string | null; timestamp: string }[]
 }
-type Dialog = 'extend' | 'until' | 'free' | 'suspend' | 'reactivate' | 'support' | null
+type Dialog = 'extend' | 'until' | 'free' | 'suspend' | 'reactivate' | 'support' | 'mfa' | null
 
 const USAGE_ICONS: Record<string, typeof Users> = { users: Users, assets: Boxes, records: FileText, record_types: FolderTree, documents: FileArchive }
 type Tab = 'people' | 'payments' | 'support' | 'activity'
@@ -58,6 +59,8 @@ export default function WorkspaceDetail({ id }: { id: number }) {
   if (isLoading || !w) return <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100" />)}</div>
   const plan = (body: object) => api.post(`/platform/workspaces/${id}/plan`, body).then(refresh)
   const status = (s: string, reason: string) => api.post(`/platform/workspaces/${id}/status`, { status: s, reason }).then(refresh)
+  const mfaOn = w.server_requires_admin_mfa && w.admin_mfa_required
+  const noMfa = w.people.filter((p) => p.is_admin && p.is_active && !p.invited && !p.mfa).length
   const isPro = w.plan === 'pro'
   const left = w.plan_expires_at ? Math.ceil((new Date(w.plan_expires_at).getTime() - Date.now()) / 86_400_000) : null
   const activity = w.activity.filter((a) => !activityQ.trim() || `${a.action} ${a.details ?? ''} ${a.entity_name ?? ''}`.toLowerCase().includes(activityQ.trim().toLowerCase()))
@@ -109,6 +112,18 @@ export default function WorkspaceDetail({ id }: { id: number }) {
             )}
           </div>
         )}
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-gray-50 p-3">
+          {mfaOn ? <ShieldCheck className="h-5 w-5 shrink-0 text-green-600" /> : <ShieldOff className="h-5 w-5 shrink-0 text-gray-400" />}
+          <div className="min-w-0 flex-1 max-sm:basis-[70%]">
+            <p className="text-sm font-medium text-gray-900">{mfaOn ? 'Admins must use an authenticator app' : 'Authenticator app is optional for admins'}</p>
+            <p className="text-xs text-gray-500">
+              {!w.server_requires_admin_mfa ? 'This server does not require one in any workspace.'
+                : noMfa === 0 ? 'Every admin who has joined has one.'
+                : `${noMfa} ${noMfa === 1 ? 'admin has' : 'admins have'} none${mfaOn ? ' and cannot sign in with a password' : ''}.`}
+            </p>
+          </div>
+          {w.server_requires_admin_mfa && <Button size="sm" variant="outline" onClick={() => setDialog('mfa')}>{mfaOn ? 'Turn off' : 'Require'}</Button>}
+        </div>
       </section>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -133,6 +148,7 @@ export default function WorkspaceDetail({ id }: { id: number }) {
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-600">{initials(p.name)}</span>
                   <span className="min-w-0 flex-1 max-sm:basis-[70%]"><span className="block font-medium text-gray-900">{p.name}</span><span className="block text-xs text-gray-500">{p.email}</span></span>
                   {p.is_admin && <Badge variant="secondary">Admin</Badge>}
+                  {p.mfa && <Badge variant="outline">Authenticator</Badge>}
                   {p.invited && <Badge variant="warning">Invited</Badge>}
                   {!p.is_active && <Badge variant="destructive">Off</Badge>}
                   <span className="w-36 text-right text-xs text-gray-400">{p.last_login ? `Last in ${day(p.last_login)}` : 'Never signed in'}</span>
@@ -197,6 +213,16 @@ export default function WorkspaceDetail({ id }: { id: number }) {
           subtitle="You will have full admin access. Everything you do is logged in their workspace."
           onClose={() => setDialog(null)}
           onSubmit={async (reason) => enterSession((await api.post(`/platform/workspaces/${id}/access`, { reason })).data.access_token, '/dashboard')} />
+      )}
+      {dialog === 'mfa' && (
+        <ReasonDialog title={mfaOn ? `Stop requiring an authenticator in ${w.name}` : `Require an authenticator in ${w.name}`}
+          action={mfaOn ? 'Turn off' : 'Require'} danger={mfaOn || noMfa > 0} onClose={() => setDialog(null)}
+          onSubmit={(reason) => api.post(`/platform/workspaces/${id}/admin-mfa`, { required: !mfaOn, reason }).then(refresh)}>
+          <p className="text-sm text-gray-600">
+            {mfaOn ? 'Admins can then sign in with only their password. Anyone who already uses an authenticator keeps it.'
+            : noMfa > 0 ? `${noMfa} ${noMfa === 1 ? 'admin has' : 'admins have'} no authenticator and will not be able to sign in with a password.` : 'Every admin who has joined already has one.'}
+          </p>
+        </ReasonDialog>
       )}
       {dialog === 'extend' && (
         <ReasonDialog title="Extend Keepit Pro" action="Extend" onClose={() => setDialog(null)} onSubmit={(reason) => plan({ action: 'extend', days: Number(days), reason })}>

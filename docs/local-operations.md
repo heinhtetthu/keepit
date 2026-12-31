@@ -9,7 +9,8 @@ rejects insecure defaults. No approval workflow is enabled.
 
 Change the seeded administrator password in Settings → My Account. Enroll an
 authenticator there and keep its one-time recovery codes offline. MFA is optional
-locally; only enforce `REQUIRE_ADMIN_MFA` after every administrator has enrolled.
+locally; only enforce `REQUIRE_ADMIN_MFA` after every administrator has enrolled, or switch it
+off for a workspace in the platform console.
 Passwords and authenticator codes are required for protected-value reveals and
 permanent record deletion. Reveals hide after 30 seconds and are audited.
 

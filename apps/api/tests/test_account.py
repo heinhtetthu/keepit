@@ -64,3 +64,19 @@ async def test_passkey_options(client):
     assert (await client.get("/api/v1/passkeys", headers=h)).json() == []
     me = (await client.get("/api/v1/auth/me", headers=h)).json()
     assert me["must_change_password"] is False
+
+
+async def test_invited_people_get_no_reset_link(client, monkeypatch):
+    sent = []
+
+    async def fake_send(to, subject, html, text, workspace_id=None):
+        sent.append(to)
+        return True
+    monkeypatch.setattr("app.api.v1.account.send_email", fake_send)
+    monkeypatch.setattr("app.services.signup.send_email", fake_send)
+    h = {"Authorization": f"Bearer {(await _login(client)).json()['access_token']}"}
+    r = await client.post("/api/v1/users", json={"email": "notyet@example.com", "username": "notyet", "name": "Not Yet"}, headers=h)
+    assert r.status_code == 201, r.text
+    assert sent == ["notyet@example.com"]  # the invitation
+    r = await client.post("/api/v1/auth/password-reset/request", json={"email": "notyet@example.com"})
+    assert r.status_code == 200 and sent == ["notyet@example.com"]

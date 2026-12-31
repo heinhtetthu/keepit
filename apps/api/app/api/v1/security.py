@@ -84,9 +84,11 @@ async def enable(data: Verify, response: Response, request: Request, db: AsyncSe
 
 @router.post('/mfa/disable')
 async def disable(data: Verify, request: Request, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(get_current_user)):
-    from app.core.config import get_settings
-    if user.is_superuser and get_settings().REQUIRE_ADMIN_MFA:
-        raise ForbiddenException('Administrator MFA is enforced and cannot be disabled')
+    from app.services.identity import admin_mfa_required, linked_rows
+    # Turning it off here turns it off in the person's other workspaces too, so each of them has a say.
+    for row in [user, *await linked_rows(db, user)]:
+        if await admin_mfa_required(db, row):
+            raise ForbiddenException('A workspace you manage requires an authenticator for its admins, so it cannot be turned off')
     user = await checked_user(db, user, data.password)
     if user.mfa_secret:
         await mfa.verify_limited(db, user, data.code)

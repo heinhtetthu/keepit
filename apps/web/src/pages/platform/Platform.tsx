@@ -20,6 +20,7 @@ export interface PlatformWorkspace {
   in_grace: boolean; status: 'active' | 'archived' | 'suspended' | 'closed'; status_reason: string | null; archived_at: string | null
   /** Closed by its owner: deleted for good at delete_after unless reopened or reactivated. */
   closed_at?: string | null; delete_after?: string | null
+  admin_mfa_required: boolean
   is_demo: boolean; created_at: string; owner_email: string | null; users?: number; assets?: number; records?: number
 }
 interface Overview {

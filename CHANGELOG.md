@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.23.0 - 2026-12-31
+
+Keepit staff decide per workspace whether admins need an authenticator, and people who have not joined yet get no email but their invitation.
+
+### Added
+* **Platform console:** each workspace shows whether its admins must use an authenticator app, and which people have one. **Turn off** (or **Require**) changes it, with a reason the customer sees in their activity log. Authenticators people already set up keep working.
+
+### Changed
+* An admin who is refused for having no authenticator is told so in plain words. If they belong to another workspace that does not ask for one, they are signed in there.
+* Switching to a workspace that requires an authenticator needs one, the same as signing in to it.
+* API: `POST /platform/workspaces/{id}/admin-mfa`.
+
+### Fixed
+* **Forgot password** no longer emails a reset link to someone who was invited but has not joined, and such a link no longer accepts the invitation. Export notices follow the same rule.
+
 ## 3.22.1 - 2026-12-31
 
 ### Changed

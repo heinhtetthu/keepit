@@ -30,6 +30,9 @@ class Workspace(Base, TimestampMixin):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The last renewal notice sent ("30d:<expiry>", "7d:...", "ended:...", "archived:..."), so none repeats.
     renewal_notice: Mapped[str | None] = mapped_column(String(60))
+    # Must this workspace's admins use an authenticator? Only counts while the server asks for it
+    # (REQUIRE_ADMIN_MFA); Keepit staff switch it per workspace in the platform console.
+    admin_mfa_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # Internal to Keepit (the staff workspace): never a customer, never billed.
     is_internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")

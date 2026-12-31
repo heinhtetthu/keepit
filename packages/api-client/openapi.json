@@ -219,6 +219,26 @@
     "title": "AdminIn",
     "type": "object"
    },
+   "AdminMfaChange": {
+    "properties": {
+     "reason": {
+      "maxLength": 1000,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     },
+     "required": {
+      "title": "Required",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "reason",
+     "required"
+    ],
+    "title": "AdminMfaChange",
+    "type": "object"
+   },
    "AdminUpdate": {
     "properties": {
      "is_active": {
@@ -12170,7 +12190,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.22.1"
+  "version": "3.23.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -20783,6 +20803,62 @@
      }
     ],
     "summary": "Open Workspace",
+    "tags": [
+     "platform"
+    ]
+   }
+  },
+  "/api/v1/platform/workspaces/{workspace_id}/admin-mfa": {
+   "post": {
+    "description": "Must this workspace's admins use an authenticator? Authenticators people already set up stay on.",
+    "operationId": "change_admin_mfa_api_v1_platform_workspaces__workspace_id__admin_mfa_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminMfaChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Change Admin Mfa",
     "tags": [
      "platform"
     ]

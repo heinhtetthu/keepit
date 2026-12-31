@@ -81,7 +81,7 @@ def _ws_out(w: Workspace, counts: dict | None = None, owner: str | None = None) 
     return {"id": w.id, "name": w.name, "slug": w.slug, "plan": plans.effective_plan(w), "stored_plan": w.plan,
             "plan_expires_at": w.plan_expires_at, "in_grace": plans.in_grace(w), "status": w.status,
             "status_reason": w.status_reason, "archived_at": w.archived_at, "is_demo": w.is_demo,
-            "closed_at": w.closed_at, "delete_after": w.delete_after,
+            "closed_at": w.closed_at, "delete_after": w.delete_after, "admin_mfa_required": w.admin_mfa_required,
             "created_at": w.created_at, "owner_email": owner, **(counts or {})}
 
 
@@ -155,7 +155,9 @@ async def workspace_detail(workspace_id: int, db: AsyncSession = DB, staff=STAFF
     return {
         **_ws_out(w, None, owners.get(w.id)), "usage": usage, "limits": await plans.free_limits(db),
         "people": [{"id": u.id, "name": u.name, "email": u.email, "is_admin": u.is_superuser, "is_active": u.is_active,
-                    "invited": u.invitation_pending, "last_login": u.last_login} for u in admins],
+                    "invited": u.invitation_pending, "mfa": bool(u.mfa_secret), "last_login": u.last_login} for u in admins],
+        # False: this server asks nobody for an authenticator, so the workspace's own switch has no effect.
+        "server_requires_admin_mfa": get_settings().REQUIRE_ADMIN_MFA,
         "payments": [billing.payment_out(p) for p in payments],
         "support_visits": [{"staff_name": n, "reason": v.reason, "started_at": v.started_at, "ended_at": v.ended_at,
                             "expires_at": v.expires_at} for v, n in visits],
@@ -222,6 +224,24 @@ async def change_status(workspace_id: int, data: StatusChange, db: AsyncSession 
     verb = "suspended the workspace" if data.status == "suspended" else "reactivated the workspace"
     await _audit(db, w.id, f"platform.{'suspend' if data.status == 'suspended' else 'reactivate'}", staff,
                  f"{verb}. Reason: {data.reason.strip()}", w.name)
+    return _ws_out(w)
+
+
+class AdminMfaChange(Reason):
+    required: bool
+
+
+@router.post("/workspaces/{workspace_id}/admin-mfa")
+async def change_admin_mfa(workspace_id: int, data: AdminMfaChange, db: AsyncSession = DB, staff=STAFF):
+    """Must this workspace's admins use an authenticator? Authenticators people already set up stay on."""
+    async with system_scope(db):
+        w = (await db.execute(select(Workspace).where(Workspace.id == workspace_id).with_for_update())).scalar_one_or_none()
+        if w is None or w.is_internal:
+            raise NotFoundException("Workspace not found")
+        w.admin_mfa_required = data.required
+        await db.flush()
+    what = "admins must use an authenticator app" if data.required else "admins no longer have to use an authenticator app"
+    await _audit(db, w.id, "platform.admin_mfa", staff, f"{what}. Reason: {data.reason.strip()}", w.name)
     return _ws_out(w)
 
 

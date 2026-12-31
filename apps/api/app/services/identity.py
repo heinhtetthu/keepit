@@ -21,6 +21,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import get_settings
 from app.models.user import Role, User
 from app.models.workspace import Workspace
 
@@ -143,6 +144,15 @@ async def memberships(db: AsyncSession, user: User) -> list[dict]:
     from app.services.plans import effective_plan
     return [{"workspace_id": w.id, "name": w.name, "slug": w.slug, "plan": effective_plan(w),
              "is_admin": u.is_superuser, "current": u.id == user.id, "status": w.status} for u, w in rows]
+
+
+async def admin_mfa_required(db: AsyncSession, user: User) -> bool:
+    """Must this person use an authenticator in this workspace? Admins must while the server asks for it
+    (REQUIRE_ADMIN_MFA), unless Keepit staff switched it off for the workspace in the platform console."""
+    if not user.is_superuser or not get_settings().REQUIRE_ADMIN_MFA:
+        return False
+    async with system_scope(db):
+        return (await db.execute(select(Workspace.admin_mfa_required).where(Workspace.id == user.workspace_id))).scalar_one()
 
 
 async def row_in_workspace(db: AsyncSession, user: User, workspace_id: int) -> User | None:

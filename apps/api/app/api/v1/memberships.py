@@ -54,6 +54,9 @@ async def switch_workspace(data: SwitchIn, request: Request, response: Response,
     target = await identity.row_in_workspace(db, user, data.workspace_id)
     if target is None:
         raise NotFoundException("You are not a member of that workspace")
+    if request.state.session_method == "password" and not target.mfa_secret and await identity.admin_mfa_required(db, target):
+        from app.core.exceptions import ForbiddenException
+        raise ForbiddenException("That workspace asks its admins for an authenticator app. Set one up in Settings > Password & security first.")
     return _tokens(request, response, await auth_service.start_session(db, target, "switch workspace", proof=request.state.session_method))
 
 

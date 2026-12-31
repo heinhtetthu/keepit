@@ -61,8 +61,15 @@ async def authenticate_user(db: AsyncSession, data: LoginRequest) -> User:
         # A used recovery code or time step is used up on the person's other rows too.
         from app.services.identity import sync_identity
         await sync_identity(db, user, old_hash=user.hashed_password)
-    elif user.is_superuser and get_settings().REQUIRE_ADMIN_MFA:
-        raise ForbiddenException('Administrator MFA must be enrolled before enforced login is enabled')
+    else:
+        from app.services.identity import admin_mfa_required
+        # The same person's workspaces can differ: open one that lets them in without an authenticator.
+        mine = [user, *(r for r in rows if r is not user and r.is_active and not r.mfa_secret and r.hashed_password == user.hashed_password)]
+        for user in mine:
+            if not await admin_mfa_required(db, user):
+                break
+        else:
+            raise ForbiddenException("This workspace asks its admins for an authenticator app, and yours is not set up yet. Contact Keepit support to get in.")
     return user
 
 

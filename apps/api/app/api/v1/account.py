@@ -180,8 +180,9 @@ async def request_password_reset(data: ResetRequest, request: Request, db: Async
     # One email may belong to several workspaces; the reset applies to all of them.
     from app.services.identity import rows_for_email
     rows = [r for r in await rows_for_email(db, data.email) if r.support_for_id is None]
-    user = next((r for r in rows if r.is_active and not r.invitation_pending), None) or next((r for r in rows if r.is_active), None)
-    if user and user.is_active:
+    # Someone who was only invited has no password to reset: they get nothing but the invitation itself.
+    user = next((r for r in rows if r.is_active and not r.invitation_pending), None)
+    if user:
         raw = secrets.token_urlsafe(32)
         await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
         db.add(PasswordResetToken(user_id=user.id, token_hash=sha256(raw.encode()).hexdigest(),
@@ -218,10 +219,10 @@ async def confirm_password_reset(data: ResetConfirm, request: Request, db: Async
     if row.purpose != "reset":
         # An invitation only opens the workspace it is for (/auth/invitations/accept); it never changes an existing password.
         raise ValidationException("This is an invitation link, not a password reset. Open it from the invitation email.")
-    accepting = user.invitation_pending
+    if user.invitation_pending:
+        raise ValidationException("You have not joined Keepit yet. Open the link in your invitation email, or ask your admin to send it again.")
     user.hashed_password = hash_password(data.password)
     user.must_change_password = False
-    user.invitation_pending = False
     user.session_version += 1  # sign out everywhere
     row.used_at = now
     # The link proves they own the email: the new password applies in every workspace they belong to.
@@ -235,9 +236,6 @@ async def confirm_password_reset(data: ResetConfirm, request: Request, db: Async
     from app.services.mfa import clear_failures
     await clear_failures(db, user.email)
     await use_workspace(db, user.workspace_id)
-    if accepting:
-        await log_audit(db, "user.invite_accept", "user", user.id, user.email, user_id=user.id, details="Invitation accepted")
-        return {"message": "You're in. Sign in with your email and new password."}
     await log_audit(db, "password_reset.confirm", "user", user.id, user.email, user_id=user.id)
     return {"message": RESET_DONE}
 

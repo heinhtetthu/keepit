@@ -380,7 +380,7 @@ async def _tell_owner(workspace_id: int, user_id: int | None, error: str | None,
         await use_workspace(db, workspace_id)
         user = await db.get(User, user_id)
         ws = await db.get(Workspace, workspace_id)
-        if user is None or not user.is_active:
+        if user is None or not user.is_active or user.invitation_pending:
             return
         email, name, ws_name = user.email, user.name, ws.name
         await use_workspace(db, None)

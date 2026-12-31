@@ -375,3 +375,31 @@ async def test_public_plans_for_the_landing_page(client):
     body = r.json()
     assert body["free_limits"]["users"] >= 1 and body["pro"]["amount"] > 0 and body["pro"]["currency"] == "MMK"
     assert "sso" in body["pro_features"]
+
+
+async def test_admin_mfa_can_be_switched_off_per_workspace(client, mail, capsys, monkeypatch):
+    staff = await _staff(client, capsys)
+    customer, ws = await _customer(client, mail, "owner@mfa.example.com")
+    login = {"identifier": "owner@mfa.example.com", "password": "acme-pay-password"}
+    monkeypatch.setattr(get_settings(), "REQUIRE_ADMIN_MFA", True)
+    r = await client.post("/api/v1/auth/login", json=login)
+    assert r.status_code == 403 and "authenticator app" in r.text
+    url = f"/api/v1/platform/workspaces/{ws}/admin-mfa"
+    assert (await client.post(url, json={"required": False, "reason": "Owner is locked out"}, headers=customer)).status_code == 403
+    r = await client.post(url, json={"required": False, "reason": "Owner is locked out"}, headers=staff)
+    assert r.status_code == 200 and r.json()["admin_mfa_required"] is False
+    detail = (await client.get(f"/api/v1/platform/workspaces/{ws}", headers=staff)).json()
+    assert detail["server_requires_admin_mfa"] and any("Owner is locked out" in (a["details"] or "") for a in detail["activity"])
+    inside = _h(await client.post("/api/v1/auth/login", json=login))
+    assert (await client.get("/api/v1/operations/security", headers=inside)).json()["admin_mfa_enforced"] is False
+    # Another workspace of the same person still asks: they can neither switch to it nor be locked out by it.
+    second = await client.post("/api/v1/auth/workspaces", json={"company_name": "Second Co"}, headers=inside)
+    assert second.status_code == 201, second.text
+    other = next(w for w in (await client.get("/api/v1/auth/workspaces", headers=inside)).json() if not w["current"])["workspace_id"]
+    assert (await client.post("/api/v1/auth/switch-workspace", json={"workspace_id": other}, headers=inside)).status_code == 403
+    again = _h(await client.post("/api/v1/auth/login", json=login))
+    assert next(w for w in (await client.get("/api/v1/auth/workspaces", headers=again)).json() if w["current"])["workspace_id"] == ws
+    assert (await client.post("/api/v1/auth/login", json={**login, "workspace_id": other})).status_code == 403
+    # Back on: locked again.
+    assert (await client.post(url, json={"required": True, "reason": "Everyone has one now"}, headers=staff)).status_code == 200
+    assert (await client.post("/api/v1/auth/login", json=login)).status_code == 403
