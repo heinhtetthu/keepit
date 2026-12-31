@@ -46,7 +46,7 @@ def _international() -> None:
     d.person_names = names
     d.phone = lambda: f"+1 555 {d.rng.randint(200, 999)} 01{d.rng.randint(0, 99):02d}"  # numbers kept for fiction
     d.REGIONS = {city: (country, f"{city} Office") for city, country in OFFICES.items()}
-    d.LOCATIONS = ["IT Store Room", *(f"{city} Office" for city in OFFICES), "Written Off"]
+    d.LOCATIONS = ["IT Store Room", *(f"{city} Office" for city in OFFICES)]
     d.VENDORS = [("City Mobile Store" if v[0] == "Yangon Mobile Store" else v[0], *v[1:]) for v in d.VENDORS]
     d.VENDOR_CONTACTS = ["Marta Silva", "Ben Carter", "Aisha Khan", "Tom Walsh", "Ines Moreau", "Paul Kim", "Rosa Garcia", "Jan Novak", "Lily Tan",
                          "Adam Hughes", "Sara Lindgren", "Femi Mensah", "Eva Fischer"]

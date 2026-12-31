@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Archive, Download, FileUp, Laptop, MessageSquare, Pencil, Plus, Trash2, Upload, UserMinus, UserPlus } from 'lucide-react'
 import {
   ASSIGNMENT_STATUSES, CONDITION_STATUSES, DEFAULT_SPEC_KEYS, csvToObjects, errorMessage, formatDate, daysUntil, specLabel, useApi,
-  dropFrom, patchRows, useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
+  dropFrom, useAssetMutation, useAssets, useAssetTabCounts, useEmployees, useReference, type Asset, type AssetCreate,
 } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
@@ -15,7 +15,7 @@ import { UploadDialog } from '@/components/documents/DocumentDialogs'
 import { DiscussionDialog } from '@/components/collab/Discussion'
 import { toast } from '@/components/ui/toaster'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
-import { AssignDialog, UnassignDialog } from '@/components/assets/ActionDialogs'
+import { AssignDialog, ReasonPicker, UnassignDialog, WriteOffDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentBadge, ConditionBadge, Field, useCan, useConfirm } from '@/components/assets/shared'
 import {
   DataTable, EmptyRows, MoreMenu, TableTabs, TableToolbar, TitleCell, choices, csv, filterField, range, useTableState, yesNo,
@@ -28,19 +28,28 @@ import type { FilterState } from '@/components/FilterBar'
 /* Reference list page for the shared data-table kit: preset tabs, filter
    side panel, sort, columns, saved views and the ⋮ switches. */
 
-type Tab = 'all' | 'assigned' | 'available' | 'borrowed' | 'in_repair' | 'warranty' | 'replace' | 'written_off'
+type Tab = 'all' | 'assigned' | 'available' | 'borrowed' | 'repair_needed' | 'in_repair' | 'warranty' | 'replace' | 'written_off'
 type Counts = NonNullable<ReturnType<typeof useAssetTabCounts>['data']>
 const TABS: { id: Tab; label: string; count: keyof Counts; tone?: string; params: Record<string, string> }[] = [
   { id: 'all', label: 'All', count: 'total', params: {} },
   { id: 'assigned', label: 'In use', count: 'assigned', params: { assignment_status: 'Assigned' } },
   { id: 'available', label: 'Available', count: 'available', params: { assignment_status: 'Unassigned', condition_status: 'Operational' } },
   { id: 'borrowed', label: 'Borrowed', count: 'borrowed', params: { assignment_status: 'Borrowed' } },
+  { id: 'repair_needed', label: 'Repair needed', count: 'repair_needed', tone: 'text-orange-700', params: { condition_status: 'Repair Needed' } },
   { id: 'in_repair', label: 'In repair', count: 'in_repair', tone: 'text-amber-700', params: { condition_status: 'In Repair' } },
   { id: 'warranty', label: 'Warranty ending', count: 'warranty_expiring', tone: 'text-amber-700', params: { warranty: 'expiring' } },
   { id: 'replace', label: 'Replace soon', count: 'replacement_due', tone: 'text-amber-700', params: { lifecycle: 'due,soon' } },
   { id: 'written_off', label: 'Written-off', count: 'written_off', params: { condition_status: 'Written-Off' } },
 ]
 const WARRANTY = [{ value: 'active', label: 'Active' }, { value: 'expiring', label: 'Ending in 90 days' }, { value: 'expired', label: 'Expired' }, { value: 'none', label: 'No warranty' }]
+
+/** Logs an asset can be filtered and sorted by the length of. */
+const HISTORY = [
+  { id: 'assignments', label: 'Times assigned', help: 'Everyone who had it, the current holder included.' },
+  { id: 'repairs', label: 'Repairs', help: 'Entries in the repair log.' },
+  { id: 'maintenance', label: 'Maintenance checks', help: 'Entries in the maintenance log.' },
+  { id: 'borrows', label: 'Times lent', help: 'Entries in the borrow log.' },
+] as const
 
 /** Panel filters → asset API parameters. */
 function toParams(f: FilterState): Record<string, string | undefined> {
@@ -51,7 +60,8 @@ function toParams(f: FilterState): Record<string, string | undefined> {
     employee_ids: csv(f.holder), warranty: csv(f.warranty), model: typeof f.model === 'string' ? f.model || undefined : undefined,
     purchase_from: bought.from, purchase_to: bought.to, warranty_from: warranty.from, warranty_to: warranty.to,
     cost_min: f.purchase_cost?.gte, cost_max: f.purchase_cost?.lte, open_repair: yesNo(f.open_repair),
-    lifecycle: csv(f.lifecycle), specs: specParams(f),
+    lifecycle: csv(f.lifecycle), write_off_reason: csv(f.write_off_reason), specs: specParams(f),
+    ...Object.fromEntries(HISTORY.flatMap((h) => [[`${h.id}_min`, f[h.id]?.gte], [`${h.id}_max`, f[h.id]?.lte]])),
   }
 }
 
@@ -73,7 +83,7 @@ const COLUMNS: Column<Asset>[] = [
   { id: 'holder', label: 'Holder', sort: 'holder', render: (a) => a.employee
     ? <Link className="hover:text-primary hover:underline" to={`/employees/${a.employee.id}`} onClick={(e) => e.stopPropagation()}>{a.employee.name}</Link> : dash },
   { id: 'status', label: 'Status', sort: 'assignment_status', render: (a) => (
-    <div className="flex gap-1"><AssignmentBadge status={a.assignment_status} />{a.condition_status !== 'Operational' && <ConditionBadge status={a.condition_status} />}</div>) },
+    <div className="flex gap-1"><AssignmentBadge status={a.assignment_status} />{a.condition_status !== 'Operational' && <ConditionBadge status={a.condition_status} reason={a.write_off_reason} />}</div>) },
   { id: 'location', label: 'Location', sort: 'location', render: (a) => withHolder(a) ? <span className="text-gray-500">With {withHolder(a)}</span> : a.location || dash },
   { id: 'warranty', label: 'Warranty', sort: 'warranty_end_date', render: (a) => {
     if (!a.warranty_end_date) return dash
@@ -92,6 +102,9 @@ const COLUMNS: Column<Asset>[] = [
   { id: 'created_at', label: 'Added', sort: 'created_at', render: (a) => <span className="tabular-nums">{formatDate(a.created_at)}</span> },
   { id: 'replacement_due', label: 'Replacement due', sort: 'replacement_due', render: (a) => a.replacement_due
     ? <span className={cn('tabular-nums', lifecycleStage(a).tone)}>{formatDate(a.replacement_due)}</span> : dash },
+  ...HISTORY.map((h): Column<Asset> => ({ id: h.id, label: h.label, sort: h.id, align: 'right', render: (a) => a.log_counts?.[h.id] || dash })),
+  { id: 'write_off_reason', label: 'Write-off reason', sort: 'write_off_reason', render: (a) => a.write_off_reason || (a.condition_status === 'Written-Off' ? <span className="text-gray-400">No reason</span> : dash) },
+  { id: 'written_off_on', label: 'Written off on', sort: 'written_off_on', render: (a) => a.written_off_on ? <span className="tabular-nums">{formatDate(a.written_off_on)}</span> : dash },
   { id: 'lifecycle', label: 'Lifecycle', render: (a) => <span className={lifecycleStage(a).tone}>{lifecycleStage(a).label}</span> },
   { id: 'book_value', label: 'Book value', align: 'right', render: (a) => {
     const v = bookValue(a)
@@ -103,7 +116,8 @@ const SORTS: SortDef[] = [
   { id: 'holder', label: 'Holder' }, { id: 'assignment_status', label: 'Assignment' }, { id: 'condition_status', label: 'Condition' },
   { id: 'location', label: 'Location' }, { id: 'supplier', label: 'Supplier' }, { id: 'warranty_end_date', label: 'Warranty end', kind: 'date' },
   { id: 'purchase_date', label: 'Purchase date', kind: 'date' }, { id: 'purchase_cost', label: 'Cost', kind: 'number' }, { id: 'updated_at', label: 'Last updated', kind: 'date' },
-  { id: 'replacement_due', label: 'Replacement due', kind: 'date' },
+  { id: 'replacement_due', label: 'Replacement due', kind: 'date' }, { id: 'written_off_on', label: 'Written off on', kind: 'date' },
+  ...HISTORY.map((h): SortDef => ({ id: h.id, label: h.label, kind: 'number' })),
 ]
 
 export default function Assets() {
@@ -137,16 +151,18 @@ export default function Assets() {
   const { data: usedSpecs = {} } = useQuery({ queryKey: ['asset-spec-values'], queryFn: () => core.assets.specValues(), staleTime: 5 * 60_000 })
   const specKeys = useMemo(() => [...new Set([...DEFAULT_SPEC_KEYS, ...Object.keys(usedSpecs)])], [usedSpecs])
   const fields = useMemo(() => {
-    const names = (k: 'asset_type' | 'brand' | 'vendor' | 'location') => (ref?.[k] ?? []).map((r) => r.name)
+    const names = (k: 'asset_type' | 'brand' | 'vendor' | 'location' | 'write_off_reason') => (ref?.[k] ?? []).map((r) => r.path)
     return [
       filterField('asset_type', 'Type', 'select', names('asset_type')),
       filterField('brand', 'Brand', 'select', names('brand')),
       filterField('model', 'Model', 'text'),
       filterField('assignment_status', 'Assignment', 'select', [...ASSIGNMENT_STATUSES]),
       filterField('condition_status', 'Condition', 'select', [...CONDITION_STATUSES]),
+      ...HISTORY.map((h) => filterField(h.id, h.label, 'count', [], 0, h.help)),
+      filterField('write_off_reason', 'Write-off reason', 'select', [...names('write_off_reason'), { value: 'none', label: 'No reason given' }]),
       filterField('holder', 'Holder', 'select', employees.map((e) => ({ value: String(e.id), label: e.active ? e.name : `${e.name} (inactive)` }))),
       filterField('business_unit', 'Business unit', 'business_unit'),
-      filterField('location', 'Location', 'select', names('location')),
+      filterField('location', 'Location', 'select', names('location'), 0, 'A place also finds everything inside it.'),
       filterField('supplier', 'Supplier', 'select', names('vendor')),
       filterField('warranty', 'Warranty', 'select', WARRANTY),
       filterField('warranty_end_date', 'Warranty ends', 'date'),
@@ -162,7 +178,7 @@ export default function Assets() {
 
   const tab = TABS.find((x) => x.id === t.tab) ?? TABS[0]
   const panel = toParams(t.filters)
-  const withWrittenOff = !!t.extras.writtenOff || tab.id === 'written_off' || (panel.condition_status ?? '').includes('Written-Off')
+  const withWrittenOff = !!t.extras.writtenOff || tab.id === 'written_off' || !!panel.write_off_reason || (panel.condition_status ?? '').includes('Written-Off')
   const { data, isLoading, isFetching, error } = useAssets({
     ...panel, ...tab.params, q: t.search || undefined, deleted: trash || undefined, hide_written_off: !trash && !withWrittenOff ? true : undefined,
     page: t.page, page_size: t.pageSize, sort: t.sort, order: t.order,
@@ -173,7 +189,7 @@ export default function Assets() {
   const restore = useAssetMutation((a, id: number) => a.assets.restore(id), dropFrom((id: number) => id, 'assets'))
   const [uploadFor, setUploadFor] = useState<Asset | null>(null)
   const [talkOn, setTalkOn] = useState<Asset | null>(null)
-  const retire = useAssetMutation((a, ids: number[]) => a.assets.bulkRetire(ids), [{ key: ['assets'], update: (old, ids) => patchRows(old, ids, (r) => ({ ...r, condition_status: 'Written-Off', assignment_status: 'Unassigned', employee: null, employee_id: null })) }])
+  const [writingOff, setWritingOff] = useState<Asset | 'selected' | null>(null)
   const filtered = !!t.search || Object.keys(t.filters).length > 0 || tab.id !== 'all'
 
   const rowMenu = (a: Asset): ReactNode => (
@@ -185,6 +201,7 @@ export default function Assets() {
       { label: 'Unassign', icon: <UserMinus />, onSelect: () => setFreeing(a), hidden: !can('asset.edit') || !a.employee || a.assignment_status === 'Borrowed' },
       { label: 'Upload documents', icon: <FileUp />, onSelect: () => setUploadFor(a), hidden: !can('document.upload') },
       { label: 'Comments & tasks', icon: <MessageSquare />, onSelect: () => setTalkOn(a) },
+      { label: a.condition_status === 'Written-Off' ? 'Write-off reason' : 'Write off', icon: <Archive />, onSelect: () => setWritingOff(a), hidden: !can('asset.edit') },
       { label: 'Move to trash', icon: <Trash2 />, danger: true, divider: true, hidden: !can('asset.delete'), onSelect: () => confirm('Delete asset', `Move ${a.display_name} to trash? You can restore it later.`, () => remove.mutateAsync(a.id).then(() => toast.success('Moved to trash')), 'Delete') },
     ]} />
   )
@@ -229,8 +246,7 @@ export default function Assets() {
           <span className="mr-1 text-sm font-semibold">{selected.length} selected</span>
           <Button size="sm" onClick={() => navigate(`/quick-actions?tab=assign&assets=${selected.join(',')}`)}><UserPlus className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Assign…</span></Button>
           <Button size="sm" variant="outline" onClick={() => setDialog('bulk')}><Pencil className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Bulk edit</span></Button>
-          <Button size="sm" variant="outline" onClick={() => confirm('Write off assets', `Mark ${selected.length} asset(s) Written-Off and unassign them?`,
-            () => retire.mutateAsync(selected).then(() => { toast.success('Assets written off'); setSelected([]) }), 'Write off')}><Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Write off</span></Button>
+          <Button size="sm" variant="outline" onClick={() => setWritingOff('selected')}><Archive className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:sr-only">Write off</span></Button>
           <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>Clear</Button>
         </div>
       )}
@@ -240,6 +256,8 @@ export default function Assets() {
       {dialog === 'add' && <AssetFormDialog onClose={() => setDialog(null)} onSaved={(a) => navigate(`/assets/${a.id}`)} />}
       {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} />}
       {dialog === 'bulk' && <BulkEditDialog ids={selected} onClose={() => { setDialog(null); setSelected([]) }} />}
+      {writingOff && <WriteOffDialog ids={writingOff === 'selected' ? selected : [writingOff.id]} asset={writingOff === 'selected' ? undefined : writingOff}
+        onClose={() => setWritingOff(null)} onDone={writingOff === 'selected' ? () => setSelected([]) : undefined} />}
       {assignAsset && <AssignDialog asset={assignAsset} onClose={() => setAssignId(null)} />}
       {freeing && <UnassignDialog asset={freeing} holder={freeing.employee?.name} onClose={() => setFreeing(null)} />}
       {confirmDialog}
@@ -296,17 +314,20 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
 
 function BulkEditDialog({ ids, onClose }: { ids: number[]; onClose: () => void }) {
   const { data: ref } = useReference()
-  const [f, setF] = useState({ location: '', condition_status: '', supplier: '' })
+  const [f, setF] = useState({ location: '', condition_status: '', write_off_reason: '', supplier: '' })
+  const needsReason = f.condition_status === 'Written-Off' && !f.write_off_reason
   const m = useAssetMutation((a, _: void) => a.assets.bulkUpdate({ ids, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) }))
   return (
     <Modal title={`Edit ${ids.length} asset(s)`} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>Cancel</Button>
-      <Button disabled={!Object.values(f).some(Boolean) || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, { onSuccess: () => { toast.success('Assets updated'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Apply</Button>
+      <Button disabled={!Object.values(f).some(Boolean) || needsReason || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, { onSuccess: () => { toast.success('Assets updated'); onClose() }, onError: (e) => toast.error(errorMessage(e)) })}>Apply</Button>
     </>}>
       <div className="space-y-3">
         <p className="text-sm text-gray-500">Only the fields you fill in are changed.</p>
-        <Field label="Location"><Select value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })}><option value="">Keep</option>{(ref?.location ?? []).map((l) => <option key={l.id}>{l.name}</option>)}</Select></Field>
-        <Field label="Condition"><Select value={f.condition_status} onChange={(e) => setF({ ...f, condition_status: e.target.value })}><option value="">Keep</option>{CONDITION_STATUSES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
+        <Field label="Location"><Select value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })}><option value="">Keep</option>{(ref?.location ?? []).map((l) => <option key={l.id}>{l.path}</option>)}</Select></Field>
+        <Field label="Condition"><Select value={f.condition_status} onChange={(e) => setF({ ...f, condition_status: e.target.value, write_off_reason: '' })}><option value="">Keep</option>{CONDITION_STATUSES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
+        {f.condition_status === 'Written-Off' && <div className="space-y-1.5"><p className="text-xs font-medium text-gray-600">What happened?<span className="text-red-500"> *</span></p>
+          <ReasonPicker value={f.write_off_reason || null} onChange={(v) => setF({ ...f, write_off_reason: v ?? '' })} /></div>}
         <Field label="Supplier"><Select value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })}><option value="">Keep</option>{(ref?.vendor ?? []).map((l) => <option key={l.id}>{l.name}</option>)}</Select></Field>
       </div>
     </Modal>

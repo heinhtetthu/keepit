@@ -9,7 +9,7 @@ from datetime import date, datetime, timezone
 from math import ceil
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictException, NotFoundException, ValidationException
@@ -18,6 +18,7 @@ from app.models.asset import (
     Asset, AssetAssignment, AssetBorrow, AssetMaintenance, AssetRepair, AssetSerialSetting, AssetTypeTemplate,
 )
 from app.models.employee import Employee
+from app.models.reference import LAYER
 from app.schemas import asset as s
 from app.services.audit import AuditBatch, log_audit
 from app.services.plans import ensure_room
@@ -27,7 +28,8 @@ SORTABLE = {"created_at": Asset.created_at, "updated_at": Asset.updated_at, "ass
             "brand": Asset.brand, "model": Asset.model, "serial_number": Asset.serial_number,
             "warranty_end_date": Asset.warranty_end_date, "purchase_date": Asset.purchase_date,
             "purchase_cost": Asset.purchase_cost, "location": Asset.location, "supplier": Asset.supplier,
-            "assignment_status": Asset.assignment_status, "condition_status": Asset.condition_status}
+            "assignment_status": Asset.assignment_status, "condition_status": Asset.condition_status,
+            "write_off_reason": Asset.write_off_reason, "written_off_on": Asset.written_off_on}
 
 
 WARRANTY_STATES = ("active", "expiring", "expired", "none")
@@ -62,7 +64,8 @@ def _snapshot(a: Asset) -> dict[str, Any]:
                 "purchase_cost": a.purchase_cost, "currency": a.currency, "supplier": a.supplier,
                 "warranty_end_date": a.warranty_end_date, "employee_id": a.employee_id,
                 "assignment_status": a.assignment_status, "condition_status": a.condition_status,
-                "other_type_name": a.other_type_name, "notes": a.notes,
+                "other_type_name": a.other_type_name, "notes": a.notes, "write_off_reason": a.write_off_reason,
+                "write_off_note": a.write_off_note, "written_off_on": a.written_off_on,
             }.items()}
 
 
@@ -92,6 +95,28 @@ def _csv(v: str | None) -> list[str]:
     return [x.strip() for x in (v or "").split(",") if x.strip()]
 
 
+def _entries(model):
+    """The entries of one log that count: borrows of loose items and deleted borrows do not."""
+    conds = [model.asset_id.isnot(None)] + ([model.deleted_at.is_(None)] if model is AssetBorrow else [])
+    return select(model.asset_id).where(*conds)
+
+
+LOGS = {"assignments": AssetAssignment, "repairs": AssetRepair, "maintenance": AssetMaintenance, "borrows": AssetBorrow}
+
+
+def _log_size(name: str):
+    model = LOGS[name]
+    return _entries(model).with_only_columns(func.count()).where(model.asset_id == Asset.id).correlate(Asset).scalar_subquery()
+
+
+async def _add_log_counts(db: AsyncSession, assets: list[Asset]) -> None:
+    ids = [a.id for a in assets]
+    sizes = {name: dict((await db.execute(_entries(m).add_columns(func.count()).where(m.asset_id.in_(ids)).group_by(m.asset_id))).tuples().all())
+             for name, m in LOGS.items()} if ids else {}
+    for a in assets:
+        a.log_counts = {name: n.get(a.id, 0) for name, n in sizes.items()}
+
+
 def asset_filter_stmt(f: "s.AssetFilters"):
     """One definition of every asset filter, shared by the list and the reports."""
     stmt = select(Asset).where(Asset.deleted_at.isnot(None) if f.deleted else Asset.deleted_at.is_(None))
@@ -104,11 +129,22 @@ def asset_filter_stmt(f: "s.AssetFilters"):
             Asset.employee_id.in_(select(Employee.id).where(Employee.name.ilike(like))),
         ))
     for col, raw in ((Asset.asset_type, f.asset_type), (Asset.assignment_status, f.assignment_status),
-                     (Asset.condition_status, f.condition_status), (Asset.location, f.location),
+                     (Asset.condition_status, f.condition_status),
                      (Asset.brand, f.brand), (Asset.supplier, f.supplier)):
         vals = _csv(raw)
         if vals:
             stmt = stmt.where(col.in_(vals))
+    if places := _csv(f.location):  # a place, or anywhere inside it
+        stmt = stmt.where(or_(*[or_(Asset.location == p, Asset.location.startswith(p + LAYER, autoescape=True)) for p in places]))
+    if reasons := _csv(f.write_off_reason):
+        stmt = stmt.where(Asset.condition_status == "Written-Off",
+                          or_(Asset.write_off_reason.in_(reasons), Asset.write_off_reason.is_(None) if "none" in reasons else false()))
+    for name, model in LOGS.items():
+        low, high = getattr(f, f"{name}_min"), getattr(f, f"{name}_max")
+        if low:
+            stmt = stmt.where(Asset.id.in_(_entries(model).group_by(model.asset_id).having(func.count() >= low)))
+        if high is not None:
+            stmt = stmt.where(Asset.id.notin_(_entries(model).group_by(model.asset_id).having(func.count() > high)))
     if f.model:
         stmt = stmt.where(Asset.model.ilike(f"%{f.model.strip()}%"))
     if f.employee_id:
@@ -171,11 +207,14 @@ async def list_assets(db: AsyncSession, f: "s.AssetFilters", *, sort: str = "cre
     if sort == "holder":
         holder = select(Employee.name).where(Employee.id == Asset.employee_id).scalar_subquery()
         col = holder
+    elif sort in LOGS:
+        col = _log_size(sort)
     else:
         from app.models.asset import REPLACEMENT_DUE
         col = REPLACEMENT_DUE if sort == "replacement_due" else SORTABLE.get(sort, Asset.created_at)
     stmt = stmt.order_by(col.desc().nullslast() if order == "desc" else col.asc().nullslast(), Asset.id.desc())
     rows = (await db.execute(stmt.offset((page - 1) * page_size).limit(page_size))).unique().scalars().all()
+    await _add_log_counts(db, list(rows))
     return {"items": rows, "page": page, "page_size": page_size, "total": total,
             "total_pages": max(1, ceil(total / page_size))}
 
@@ -206,12 +245,13 @@ async def asset_summary(db: AsyncSession) -> dict[str, int]:
         n(kept), n(kept, Asset.assignment_status == "Assigned"),
         n(kept, Asset.assignment_status == "Unassigned", Asset.condition_status == "Operational"),
         n(kept, Asset.assignment_status == "Borrowed"),
+        n(Asset.condition_status == "Repair Needed"),
         n(Asset.condition_status == "In Repair"),
         n(kept, Asset.warranty_end_date.between(d0, d0 + timedelta(days=90))),
         n(Asset.condition_status == "Written-Off"),
         n(_stage("due") | _stage("soon")),
     ).where(live))).one()
-    keys = ("total", "assigned", "available", "borrowed", "in_repair", "warranty_expiring", "written_off", "replacement_due")
+    keys = ("total", "assigned", "available", "borrowed", "repair_needed", "in_repair", "warranty_expiring", "written_off", "replacement_due")
     return dict(zip(keys, (int(x) for x in row)))
 
 
@@ -411,8 +451,14 @@ async def update_asset(db: AsyncSession, asset_id: int, data: s.AssetUpdate, use
         await _check_serial_unique(db, changes["serial_number"], asset.id)
     for k, v in changes.items():
         setattr(asset, k, v)
+    if asset.condition_status == "Written-Off":
+        asset.written_off_on = asset.written_off_on or (_today() if old["condition_status"] != "Written-Off" else None)
+        if asset.written_off_on and asset.written_off_on > _today():
+            raise ValidationException("The write-off date cannot be in the future")
+    else:  # back in use, so there is nothing to explain
+        asset.write_off_reason = asset.write_off_note = asset.written_off_on = None
     if changes.get("condition_status") == "Written-Off" and asset.employee_id:
-        await _close_assignment(db, asset, _today(), user_id, currents)
+        await _close_assignment(db, asset, asset.written_off_on or _today(), user_id, currents)
     if asset.assignment_status in ("Assigned", "Borrowed"):
         asset.location = None  # with its holder or borrower
     if currents is None:
@@ -569,8 +615,12 @@ async def import_assignment_history(db: AsyncSession, items: list[s.AssignmentHi
 
 
 # ---------------------------------------------------------------- retire / delete / bulk
-async def retire_asset(db: AsyncSession, asset_id: int, user_id: int) -> Asset:
-    return await update_asset(db, asset_id, s.AssetUpdate(condition_status="Written-Off"), user_id)
+def _write_off(data: s.WriteOffRequest) -> s.AssetUpdate:
+    return s.AssetUpdate(condition_status="Written-Off", **data.model_dump(include=set(s.WriteOffRequest.model_fields), exclude_unset=True))
+
+
+async def retire_asset(db: AsyncSession, asset_id: int, data: s.WriteOffRequest, user_id: int) -> Asset:
+    return await update_asset(db, asset_id, _write_off(data), user_id)
 
 
 async def soft_delete(db: AsyncSession, asset_id: int, user_id: int) -> None:
@@ -612,11 +662,12 @@ async def bulk_update(db: AsyncSession, data: s.BulkUpdateRequest, user_id: int)
     return {"updated": n}
 
 
-async def bulk_retire(db: AsyncSession, ids: list[int], user_id: int) -> dict[str, int]:
+async def bulk_retire(db: AsyncSession, data: s.BulkRetireRequest, user_id: int) -> dict[str, int]:
+    ids = data.ids
     warm = await _warm(db, Asset, ids)  # noqa: F841
     currents, audits = await _current_assignments(db, ids), AuditBatch()
     for asset_id in sorted(set(ids)):
-        await update_asset(db, asset_id, s.AssetUpdate(condition_status="Written-Off"), user_id, currents, audits)
+        await update_asset(db, asset_id, _write_off(data), user_id, currents, audits)
     await audits.write(db)
     return {"updated": len(set(ids))}
 
@@ -849,7 +900,7 @@ async def update_borrow(db: AsyncSession, borrow_id: int, data: s.BorrowUpdate, 
     if open_after and asset_after and (asset_changed or not was_open):
         target = new_asset or await get_asset(db, asset_after)
         if target.assignment_status != "Unassigned" or target.condition_status != "Operational":
-            raise ValidationException("That asset is not available to lend: it is assigned, borrowed, in repair or written off")
+            raise ValidationException("That asset is not available to lend: it is assigned, borrowed, waiting for repair, in repair or written off")
         target.assignment_status = "Borrowed"
         target.location = None  # with the borrower
     for k, v in changes.items():

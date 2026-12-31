@@ -4,12 +4,12 @@ import type { RecordField } from '@/types'
 /**
  * Build a filter-panel field. The records filter panel works on record
  * fields, so every other list describes its filters in the same shape.
- * field_type: 'select' (choice pills), 'text', 'date', 'currency'/'integer' (range), 'boolean', 'business_unit', 'employee'.
+ * field_type: 'select' (choice pills), 'text', 'date', 'currency'/'integer' (range), 'count' (none, 1 or more, 2 or more…), 'boolean', 'business_unit', 'employee'.
  */
-export function filterField(slug: string, name: string, field_type: string, options: (string | { value: string; label?: string })[] = [], order = 0): RecordField {
+export function filterField(slug: string, name: string, field_type: string, options: (string | { value: string; label?: string })[] = [], order = 0, help: string | null = null): RecordField {
   return {
     id: hash(slug), record_type_id: 0, name, slug, field_type, required: false, unique: false, searchable: false, sortable: true, filterable: true,
-    show_in_list: true, show_in_details: true, show_in_reports: true, display_order: order, default_value: null, help_text: null, active: true,
+    show_in_list: true, show_in_details: true, show_in_reports: true, display_order: order, default_value: null, help_text: help, active: true,
     options: options.map((o) => (typeof o === 'string' ? { value: o, label: o } : { value: o.value, label: o.label ?? o.value }))
       .map((o, i) => ({ id: i + 1, value: o.value, label: o.label, display_order: i })) as RecordField['options'],
   }
@@ -36,6 +36,10 @@ export function filterRows<T>(rows: T[], filters: FilterState, fields: RecordFie
     const raw = get(row, f.slug)
     const values = (Array.isArray(raw) ? raw : [raw]).filter((x) => x !== null && x !== undefined && x !== '').map(String)
     switch (f.field_type) {
+      case 'count': {  // no value means none
+        const n = Number(raw ?? 0)
+        return n >= Number(want?.gte ?? 0) && n <= Number(want?.lte ?? Infinity)
+      }
       case 'text': return values.some((x) => x.toLowerCase().includes(String(want).toLowerCase()))
       case 'boolean': return want === true ? raw === true : raw !== true
       case 'date': case 'datetime': case 'integer': case 'decimal': case 'currency': {

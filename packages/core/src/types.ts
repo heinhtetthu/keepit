@@ -5,6 +5,8 @@ export type AssetDetail = Schemas['AssetDetailResponse']
 export type AssetTabCounts = Schemas['AssetTabCounts']
 export type AssetCreate = Schemas['AssetCreate']
 export type AssetUpdate = Schemas['AssetUpdate']
+export type WriteOff = Schemas['WriteOffRequest']
+export type EmployeeStats = Schemas['EmployeeStats']
 export type Repair = Schemas['RepairResponse']
 export type RepairCreate = Schemas['RepairCreate']
 export type Maintenance = Schemas['MaintenanceResponse']
@@ -42,8 +44,9 @@ export type BulkRecordResult = Schemas['BulkRecordResult']
 export interface Page<T> { items: T[]; page: number; page_size: number; total: number; total_pages: number }
 export type LogEntry<T> = T & { asset_name: string; asset_type?: string | null; serial_number?: string | null }
 
-export interface ReferenceItem { id: number; kind: string; name: string; sort_order: number; meta: Record<string, unknown> }
-export type ReferenceLists = Record<'brand' | 'asset_type' | 'location' | 'region' | 'vendor', ReferenceItem[]>
+/** `path` is what assets and employees store: the name with the layers above it ("Head Office > IT Cabinet"). */
+export interface ReferenceItem { id: number; kind: string; name: string; path: string; parent_id: number | null; sort_order: number; meta: Record<string, unknown> }
+export type ReferenceLists = Record<'brand' | 'asset_type' | 'location' | 'region' | 'vendor' | 'write_off_reason', ReferenceItem[]>
 export interface AssetTemplate { asset_type: string; attributes: string[] }
 
 export interface Seat { record_id: number; name: string; record_type_id: number; record_type_name: string; record_type_slug: string; product: string | null; since: string | null }

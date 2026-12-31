@@ -1,6 +1,6 @@
 /** Domain vocabularies shared by web and mobile (from AssetWise). */
 export const ASSIGNMENT_STATUSES = ['Assigned', 'Unassigned', 'Borrowed'] as const
-export const CONDITION_STATUSES = ['Operational', 'In Repair', 'Written-Off'] as const
+export const CONDITION_STATUSES = ['Operational', 'Repair Needed', 'In Repair', 'Written-Off'] as const
 export const REPAIR_STATUSES = ['In Progress', 'Complete'] as const
 export const BODY_CONDITIONS = ['Good', 'Fair', 'Needs Repair', 'Repaired', 'Not Applicable'] as const
 export const TASK_STATUSES = ['Done', 'Not Done'] as const

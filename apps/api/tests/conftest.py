@@ -63,6 +63,7 @@ if not TEST_DATABASE_URL:
         os.path.join(ROOT, "test_collab.py"),
         os.path.join(ROOT, "test_trash.py"),
         os.path.join(ROOT, "test_query_counts.py"),
+        os.path.join(ROOT, "test_lists_and_filters.py"),
         os.path.join(ROOT, "test_security_fixes.py"),
     ]
 else:

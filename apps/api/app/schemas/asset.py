@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 AssignmentStatus = Literal["Assigned", "Unassigned", "Borrowed"]
-ConditionStatus = Literal["Operational", "In Repair", "Written-Off"]
+ConditionStatus = Literal["Operational", "Repair Needed", "In Repair", "Written-Off"]
 RepairStatus = Literal["In Progress", "Complete"]
 BodyCondition = Literal["Good", "Fair", "Needs Repair", "Repaired", "Not Applicable"]
 
@@ -26,7 +26,7 @@ class AssetBase(BaseModel):
     brand: str | None = Field(default=None, max_length=200)
     model: str | None = Field(default=None, max_length=200)
     serial_number: str | None = Field(default=None, max_length=200)
-    location: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=500)
     specs: dict[str, str | None] = Field(default_factory=dict)
     purchase_date: date | None = None
     purchase_cost: Decimal | None = Field(default=None, ge=0)
@@ -57,7 +57,7 @@ class AssetUpdate(BaseModel):
     brand: str | None = Field(default=None, max_length=200)
     model: str | None = Field(default=None, max_length=200)
     serial_number: str | None = Field(default=None, max_length=200)
-    location: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=500)
     specs: dict[str, str | None] | None = None
     purchase_date: date | None = None
     purchase_cost: Decimal | None = Field(default=None, ge=0)
@@ -66,6 +66,9 @@ class AssetUpdate(BaseModel):
     warranty_end_date: date | None = None
     notes: str | None = Field(default=None, max_length=5000)
     condition_status: ConditionStatus | None = None
+    write_off_reason: str | None = Field(default=None, max_length=200, description="Why it was written off; kept only while it is")
+    write_off_note: str | None = Field(default=None, max_length=2000)
+    written_off_on: date | None = None
 
     @field_validator("specs")
     @classmethod
@@ -82,6 +85,14 @@ class EmployeeRef(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class LogCounts(BaseModel):
+    """How many entries each log of an asset has."""
+    assignments: int = 0
+    repairs: int = 0
+    maintenance: int = 0
+    borrows: int = 0
+
+
 class AssetResponse(AssetBase):
     id: int
     display_name: str
@@ -92,6 +103,10 @@ class AssetResponse(AssetBase):
     replacement_due: date | None = None
     assignment_status: AssignmentStatus
     condition_status: ConditionStatus
+    write_off_reason: str | None = None
+    write_off_note: str | None = None
+    written_off_on: date | None = None
+    log_counts: LogCounts | None = Field(default=None, description="Filled in the asset list")
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None = None
@@ -109,7 +124,7 @@ class AssetListResponse(BaseModel):
 class AssignRequest(BaseModel):
     employee_id: int | None = None  # None = unassign
     effective_date: date | None = None
-    location: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=500)
     remark: str | None = Field(default=None, max_length=1000)
 
 
@@ -126,12 +141,19 @@ class BulkAssignRequest(BaseModel):
 
 class BulkUpdateRequest(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=1000)
-    location: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=500)
     condition_status: ConditionStatus | None = None
+    write_off_reason: str | None = Field(default=None, max_length=200)
     supplier: str | None = Field(default=None, max_length=200)
 
 
-class BulkIdsRequest(BaseModel):
+class WriteOffRequest(BaseModel):
+    write_off_reason: str | None = Field(default=None, max_length=200, description="Broken, Lost, Given away, Traded in... (Settings > Lists)")
+    write_off_note: str | None = Field(default=None, max_length=2000)
+    written_off_on: date | None = Field(default=None, description="Today when left out")
+
+
+class BulkRetireRequest(WriteOffRequest):
     ids: list[int] = Field(min_length=1, max_length=1000)
 
 
@@ -353,7 +375,7 @@ class AssetFilters(BaseModel):
     asset_type: str | None = Field(default=None, max_length=1000)
     assignment_status: str | None = Field(default=None, max_length=200)
     condition_status: str | None = Field(default=None, max_length=200)
-    location: str | None = Field(default=None, max_length=1000)
+    location: str | None = Field(default=None, max_length=4000, description="Paths; each one also finds the places inside it")
     brand: str | None = Field(default=None, max_length=1000)
     supplier: str | None = Field(default=None, max_length=1000)
     model: str | None = Field(default=None, max_length=200)
@@ -374,6 +396,16 @@ class AssetFilters(BaseModel):
     specs: str | None = Field(default=None, max_length=4000)
     # Lifecycle stages, comma list: due, soon (within 6 months), in_service, unknown
     lifecycle: str | None = Field(default=None, max_length=100)
+    write_off_reason: str | None = Field(default=None, max_length=1000, description="Comma-separated reasons; none = written off without a reason")
+    # How many entries a log has, e.g. repairs_min=2 for assets repaired more than once.
+    assignments_min: int | None = Field(default=None, ge=0)
+    assignments_max: int | None = Field(default=None, ge=0)
+    repairs_min: int | None = Field(default=None, ge=0)
+    repairs_max: int | None = Field(default=None, ge=0)
+    maintenance_min: int | None = Field(default=None, ge=0)
+    maintenance_max: int | None = Field(default=None, ge=0)
+    borrows_min: int | None = Field(default=None, ge=0)
+    borrows_max: int | None = Field(default=None, ge=0)
     hide_written_off: bool = False
     deleted: bool = False
 
@@ -384,6 +416,7 @@ class AssetTabCounts(BaseModel):
     assigned: int
     available: int
     borrowed: int
+    repair_needed: int = 0
     in_repair: int
     warranty_expiring: int
     written_off: int

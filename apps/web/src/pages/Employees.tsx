@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Users, UserPlus, UserMinus, UserRound, Upload, X, Pencil, Building2, Trash2, Check, CircleDot, Download, FileSpreadsheet, FileUp, MessageSquare, Network, Plus, Search } from 'lucide-react'
-import { dropFrom, errorMessage, formatDate, GENDERS, optimistic, patchRows } from '@workspace/core'
+import { dropFrom, errorMessage, formatDate, GENDERS, optimistic, patchRows, useEmployeeStats, useReference, type EmployeeStats } from '@workspace/core'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,7 +24,7 @@ import EmployeeFormDialog from '../components/EmployeeFormDialog'
 import { useConfirm } from '@/components/assets/shared'
 import { Switch } from '@/components/DynamicTable'
 import {
-  DataTable, EmptyRows, TableTabs, TableToolbar, TitleCell, clientRows, filterField, useTableState,
+  DataTable, EmptyRows, TableTabs, TableToolbar, TitleCell, choices, clientRows, filterField, useTableState,
   type Column, type SortDef,
 } from '@/components/data-table'
 
@@ -81,7 +81,13 @@ export default function EmployeesPanel({ show = 'employees' }: { show?: Employee
 type Tab = 'active' | 'resigned' | 'all'
 const TABS: { id: Tab; label: string }[] = [{ id: 'active', label: 'Active' }, { id: 'resigned', label: 'Resigned' }, { id: 'all', label: 'All' }]
 
-const COLUMNS: Column<Employee>[] = [
+/** An employee with what they hold and have held. */
+type Row = Employee & { stats?: EmployeeStats }
+const total = (e: Row) => Object.values(e.stats?.assignments ?? {}).reduce((n, x) => n + x, 0)
+/** Most assignments of one asset type, looking only at `types` when given. */
+const mostOfOne = (e: Row, types: string[] = []) => Math.max(0, ...Object.entries(e.stats?.assignments ?? {}).filter(([t]) => !types.length || types.includes(t)).map(([, n]) => n))
+
+const COLUMNS: Column<Row>[] = [
   { id: 'name', label: 'Name', sort: 'name', locked: true, render: (e) => (
     <div className="flex min-w-0 items-center gap-2.5">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{e.name.charAt(0).toUpperCase()}</span>
@@ -98,6 +104,12 @@ const COLUMNS: Column<Employee>[] = [
     ? <a href={`mailto:${e.email}`} className="hover:text-primary hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.email}</a> : dash },
   { id: 'phone', label: 'Phone', render: (e) => e.phone
     ? <a href={`tel:${e.phone}`} className="hover:text-primary hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.phone}</a> : dash },
+  { id: 'region', label: 'Region', sort: 'regions', render: (e) => (e.regions ?? []).join(', ') || dash },
+  { id: 'assets', label: 'Assets now', sort: 'assets', align: 'right', render: (e) => e.stats?.assets || dash },
+  { id: 'seats', label: 'License seats', sort: 'seats', align: 'right', render: (e) => e.stats?.seats || dash },
+  { id: 'assignments', label: 'Assets ever assigned', sort: 'assignments', align: 'right', render: (e) => total(e) || dash },
+  { id: 'same_type', label: 'Assigned by type', sort: 'same_type', render: (e) => Object.entries(e.stats?.assignments ?? {}).sort((a, b) => b[1] - a[1])
+    .map(([type, n]) => (n > 1 ? `${type} ×${n}` : type)).join(', ') || dash },
   { id: 'gender', label: 'Gender', sort: 'gender', render: (e) => e.gender || dash },
   { id: 'joined', label: 'Joined', sort: 'join_date', render: (e) => e.join_date ? <span className="tabular-nums">{formatDate(e.join_date)}</span> : dash },
   { id: 'resigned', label: 'Resigned', sort: 'resignation_date', render: (e) => e.resignation_date ? <span className="tabular-nums">{formatDate(e.resignation_date)}</span> : dash },
@@ -106,17 +118,26 @@ const COLUMNS: Column<Employee>[] = [
 const SORTS: SortDef[] = [
   { id: 'name', label: 'Name' }, { id: 'title', label: 'Title' }, { id: 'department', label: 'Department' }, { id: 'country', label: 'Country' },
   { id: 'join_date', label: 'Joined', kind: 'date' }, { id: 'resignation_date', label: 'Resigned', kind: 'date' }, { id: 'created_at', label: 'Recently added', kind: 'date' },
+  { id: 'assets', label: 'Assets now', kind: 'number' }, { id: 'seats', label: 'License seats', kind: 'number' },
+  { id: 'assignments', label: 'Assets ever assigned', kind: 'number' }, { id: 'same_type', label: 'Most of one asset type', kind: 'number' },
 ]
 
 /** Value of one employee for filtering and sorting in the browser. */
-function employeeValue(e: Employee, slug: string): unknown {
+function employeeValue(e: Row, slug: string, types: string[] = []): unknown {
   switch (slug) {
+    // A region also finds the people in the places inside it.
+    case 'region': return (e.regions ?? []).flatMap((r) => r.split(' > ').map((_, i, all) => all.slice(0, i + 1).join(' > ')))
+    case 'assets': return e.stats?.assets ?? 0
+    case 'seats': return e.stats?.seats ?? 0
+    case 'assignments': return total(e)
+    case 'same_type': return mostOfOne(e, types)
+    case 'had_type': return Object.keys(e.stats?.assignments ?? {})
     case 'business_unit': return e.business_units
     case 'status': return e.active ? 'Active' : 'Resigned'
     default: return (e as unknown as Record<string, unknown>)[slug] ?? null
   }
 }
-const employeeText = (e: Employee) => [e.name, e.email, e.phone, e.title, e.department, e.country, ...(e.business_units || [])].filter(Boolean).join(' ')
+const employeeText = (e: Employee) => [e.name, e.email, e.phone, e.title, e.department, e.country, ...(e.regions || []), ...(e.business_units || [])].filter(Boolean).join(' ')
 const distinct = (rows: Employee[], pick: (e: Employee) => string | null | undefined) =>
   [...new Set(rows.map(pick).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b))
 
@@ -142,22 +163,36 @@ function EmployeeDirectory() {
   const { data: employees, isLoading, isFetching, error } = useEmployeesAll()
   const { data: businessUnits = [] } = useBusinessUnitsAll()
   const { data: departments = [] } = useDepartments()
-  const all = useMemo(() => employees ?? [], [employees])
+  const seesAssets = useAuthStore((st) => st.hasPermission('asset.view'))
+  const seesRecords = useAuthStore((st) => st.hasPermission('record.view'))
+  const { data: stats } = useEmployeeStats()
+  const { data: ref } = useReference()
+  const all = useMemo((): Row[] => (employees ?? []).map((e) => ({ ...e, stats: stats?.[e.id] })), [employees, stats])
+  const columns = useMemo(() => COLUMNS.filter((c) => (['assets', 'assignments', 'same_type'].includes(c.id) ? seesAssets : c.id === 'seats' ? seesRecords : true)), [seesAssets, seesRecords])
+  const sorts = useMemo(() => SORTS.filter((c) => (['assets', 'assignments', 'same_type'].includes(c.id) ? seesAssets : c.id === 'seats' ? seesRecords : true)), [seesAssets, seesRecords])
 
   const fields = useMemo(() => [
     filterField('department', 'Department', 'select', [...new Set([...departments.map((d) => d.name), ...distinct(all, (e) => e.department)])]),
     filterField('business_unit', 'Business unit', 'business_unit'),
     filterField('country', 'Country', 'select', distinct(all, (e) => e.country)),
+    filterField('region', 'Region', 'select', [...new Set([...(ref?.region ?? []).map((r) => r.path), ...all.flatMap((e) => e.regions ?? [])])], 0, 'A region also finds everything inside it.'),
+    ...(seesAssets ? [
+      filterField('same_type', 'Times assigned the same asset type', 'count', [], 0, 'For example, 2 or more finds people who had more than one laptop. Choose a type below to look at that type only.'),
+      filterField('had_type', 'Asset types they had', 'select', [...new Set(all.flatMap((e) => Object.keys(e.stats?.assignments ?? {})))].sort()),
+      filterField('assignments', 'Assets ever assigned', 'count', [], 0, 'Every assignment in their history, current ones included.'),
+      filterField('assets', 'Assets they have now', 'count'),
+    ] : []),
+    ...(seesRecords ? [filterField('seats', 'License seats', 'count', [], 0, 'Licenses they hold now.')] : []),
     filterField('title', 'Title', 'select', distinct(all, (e) => e.title)),
     filterField('gender', 'Gender', 'select', [...GENDERS]),
     filterField('join_date', 'Joined', 'date'),
     filterField('resignation_date', 'Resigned', 'date'),
     filterField('status', 'Status', 'select', ['Active', 'Resigned']),
-  ], [all, departments])
+  ], [all, departments, ref, seesAssets, seesRecords])
 
   const counts = useMemo(() => ({ active: all.filter((e) => e.active).length, resigned: all.filter((e) => !e.active).length, all: all.length }), [all])
   const inTab = useMemo(() => all.filter((e) => (t.tab === 'active' ? e.active : t.tab === 'resigned' ? !e.active : true)), [all, t.tab])
-  const view = clientRows(inTab, t, fields, employeeValue, employeeText)
+  const view = clientRows(inTab, t, fields, (e, slug) => employeeValue(e, slug, choices(t.filters.had_type)), employeeText)
   const filtered = !!t.search || Object.keys(t.filters).length > 0
 
   const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/employees/${id}`), ...optimistic<number>(qc, dropFrom((id) => id, 'employees')), onSuccess: invalidate })
@@ -186,13 +221,13 @@ function EmployeeDirectory() {
       <TableTabs tabs={TABS.map((x) => ({ id: x.id, label: x.label, count: employees ? counts[x.id] : null }))} value={t.tab}
         onChange={(id) => { t.setTab(id); setSelected([]) }} />
 
-      <TableToolbar state={t} searchPlaceholder="Name, email, department, country…" filterFields={fields} sorts={SORTS} columns={COLUMNS}
+      <TableToolbar state={t} searchPlaceholder="Name, email, department, country…" filterFields={fields} sorts={sorts} columns={columns}
         actions={canManage && <>
           <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Import</span></Button>
           <Button size="sm" onClick={() => setEditing('new')}><UserPlus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">Add employee</span></Button>
         </>} />
 
-      <DataTable rows={view.rows} rowKey={(e) => e.id} columns={COLUMNS} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
+      <DataTable rows={view.rows} rowKey={(e) => e.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
         loading={isLoading} fetching={isFetching && !isLoading} error={error ? errorMessage(error) : null}
         onRowClick={(e) => navigate(`/employees/${e.id}`)} rowClassName={(e) => !e.active && 'opacity-70'}
         selected={canManage ? selected : undefined} onSelectedChange={canManage ? (ids) => setSelected(ids as number[]) : undefined}

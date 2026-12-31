@@ -60,7 +60,7 @@ def _asset_row(a: Asset) -> dict[str, Any]:
     return {"asset": a.display_name, "asset_id": a.id, "type": a.asset_type, "serial": a.serial_number,
             "holder": a.employee.name if a.employee else None,
             "business_unit": ", ".join(a.employee.business_units or []) if a.employee else None,
-            "status": a.assignment_status, "condition": a.condition_status, "location": a.location,
+            "status": a.assignment_status, "condition": a.condition_status, "write_off_reason": a.write_off_reason, "location": a.location,
             "purchased": _iso(a.purchase_date), "cost": _money(a.purchase_cost) if a.purchase_cost is not None else None,
             "currency": a.currency, "warranty_end": _iso(a.warranty_end_date)}
 
@@ -77,7 +77,8 @@ async def inventory(db, f, start, end):
     total_cost = sum(v for v in values if v is not None)
     return {
         "columns": [("asset", "Asset"), ("type", "Type"), ("serial", "Serial"), ("holder", "Holder"), ("business_unit", "Business unit"),
-                    ("status", "Status"), ("condition", "Condition"), ("location", "Location"), ("purchased", "Purchased"),
+                    ("status", "Status"), ("condition", "Condition"), *([("write_off_reason", "Write-off reason")] if any(a.write_off_reason for a in assets) else []),
+                    ("location", "Location"), ("purchased", "Purchased"),
                     ("cost", "Cost"), ("warranty_end", "Warranty ends")],
         "rows": rows,
         "summary": [("Assets", len(assets)), ("Assigned", by_status.get("Assigned", 0)), ("Available", by_status.get("Unassigned", 0), None, "Not assigned or lent"),
@@ -267,7 +268,7 @@ COLUMN_TYPES = {
     "cost": "money", "value": "money", "count": "number", "days_left": "number",
     "type": "choice", "holder": "choice", "business_unit": "choice", "status": "choice", "condition": "choice",
     "location": "choice", "vendor": "choice", "body": "choice", "os": "choice", "state": "choice", "borrower": "choice",
-    "title": "choice", "stage": "choice",
+    "title": "choice", "write_off_reason": "choice", "stage": "choice",
     "replacement_due": "date", "book_value": "money", "age_years": "number", "life_years": "number",
 }
 

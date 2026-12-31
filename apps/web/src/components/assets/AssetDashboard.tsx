@@ -11,7 +11,7 @@ export default function AssetDashboard() {
   const s = data.by_assignment_status
   const stats = [
     { label: 'Assets', value: data.total, sub: `${s.Assigned ?? 0} assigned · ${s.Unassigned ?? 0} free`, icon: Laptop, to: '/assets' },
-    { label: 'In repair', value: data.by_condition['In Repair'] ?? 0, sub: `${data.by_condition['Written-Off'] ?? 0} written off`, icon: AlertTriangle, to: '/assets?condition=In+Repair' },
+    { label: 'In repair', value: data.by_condition['In Repair'] ?? 0, sub: `${data.by_condition['Repair Needed'] ?? 0} need repair · ${data.by_condition['Written-Off'] ?? 0} written off`, icon: AlertTriangle, to: '/assets?condition=In+Repair' },
     { label: 'Overdue borrows', value: data.overdue_borrows, sub: `${data.open_borrows} out now`, icon: Clock, to: '/it-logs?tab=borrows', warn: data.overdue_borrows > 0 },
     { label: 'Expiring in 60 days', value: data.warranty_expiring_60d + data.documents_expiring_60d, sub: `${data.warranty_expiring_60d} warranties · ${data.documents_expiring_60d} documents`, icon: FileWarning, to: '/assets?sort=warranty_end_date&order=asc' },
   ]

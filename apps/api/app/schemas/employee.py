@@ -89,6 +89,12 @@ class EmployeeResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class EmployeeStats(BaseModel):
+    assets: int = Field(default=0, description="Assets held now")
+    seats: int = Field(default=0, description="License seats held now")
+    assignments: dict[str, int] = Field(default_factory=dict, description="Assignment history entries per asset type, current ones included")
+
+
 class EmployeeImportRequest(BaseModel):
     """One-time bulk import. Upserts by exact (case-insensitive) name."""
     items: list[EmployeeCreate]

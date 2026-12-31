@@ -10,7 +10,7 @@ from app.db.tenant import WorkspaceMixin
 from app.db.legacy import LegacyMixin, legacy_unique
 
 ASSIGNMENT_STATUSES = ("Assigned", "Unassigned", "Borrowed")
-CONDITION_STATUSES = ("Operational", "In Repair", "Written-Off")
+CONDITION_STATUSES = ("Operational", "Repair Needed", "In Repair", "Written-Off")
 
 
 class Asset(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
@@ -32,7 +32,7 @@ class Asset(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     brand: Mapped[str | None] = mapped_column(String(200))
     model: Mapped[str | None] = mapped_column(String(200))
     serial_number: Mapped[str | None] = mapped_column(String(200), index=True)
-    location: Mapped[str | None] = mapped_column(String(200))
+    location: Mapped[str | None] = mapped_column(String(500))  # whole path: "Head Office > IT Cabinet"
     specs: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     purchase_date: Mapped[date | None] = mapped_column(Date)
     purchase_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
@@ -43,6 +43,10 @@ class Asset(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id", ondelete="SET NULL"), index=True)
     assignment_status: Mapped[str] = mapped_column(String(20), default="Unassigned", server_default="Unassigned", nullable=False, index=True)
     condition_status: Mapped[str] = mapped_column(String(20), default="Operational", server_default="Operational", nullable=False, index=True)
+    # Only while condition_status is Written-Off.
+    write_off_reason: Mapped[str | None] = mapped_column(String(200))
+    write_off_note: Mapped[str | None] = mapped_column(Text)
+    written_off_on: Mapped[date | None] = mapped_column(Date)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

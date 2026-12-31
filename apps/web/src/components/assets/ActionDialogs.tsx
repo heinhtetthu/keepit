@@ -3,7 +3,7 @@ import { isRepairVendor } from '@/lib/vendors'
 import { useMemo, useState } from 'react'
 import {
   BODY_CONDITIONS, REPAIR_STATUSES, TASK_STATUSES, BODY_CONDITIONS as STATUSES, errorMessage, maintenanceChecklist,
-  formatDate, todayISO, useAsset, useAssetMutation, useAssets, useCurrency, useReference, useRepairLog, type Asset, type Borrow, type Maintenance, type Repair,
+  formatDate, todayISO, useAsset, useAssetMutation, useAssets, useCurrency, useReference, useRepairLog, patchRows, type Asset, type Borrow, type Maintenance, type Repair,
 } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ import { Select } from '@/components/ui/select'
 import Combobox from '@/components/ui/combobox'
 import { toast } from '@/components/ui/toaster'
 import { EmployeePicker, Field, inputCls } from './shared'
-import ListPicker from '@/components/ListPicker'
+import ListPicker, { useList } from '@/components/ListPicker'
 import ITLogItemPicker, { type LendItem } from './ITLogItemPicker'
 import { cn } from '@/lib/utils'
 
@@ -52,6 +52,50 @@ export function UnassignDialog({ asset, holder, onClose }: { asset: Pick<Asset, 
         <p className="text-sm text-gray-600"><b className="text-gray-900">{holder ?? 'The holder'}</b> no longer has this asset. It becomes available for someone else, and the assignment history is kept.</p>
         <Field label="Returned on"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Where is it kept now?"><ListPicker kind="location" noun="location" value={location} onChange={(v) => setLocation(v ?? null)} placeholder="Optional" /></Field>
+      </div>
+    </Modal>
+  )
+}
+
+/** Why an asset is written off: the usual reasons to click, or a searchable list when there are many. */
+export function ReasonPicker({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const reasons = useList('write_off_reason')
+  if (!reasons.length || reasons.length > 14) return <ListPicker kind="write_off_reason" noun="reason" value={value} onChange={onChange} />
+  const shown = value && !reasons.some((r) => r.name === value) ? [value, ...reasons.map((r) => r.name)] : reasons.map((r) => r.name)
+  return (
+    <div role="radiogroup" aria-label="Reason" className="flex flex-wrap gap-1.5">
+      {shown.map((r) => (
+        <button key={r} type="button" role="radio" aria-checked={value === r} onClick={() => onChange(r)}
+          className={cn('press rounded-full border px-3 py-1.5 text-sm transition-colors', value === r ? 'border-primary bg-primary-soft font-medium text-primary' : 'bg-white text-gray-700 hover:bg-gray-50')}>{r}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Write assets off, saying why. For one that is written off already it changes the reason. */
+export function WriteOffDialog({ ids, asset, onClose, onDone }: { ids: number[]; asset?: Asset; onClose: () => void; onDone?: () => void }) {
+  const editing = asset?.condition_status === 'Written-Off'
+  const [reason, setReason] = useState<string | null>(asset?.write_off_reason ?? null)
+  const [note, setNote] = useState(asset?.write_off_note ?? '')
+  const [on, setOn] = useState(asset?.written_off_on ?? (editing ? '' : todayISO()))
+  const body = { write_off_reason: reason, write_off_note: note.trim() || null, written_off_on: on || null }
+  const gone = { ...body, condition_status: 'Written-Off' as const, assignment_status: 'Unassigned' as const, employee: null, employee_id: null }
+  const m = useAssetMutation<void, unknown>((a) => (editing ? a.assets.update(asset.id, body) : ids.length === 1 ? a.assets.retire(ids[0], body) : a.assets.bulkRetire({ ids, ...body })), [
+    { key: ['assets'], update: (old) => patchRows(old, ids, (r) => ({ ...r, ...gone })) },
+    ...ids.map((id) => ({ key: ['asset', id], update: (old: any) => (old ? { ...old, ...gone } : old) })),
+  ])
+  const many = ids.length > 1
+  return (
+    <Modal title={editing ? 'Why was it written off?' : many ? `Write off ${ids.length} assets` : 'Write off asset'} subtitle={asset?.display_name} onClose={onClose} footer={<>
+      <Button variant="outline" onClick={onClose}>Cancel</Button>
+      <Button variant={editing ? 'default' : 'destructive'} disabled={!reason || m.isPending} loading={m.isPending}
+        onClick={() => m.mutate(undefined, done(editing ? 'Reason saved' : many ? 'Assets written off' : 'Asset written off', () => { onDone?.(); onClose() }))}>{editing ? 'Save' : 'Write off'}</Button>
+    </>}>
+      <div className="space-y-4">
+        {!editing && <p className="text-sm text-gray-600">{many ? 'They leave' : 'It leaves'} the asset list and {many ? 'their holders no longer have them' : 'its holder no longer has it'}. The history is kept, and you can bring {many ? 'them' : 'it'} back into use later.</p>}
+        <div className="space-y-1.5"><p className="text-xs font-medium text-gray-600">What happened?<span className="text-red-500"> *</span></p><ReasonPicker value={reason} onChange={setReason} /></div>
+        <Field label="Written off on"><Input type="date" value={on} max={todayISO()} onChange={(e) => setOn(e.target.value)} /></Field>
+        <Field label="Note"><Input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Optional, such as who it was given to" /></Field>
       </div>
     </Modal>
   )

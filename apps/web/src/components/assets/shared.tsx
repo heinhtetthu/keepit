@@ -27,6 +27,7 @@ const ASSIGN_STYLE: Record<string, string> = {
 }
 const CONDITION_STYLE: Record<string, string> = {
   Operational: 'bg-green-50 text-green-700 border-green-200',
+  'Repair Needed': 'bg-orange-50 text-orange-700 border-orange-200',
   'In Repair': 'bg-amber-50 text-amber-700 border-amber-200',
   'Written-Off': 'bg-red-50 text-red-700 border-red-200',
 }
@@ -34,8 +35,9 @@ const CONDITION_STYLE: Record<string, string> = {
 export function AssignmentBadge({ status }: { status: string }) {
   return <Badge variant="outline" className={cn('font-medium', ASSIGN_STYLE[status])}>{status}</Badge>
 }
-export function ConditionBadge({ status }: { status: string }) {
-  return <Badge variant="outline" className={cn('font-medium', CONDITION_STYLE[status])}>{status}</Badge>
+/** `reason`: why it was written off. */
+export function ConditionBadge({ status, reason }: { status: string; reason?: string | null }) {
+  return <Badge variant="outline" className={cn('whitespace-nowrap font-medium', CONDITION_STYLE[status])}>{status}{status === 'Written-Off' && reason && ` · ${reason}`}</Badge>
 }
 
 export function useCan() {

@@ -1,61 +1,64 @@
-import { Check, Factory, MapPin, Store, Tag, Globe2, Boxes } from 'lucide-react'
-import { Panel } from '@/components/settings/kit'
-import { VENDOR_ROLES } from '@/lib/vendors'
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Boxes, Factory, Globe2, MapPin, PackageX, Store, type LucideIcon } from 'lucide-react'
+import { useReference } from '@workspace/core'
+import { useActiveTabInView } from '@/components/data-table/Toolbar'
 import { cn } from '@/lib/utils'
-import ListEditor from './ListEditor'
+import ManagedList from './ManagedList'
 
-/** The lists behind the asset dropdowns. */
-export const LISTS = [
-  { kind: 'asset_type', title: 'Asset types', noun: 'asset type', icon: Boxes, description: 'Set a useful life to get replacement dates and book values.' },
-  { kind: 'brand', title: 'Brands', noun: 'brand', icon: Factory, description: 'Makers shown in the Brand dropdown.' },
-  { kind: 'location', title: 'Locations', noun: 'location', icon: MapPin, description: 'Where unassigned assets are kept.' },
-  { kind: 'region', title: 'Regions', noun: 'region', icon: Globe2, description: 'Regions for employees.' },
-  { kind: 'vendor', title: 'Vendors', noun: 'vendor', icon: Store, description: 'Tag what each vendor does. Only Repair shops and Service centers appear in the repair form.' },
-] as const
+export interface ListInfo {
+  kind: string
+  title: string
+  /** Singular and plural, lower case. */
+  noun: string
+  nouns: string
+  icon: LucideIcon
+  description: string
+  /** Values can sit inside each other. */
+  layers?: boolean
+  /** What to type, shown in the add box. */
+  example: string
+}
 
-/** Settings > Lists. */
+/** The lists behind the asset and employee dropdowns. */
+export const LISTS: ListInfo[] = [
+  { kind: 'location', title: 'Locations', noun: 'location', nouns: 'locations', icon: MapPin, layers: true, example: 'Head Office > IT Cabinet',
+    description: 'Where unassigned assets are kept. Put rooms, cabinets and drawers inside a building.' },
+  { kind: 'region', title: 'Regions', noun: 'region', nouns: 'regions', icon: Globe2, layers: true, example: 'India > Kolkata',
+    description: 'Where employees work. Put cities inside a country.' },
+  { kind: 'asset_type', title: 'Asset types', noun: 'asset type', nouns: 'asset types', icon: Boxes, example: 'Laptop',
+    description: 'What you keep track of. A useful life gives replacement dates and book values.' },
+  { kind: 'brand', title: 'Brands', noun: 'brand', nouns: 'brands', icon: Factory, example: 'Dell', description: 'Makers shown in the Brand dropdown.' },
+  { kind: 'vendor', title: 'Vendors', noun: 'vendor', nouns: 'vendors', icon: Store, example: 'City Computers',
+    description: 'Who you buy from and who repairs. Only vendors tagged Repair shop or Service center appear in the repair form.' },
+  { kind: 'write_off_reason', title: 'Write-off reasons', noun: 'reason', nouns: 'reasons', icon: PackageX, example: 'Donated',
+    description: 'What can happen to an asset you no longer have. Asked when one is written off.' },
+]
+
+/** Settings > Lists: pick a list on the left (on top on small screens), work on it on the right. */
 export default function ListsSettings() {
+  const [params, setParams] = useSearchParams()
+  const list = LISTS.find((l) => l.kind === params.get('list')) ?? LISTS[0]
+  const { data } = useReference()
+  const counts = useMemo(() => Object.fromEntries(LISTS.map((l) => [l.kind, data?.[l.kind as keyof typeof data]?.length])), [data])
+  const row = useActiveTabInView(list.kind)
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
-      {LISTS.map((l) => (
-        <Panel key={l.kind} icon={l.icon} title={l.title} description={l.description}>
-          <ListEditor kind={l.kind} noun={l.noun} renderExtra={l.kind === 'vendor' ? vendorTags : l.kind === 'asset_type' ? usefulLife : undefined} />
-        </Panel>
-      ))}
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
+      <div ref={row} role="tablist" aria-label="Lists" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-xl:-mx-1 max-xl:px-1 xl:sticky xl:top-2 xl:flex-col xl:gap-0.5 xl:rounded-xl xl:border xl:bg-white xl:p-1.5 xl:shadow-soft">
+        {LISTS.map((l) => {
+          const on = l.kind === list.kind
+          return (
+            <button key={l.kind} type="button" role="tab" aria-selected={on} data-active={on || undefined}
+              onClick={() => setParams((p) => { p.set('list', l.kind); return p }, { replace: true })}
+              className={cn('press flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm max-xl:border max-xl:bg-white',
+                on ? 'bg-primary-soft font-medium text-primary max-xl:border-primary/30 max-xl:bg-primary-soft' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900')}>
+              <l.icon className="h-4 w-4 shrink-0" /><span className="flex-1">{l.title}</span>
+              <span className={cn('text-xs tabular-nums', on ? 'text-primary' : 'text-gray-400')}>{counts[l.kind] ?? ''}</span>
+            </button>
+          )
+        })}
+      </div>
+      <ManagedList key={list.kind} list={list} />
     </div>
-  )
-}
-
-const vendorTags = (i: { name: string; meta?: Record<string, unknown> | null }, save: (m: Record<string, unknown>) => void) => {
-  const roles = (i.meta?.roles as string[] | undefined) ?? []
-  return (
-    <div className="mt-1 flex flex-wrap gap-1 pl-1.5" role="group" aria-label={`What ${i.name} does`}>
-      {VENDOR_ROLES.map((r) => {
-        const on = roles.includes(r.key)
-        return (
-          <button key={r.key} type="button" aria-pressed={on} onClick={() => save({ roles: on ? roles.filter((x) => x !== r.key) : [...roles, r.key] })}
-            className={cn('press inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors',
-              on ? 'border-primary bg-primary-soft text-primary' : 'border-dashed text-gray-400 hover:border-gray-300 hover:text-gray-600')}>
-            {on ? <Check className="h-3 w-3" /> : <Tag className="h-3 w-3" />}{r.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-const usefulLife = (i: { name: string; meta?: Record<string, unknown> | null }, save: (m: Record<string, unknown>) => void) => {
-  const life = i.meta?.useful_life_months as number | undefined
-  return (
-    <label className="mt-1 flex items-center gap-1.5 pl-1.5 text-[11px] text-gray-500">
-      Useful life
-      <input type="number" min={1} max={50} step={0.5} className="h-6 w-14 rounded-md border bg-white px-1.5 text-right text-xs tabular-nums outline-none focus:border-primary"
-        defaultValue={life ? +(life / 12).toFixed(1) : ''} placeholder="-" aria-label={`Useful life of ${i.name} in years`}
-        onBlur={(e) => {
-          const m = e.target.value.trim() ? Math.round(Number(e.target.value) * 12) : null
-          if (m !== (life ?? null) && (m === null || (m >= 1 && m <= 600))) save({ useful_life_months: m })
-        }} />
-      years
-    </label>
   )
 }

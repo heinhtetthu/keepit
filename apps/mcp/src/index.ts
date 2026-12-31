@@ -49,8 +49,11 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD')
 tool('search', 'Search records (renewals), assets, employees and documents by text.', { q: z.string().min(1) }, ({ q }) => api.search.all(q))
 tool('list_assets', 'List assets with optional filters.', {
   q: z.string().optional(), asset_type: z.string().optional(), assignment_status: z.enum(['Assigned', 'Unassigned', 'Borrowed']).optional(),
-  condition_status: z.enum(['Operational', 'In Repair', 'Written-Off']).optional(), employee_id: z.number().int().optional(),
-  warranty_before: date.optional(), ...page,
+  condition_status: z.enum(['Operational', 'Repair Needed', 'In Repair', 'Written-Off']).optional(), employee_id: z.number().int().optional(),
+  warranty_before: date.optional(), location: z.string().optional().describe('A place such as "Head Office > IT Cabinet"; also finds what is inside it'),
+  write_off_reason: z.string().optional().describe('e.g. "Lost,Given away"; none = written off without a reason'),
+  assignments_min: z.number().int().optional().describe('Assigned at least this many times'), repairs_min: z.number().int().optional(),
+  maintenance_min: z.number().int().optional(), borrows_min: z.number().int().optional(), ...page,
 }, (a) => api.assets.list(a))
 tool('get_asset', 'Asset with assignment, repair, maintenance and borrow history.', { asset_id: z.number().int() }, ({ asset_id }) => api.assets.get(asset_id))
 tool('list_employees', 'Employee directory.', { include_inactive: z.boolean().optional() }, ({ include_inactive }) => api.employees.list(!!include_inactive))
@@ -64,7 +67,7 @@ tool('list_documents', 'Documents, optionally for one entity.', {
   q: z.string().optional(), category: z.string().optional(), entity_type: z.enum(['asset', 'employee', 'record', 'borrow']).optional(),
   entity_id: z.number().int().optional(), expiring_before: date.optional(), ...page,
 }, (a) => api.documents.list(a))
-tool('get_reference_data', 'Lookup lists: asset types, brands, locations, regions, vendors.', {}, () => api.reference.all())
+tool('get_reference_data', 'Lookup lists: asset types, brands, locations, regions, vendors, write-off reasons. Locations and regions can be inside each other: use `path`.', {}, () => api.reference.all())
 
 // ------------------------------------------------------------------ writes
 tool('create_asset', 'Create an asset (optionally assigned).', {
@@ -79,7 +82,10 @@ tool('update_asset', 'Update asset fields.', {
 tool('assign_asset', 'Assign an asset to an employee, or unassign with employee_id null.', {
   asset_id: z.number().int(), employee_id: z.number().int().nullable(), effective_date: date.optional(), remark: z.string().optional(),
 }, ({ asset_id, ...rest }) => api.assets.assign(asset_id, rest), false)
-tool('retire_asset', 'Write off an asset (unassigns it).', { asset_id: z.number().int() }, ({ asset_id }) => api.assets.retire(asset_id), false)
+tool('retire_asset', 'Write off an asset (unassigns it), saying why.', {
+  asset_id: z.number().int(), write_off_reason: z.string().optional().describe('Broken, Lost, Stolen, Given away, Traded in, Sold...'),
+  write_off_note: z.string().optional(), written_off_on: date.optional(),
+}, ({ asset_id, ...rest }) => api.assets.retire(asset_id, rest), false)
 tool('log_repair', 'Log a repair on an asset.', {
   asset_id: z.number().int(), repair_date: date, issue: z.string(), status: z.enum(['In Progress', 'Complete']).default('Complete'),
   cost: z.number().optional(), vendor: z.string().optional(), notes: z.string().optional(),

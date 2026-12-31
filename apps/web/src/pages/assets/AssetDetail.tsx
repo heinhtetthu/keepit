@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/toaster'
 import { pushRecent } from '@/store/recent'
 import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import QrDialog from '@/components/assets/QrDialog'
-import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog, UnassignDialog } from '@/components/assets/ActionDialogs'
+import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog, UnassignDialog, WriteOffDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentLog, BorrowLog, MaintenanceLog, RepairLog } from '@/components/assets/AssetLogs'
 import { AssignmentBadge, ConditionBadge, EmptyState, Tabs, useCan, useConfirm } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
@@ -30,12 +30,13 @@ export default function AssetDetail() {
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'assignments'
   const setTab = (t: Tab) => setParams((p) => { p.set('tab', t); return p }, { replace: true })
   const talk = useDiscussionCount({ entity_type: 'asset', entity_id: id })
-  const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'unassign' | 'repair' | 'maintenance' | 'borrow' | 'qr' | 'upload'>(null)
+  const [dialog, setDialog] = useState<null | 'edit' | 'assign' | 'unassign' | 'repair' | 'maintenance' | 'borrow' | 'qr' | 'upload' | 'writeoff'>(null)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [maint, setMaint] = useState<Maintenance | null>(null)
   const [returning, setReturning] = useState<Borrow | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const retire = useAssetMutation((api, _: void) => api.assets.retire(id), [{ key: ['asset', id], update: (old) => ({ ...old, condition_status: 'Written-Off', assignment_status: 'Unassigned', employee: null, employee_id: null }) }])
+  const setCondition = useAssetMutation((api, condition_status: 'Operational' | 'Repair Needed') => api.assets.update(id, { condition_status }), [{ key: ['asset', id], update: (old, condition_status) => ({ ...old, condition_status, write_off_reason: null, write_off_note: null, written_off_on: null }) }])
+  const markCondition = (c: 'Operational' | 'Repair Needed') => setCondition.mutate(c, { onSuccess: () => toast.success(c !== 'Operational' ? 'Marked as repair needed' : a?.condition_status === 'Written-Off' ? 'Back in use' : 'Marked as working'), onError: (e) => toast.error(errorMessage(e)) })
   const remove = useAssetMutation((api, _: void) => api.assets.remove(id), dropFrom(() => id, 'assets'))
   const restore = useAssetMutation((api, _: void) => api.assets.restore(id), [{ key: ['asset', id], update: (old) => ({ ...old, deleted_at: null }) }])
   const delRepair = useAssetMutation((api, rid: number) => api.assets.deleteRepair(id, rid), [{ key: ['asset', id], update: (old, rid) => dropInside(old, 'repairs', rid) }])
@@ -62,7 +63,7 @@ export default function AssetDetail() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{[a.brand, a.model].filter(Boolean).join(' ') || a.asset_type}</h1>
           <p className="text-sm text-gray-500">{a.other_type_name || a.asset_type}{a.serial_number && ` · ${a.serial_number}`}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5"><AssignmentBadge status={a.assignment_status} /><ConditionBadge status={a.condition_status} />{deleted && <span className="text-xs text-red-600">In trash</span>}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5"><AssignmentBadge status={a.assignment_status} /><ConditionBadge status={a.condition_status} reason={a.write_off_reason} />{deleted && <span className="text-xs text-red-600">In trash</span>}</div>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setDialog('qr')}><QrCode className="h-4 w-4" />QR</Button>
@@ -75,14 +76,30 @@ export default function AssetDetail() {
             <RowMenu items={[
               { label: 'Log repair', onSelect: () => { setRepair(null); setDialog('repair') }, hidden: !can('itlog.manage') },
               { label: 'Log maintenance', onSelect: () => { setMaint(null); setDialog('maintenance') }, hidden: !can('itlog.manage') },
-              { label: 'Lend (borrow)', onSelect: () => setDialog('borrow'), hidden: !can('itlog.manage') || a.assignment_status !== 'Unassigned' || writtenOff },
+              { label: 'Lend (borrow)', onSelect: () => setDialog('borrow'), hidden: !can('itlog.manage') || a.assignment_status !== 'Unassigned' || a.condition_status !== 'Operational' },
+              { label: 'Mark repair needed', onSelect: () => markCondition('Repair Needed'), hidden: !can('asset.edit') || a.condition_status !== 'Operational' },
+              { label: 'Mark as working', onSelect: () => markCondition('Operational'), hidden: !can('asset.edit') || a.condition_status !== 'Repair Needed' },
               { label: 'Return borrowed item', onSelect: () => openBorrow && setReturning(openBorrow), hidden: !can('itlog.manage') || !openBorrow },
-              { label: 'Retire (write off)', divider: true, hidden: !can('asset.edit') || writtenOff, onSelect: () => confirm('Retire asset', 'Mark this asset Written-Off and unassign it?', () => retire.mutateAsync(undefined), 'Retire') },
+              { label: 'Bring back into use', onSelect: () => markCondition('Operational'), hidden: !can('asset.edit') || !writtenOff },
+              { label: writtenOff ? 'Write-off reason' : 'Write off', divider: true, hidden: !can('asset.edit'), onSelect: () => setDialog('writeoff') },
               { label: 'Move to trash', danger: true, hidden: !can('asset.delete'), onSelect: () => confirm('Delete asset', 'Move this asset to trash? You can restore it later.', () => remove.mutateAsync(undefined).then(() => navigate('/assets')), 'Delete') },
             ]} />
           </>}
         </div>
       </div>
+
+      {writtenOff && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm">
+          <div className="min-w-0 flex-1 max-sm:basis-full">
+            <p className="font-medium text-red-700">Written off{a.written_off_on && ` on ${formatDate(a.written_off_on)}`}{a.write_off_reason && `: ${a.write_off_reason}`}</p>
+            {(a.write_off_note || !a.write_off_reason) && <p className="mt-0.5 whitespace-pre-wrap break-words text-gray-600">{a.write_off_note || 'No reason was recorded.'}</p>}
+          </div>
+          {can('asset.edit') && !deleted && <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setDialog('writeoff')}>{a.write_off_reason ? 'Change' : 'Add a reason'}</Button>
+            <Button size="sm" variant="outline" onClick={() => markCondition('Operational')}>Bring back into use</Button>
+          </div>}
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2"><CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-3">
@@ -138,6 +155,7 @@ export default function AssetDetail() {
       {tab === 'activity' && <EntityHistory entity="asset" id={a.id} />}
 
       {dialog === 'edit' && <AssetFormDialog asset={a} onClose={() => setDialog(null)} />}
+      {dialog === 'writeoff' && <WriteOffDialog ids={[a.id]} asset={a} onClose={() => setDialog(null)} />}
       {dialog === 'assign' && <AssignDialog asset={a} onClose={() => setDialog(null)} />}
       {dialog === 'unassign' && <UnassignDialog asset={a} holder={a.employee?.name} onClose={() => setDialog(null)} />}
       {dialog === 'repair' && <RepairDialog asset={a} repair={repair ?? undefined} onClose={() => setDialog(null)} />}

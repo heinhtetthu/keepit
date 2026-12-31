@@ -78,6 +78,37 @@ async def list_employees(db: AsyncSession, include_inactive: bool = False) -> li
     return [_serialize(e) for e in rows]
 
 
+async def employee_stats(db: AsyncSession, assets: bool, allowed: list[int] | None) -> dict[int, dict[str, Any]]:
+    """{employee id: assets held, license seats held, assignment history per asset type}, in a few queries for everyone.
+    `allowed`: record types this person may see (None = all)."""
+    from collections import defaultdict
+    from sqlalchemy import func
+    from app.models.asset import Asset, AssetAssignment
+    from app.services.assignment import tracked_types
+    from app.services.shared_account import live_holders
+    out: dict[int, dict[str, Any]] = defaultdict(lambda: {"assets": 0, "seats": 0, "assignments": {}})
+    if assets:
+        for who, n in (await db.execute(select(Asset.employee_id, func.count()).where(
+                Asset.employee_id.isnot(None), Asset.deleted_at.is_(None)).group_by(Asset.employee_id))).all():
+            out[who]["assets"] = n
+        for who, kind, n in (await db.execute(select(AssetAssignment.employee_id, Asset.asset_type, func.count())
+                                              .join(Asset, Asset.id == AssetAssignment.asset_id).where(AssetAssignment.employee_id.isnot(None))
+                                              .group_by(AssetAssignment.employee_id, Asset.asset_type))).all():
+            out[who]["assignments"][kind] = n
+    if allowed is None or allowed:
+        # The same match as a person's own page: by name, or by the address in the email field.
+        names: dict[str, set[int]] = defaultdict(set)
+        emails: dict[str, set[int]] = defaultdict(set)
+        for who, name, email in (await db.execute(select(Employee.id, Employee.name, Employee.email))).all():
+            names[name.strip().lower()].add(who)
+            if email:
+                emails[email.strip().lower()].add(who)
+        for holder, email in (await live_holders(db, await tracked_types(db, allowed))).values():
+            for who in names.get(holder.lower(), set()) | emails.get(email.lower(), set()):
+                out[who]["seats"] += 1
+    return dict(out)
+
+
 class _Import:
     """People and departments already on file, loaded once, for an import that looks each row up by name."""
 

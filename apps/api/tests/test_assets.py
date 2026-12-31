@@ -445,3 +445,20 @@ async def test_list_values_in_use_cannot_be_deleted(client):
     assert next(t for t in templates if t["asset_type"] == "Laptop")["attributes"] == ["ram"]
     # A template may have no fields at all.
     assert (await client.put("/api/v1/assets/templates/Laptop", json={"attributes": []}, headers=h)).status_code == 200
+
+
+async def test_repair_needed_is_not_available(client):
+    h = await _login(client)
+    # broken but not sent out: not available, cannot be lent, a repair takes over
+    spare = (await client.post("/api/v1/assets", json={"asset_type": "Laptop", "serial_number": "SN-HINGE"}, headers=h)).json()
+    before = (await client.get("/api/v1/assets/summary", headers=h)).json()
+    r = await client.patch(f"/api/v1/assets/{spare['id']}", json={"condition_status": "Repair Needed"}, headers=h)
+    assert r.status_code == 200 and r.json()["condition_status"] == "Repair Needed"
+    after = (await client.get("/api/v1/assets/summary", headers=h)).json()
+    assert after["repair_needed"] == before["repair_needed"] + 1 and after["available"] == before["available"] - 1
+    r = await client.post("/api/v1/borrows", json={"asset_id": spare["id"], "borrower_name": "Visitor", "borrowed_date": TODAY.isoformat()}, headers=h)
+    assert r.status_code == 400, r.text
+    hinge = (await client.post(f"/api/v1/assets/{spare['id']}/repairs", json={"repair_date": TODAY.isoformat(), "issue": "Hinge"}, headers=h)).json()
+    assert (await client.get(f"/api/v1/assets/{spare['id']}", headers=h)).json()["condition_status"] == "In Repair"
+    await client.delete(f"/api/v1/assets/{spare['id']}/repairs/{hinge['id']}", headers=h)
+    await client.delete(f"/api/v1/assets/{spare['id']}", headers=h)

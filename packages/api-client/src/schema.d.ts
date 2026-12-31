@@ -608,7 +608,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retire Asset */
+        /**
+         * Retire Asset
+         * @description Write an asset off, saying why (broken, lost, given away...).
+         */
         post: operations["retire_asset_api_v1_assets__asset_id__retire_post"];
         delete?: never;
         options?: never;
@@ -1607,6 +1610,27 @@ export interface paths {
          *     `mapping` form field (JSON of field -> column header) to override it.
          */
         post: operations["import_employees_file_api_v1_employees_import_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Employee Stats
+         * @description What each employee holds and has held, for the filters and columns of the employee list.
+         *     Only what this person may see; employees with nothing are left out.
+         */
+        get: operations["employee_stats_api_v1_employees_stats_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3120,6 +3144,7 @@ export interface paths {
         /**
          * Add Many
          * @description Add several values at once (e.g. suggested spec values); existing names are skipped.
+         *     In locations and regions "Head Office > IT Cabinet" adds both layers.
          */
         post: operations["add_many_api_v1_reference__kind__bulk_post"];
         delete?: never;
@@ -3139,6 +3164,47 @@ export interface paths {
         put?: never;
         /** Delete Many */
         post: operations["delete_many_api_v1_reference__kind__bulk_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference/{kind}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Items
+         * @description Put locations or regions, with everything inside them, inside another one. What uses them follows.
+         */
+        post: operations["move_items_api_v1_reference__kind__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference/{kind}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Usage
+         * @description How often each value is used, by lower-case path: {"head office": {"assets": 3}}. Unused values are left out.
+         *     A place or region does not count what is inside it.
+         */
+        get: operations["list_usage_api_v1_reference__kind__usage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4884,7 +4950,7 @@ export interface components {
              * Condition Status
              * @enum {string}
              */
-            condition_status: "Operational" | "In Repair" | "Written-Off";
+            condition_status: "Operational" | "Repair Needed" | "In Repair" | "Written-Off";
             /**
              * Created At
              * Format: date-time
@@ -4903,6 +4969,8 @@ export interface components {
             id: number;
             /** Location */
             location?: string | null;
+            /** @description Filled in the asset list */
+            log_counts?: components["schemas"]["LogCounts"] | null;
             /** Maintenance */
             maintenance: components["schemas"]["MaintenanceResponse"][];
             /** Model */
@@ -4936,6 +5004,12 @@ export interface components {
             useful_life_months?: number | null;
             /** Warranty End Date */
             warranty_end_date?: string | null;
+            /** Write Off Note */
+            write_off_note?: string | null;
+            /** Write Off Reason */
+            write_off_reason?: string | null;
+            /** Written Off On */
+            written_off_on?: string | null;
         };
         /** AssetImportRequest */
         AssetImportRequest: {
@@ -4972,7 +5046,7 @@ export interface components {
              * Condition Status
              * @enum {string}
              */
-            condition_status: "Operational" | "In Repair" | "Written-Off";
+            condition_status: "Operational" | "Repair Needed" | "In Repair" | "Written-Off";
             /**
              * Created At
              * Format: date-time
@@ -4991,6 +5065,8 @@ export interface components {
             id: number;
             /** Location */
             location?: string | null;
+            /** @description Filled in the asset list */
+            log_counts?: components["schemas"]["LogCounts"] | null;
             /** Model */
             model?: string | null;
             /** Notes */
@@ -5020,6 +5096,12 @@ export interface components {
             useful_life_months?: number | null;
             /** Warranty End Date */
             warranty_end_date?: string | null;
+            /** Write Off Note */
+            write_off_note?: string | null;
+            /** Write Off Reason */
+            write_off_reason?: string | null;
+            /** Written Off On */
+            written_off_on?: string | null;
         };
         /**
          * AssetTabCounts
@@ -5034,6 +5116,11 @@ export interface components {
             borrowed: number;
             /** In Repair */
             in_repair: number;
+            /**
+             * Repair Needed
+             * @default 0
+             */
+            repair_needed: number;
             /**
              * Replacement Due
              * @default 0
@@ -5053,7 +5140,7 @@ export interface components {
             /** Brand */
             brand?: string | null;
             /** Condition Status */
-            condition_status?: ("Operational" | "In Repair" | "Written-Off") | null;
+            condition_status?: ("Operational" | "Repair Needed" | "In Repair" | "Written-Off") | null;
             /** Currency */
             currency?: string | null;
             /** Location */
@@ -5078,6 +5165,15 @@ export interface components {
             supplier?: string | null;
             /** Warranty End Date */
             warranty_end_date?: string | null;
+            /** Write Off Note */
+            write_off_note?: string | null;
+            /**
+             * Write Off Reason
+             * @description Why it was written off; kept only while it is
+             */
+            write_off_reason?: string | null;
+            /** Written Off On */
+            written_off_on?: string | null;
         };
         /** AssignRequest */
         AssignRequest: {
@@ -5515,15 +5611,12 @@ export interface components {
             /** Ids */
             ids: number[];
         };
-        /** BulkIdsRequest */
-        BulkIdsRequest: {
-            /** Ids */
-            ids: number[];
-        };
         /** BulkIn */
         BulkIn: {
             /** Names */
             names: string[];
+            /** Parent Id */
+            parent_id?: number | null;
         };
         /** BulkRecordCreate */
         BulkRecordCreate: {
@@ -5582,6 +5675,23 @@ export interface components {
              */
             values: components["schemas"]["RecordValueInput"][];
         };
+        /** BulkRetireRequest */
+        BulkRetireRequest: {
+            /** Ids */
+            ids: number[];
+            /** Write Off Note */
+            write_off_note?: string | null;
+            /**
+             * Write Off Reason
+             * @description Broken, Lost, Given away, Traded in... (Settings > Lists)
+             */
+            write_off_reason?: string | null;
+            /**
+             * Written Off On
+             * @description Today when left out
+             */
+            written_off_on?: string | null;
+        };
         /** BulkStatusRequest */
         BulkStatusRequest: {
             /** Ids */
@@ -5592,13 +5702,15 @@ export interface components {
         /** BulkUpdateRequest */
         BulkUpdateRequest: {
             /** Condition Status */
-            condition_status?: ("Operational" | "In Repair" | "Written-Off") | null;
+            condition_status?: ("Operational" | "Repair Needed" | "In Repair" | "Written-Off") | null;
             /** Ids */
             ids: number[];
             /** Location */
             location?: string | null;
             /** Supplier */
             supplier?: string | null;
+            /** Write Off Reason */
+            write_off_reason?: string | null;
         };
         /** BusinessUnitCreate */
         BusinessUnitCreate: {
@@ -6174,6 +6286,28 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** EmployeeStats */
+        EmployeeStats: {
+            /**
+             * Assets
+             * @description Assets held now
+             * @default 0
+             */
+            assets: number;
+            /**
+             * Assignments
+             * @description Assignment history entries per asset type, current ones included
+             */
+            assignments?: {
+                [key: string]: number;
+            };
+            /**
+             * Seats
+             * @description License seats held now
+             * @default 0
+             */
+            seats: number;
+        };
         /** EmployeeUpdate */
         EmployeeUpdate: {
             /** Active */
@@ -6415,6 +6549,11 @@ export interface components {
             meta?: Record<string, never> | null;
             /** Name */
             name: string;
+            /**
+             * Parent Id
+             * @description Locations and regions: the value this one is inside. Only used when adding.
+             */
+            parent_id?: number | null;
             /** Sort Order */
             sort_order?: number | null;
         };
@@ -6437,6 +6576,32 @@ export interface components {
             start?: string | null;
             /** Status */
             status?: string | null;
+        };
+        /**
+         * LogCounts
+         * @description How many entries each log of an asset has.
+         */
+        LogCounts: {
+            /**
+             * Assignments
+             * @default 0
+             */
+            assignments: number;
+            /**
+             * Borrows
+             * @default 0
+             */
+            borrows: number;
+            /**
+             * Maintenance
+             * @default 0
+             */
+            maintenance: number;
+            /**
+             * Repairs
+             * @default 0
+             */
+            repairs: number;
         };
         /**
          * LoginRequest
@@ -6636,6 +6801,16 @@ export interface components {
              * @default 0
              */
             sort_order: number;
+        };
+        /** MoveIn */
+        MoveIn: {
+            /** Ids */
+            ids: number[];
+            /**
+             * Parent Id
+             * @description None: to the top level
+             */
+            parent_id?: number | null;
         };
         /** NewWorkspaceIn */
         NewWorkspaceIn: {
@@ -8358,6 +8533,21 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** WriteOffRequest */
+        WriteOffRequest: {
+            /** Write Off Note */
+            write_off_note?: string | null;
+            /**
+             * Write Off Reason
+             * @description Broken, Lost, Given away, Traded in... (Settings > Lists)
+             */
+            write_off_reason?: string | null;
+            /**
+             * Written Off On
+             * @description Today when left out
+             */
+            written_off_on?: string | null;
+        };
         /** BulkAssignItem */
         app__schemas__asset__BulkAssignItem: {
             /** Asset Id */
@@ -8546,6 +8736,15 @@ export interface operations {
                 open_repair?: boolean | null;
                 specs?: string | null;
                 lifecycle?: string | null;
+                write_off_reason?: string | null;
+                assignments_min?: number | null;
+                assignments_max?: number | null;
+                repairs_min?: number | null;
+                repairs_max?: number | null;
+                maintenance_min?: number | null;
+                maintenance_max?: number | null;
+                borrows_min?: number | null;
+                borrows_max?: number | null;
                 hide_written_off?: boolean;
                 deleted?: boolean;
             };
@@ -8683,7 +8882,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BulkIdsRequest"];
+                "application/json": components["schemas"]["BulkRetireRequest"];
             };
         };
         responses: {
@@ -9667,7 +9866,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WriteOffRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11702,6 +11905,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    employee_stats_api_v1_employees_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["EmployeeStats"];
+                    };
                 };
             };
         };
@@ -14860,6 +15085,76 @@ export interface operations {
             };
         };
     };
+    move_items_api_v1_reference__kind__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_usage_api_v1_reference__kind__usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_item_api_v1_reference__kind___item_id__put: {
         parameters: {
             query?: never;
@@ -15609,6 +15904,15 @@ export interface operations {
                 open_repair?: boolean | null;
                 specs?: string | null;
                 lifecycle?: string | null;
+                write_off_reason?: string | null;
+                assignments_min?: number | null;
+                assignments_max?: number | null;
+                repairs_min?: number | null;
+                repairs_max?: number | null;
+                maintenance_min?: number | null;
+                maintenance_max?: number | null;
+                borrows_min?: number | null;
+                borrows_max?: number | null;
                 hide_written_off?: boolean;
                 deleted?: boolean;
             };

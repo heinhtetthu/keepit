@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useList } from '@/components/ListPicker'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, GENDERS, todayISO } from '@workspace/core'
 import api from '@/lib/api'
@@ -21,6 +22,7 @@ export interface EmployeeFormValue {
   business_units?: string[]
   department?: string | null
   country?: string | null
+  regions?: string[]
   join_date?: string | null
   resignation_date?: string | null
   gender?: string | null
@@ -32,9 +34,10 @@ export default function EmployeeFormDialog({ employee, onClose, onSaved }: { emp
   const qc = useQueryClient()
   const { data: units = [] } = useQuery<{ id: number; name: string }[]>({ queryKey: ['business-units'], queryFn: async () => (await api.get('/business-units')).data })
   const { data: departments = [] } = useQuery<{ id: number; name: string }[]>({ queryKey: ['departments'], queryFn: async () => (await api.get('/departments')).data })
+  const regions = useList('region')
   const [f, setF] = useState({
     name: employee?.name ?? '', email: employee?.email ?? '', phone: employee?.phone ?? '', title: employee?.title ?? '',
-    business_units: employee?.business_units ?? [], department: employee?.department ?? '', country: employee?.country ?? '', join_date: employee?.join_date ?? '', gender: employee?.gender ?? '',
+    business_units: employee?.business_units ?? [], department: employee?.department ?? '', country: employee?.country ?? '', regions: employee?.regions ?? [], join_date: employee?.join_date ?? '', gender: employee?.gender ?? '',
     resigned: employee ? employee.active === false : false, resignation_date: employee?.resignation_date ?? '',
   })
   const [busy, setBusy] = useState(false)
@@ -44,7 +47,7 @@ export default function EmployeeFormDialog({ employee, onClose, onSaved }: { emp
     setBusy(true)
     const body = {
       name: f.name.trim(), email: f.email.trim() || null, phone: f.phone.trim() || null, title: f.title.trim() || null,
-      business_units: f.business_units, department: f.department || null, country: f.country || null, join_date: f.join_date || null, gender: f.gender || null,
+      business_units: f.business_units, department: f.department || null, country: f.country || null, regions: f.regions, join_date: f.join_date || null, gender: f.gender || null,
       active: !f.resigned, resignation_date: f.resigned ? (f.resignation_date || todayISO()) : null,
     }
     try {
@@ -78,6 +81,10 @@ export default function EmployeeFormDialog({ employee, onClose, onSaved }: { emp
           <Field label="Country">
             <SearchableSelect options={countryOptions(f.country)} value={f.country} onChange={(v) => setF({ ...f, country: v as string })} placeholder="Choose a country…" />
           </Field>
+          {(regions.length > 0 || f.regions.length > 0) && <Field label="Regions" className="sm:col-span-2" hint="Pick one or more">
+            <SearchableSelect multiple options={[...new Set([...f.regions, ...regions.map((r) => r.path)])].map((r) => ({ value: r, label: r }))} value={f.regions}
+              onChange={(v) => setF({ ...f, regions: v as string[] })} placeholder="Choose regions…" />
+          </Field>}
           <Field label="Business units" className="sm:col-span-2" hint="Pick one or more">
             <SearchableSelect multiple options={units.map((u) => ({ value: u.name, label: u.name }))} value={f.business_units}
               onChange={(v) => setF({ ...f, business_units: v as string[] })} placeholder="Choose business units…" />

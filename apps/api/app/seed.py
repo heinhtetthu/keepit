@@ -42,6 +42,7 @@ REFERENCE_DEFAULTS = {
     "asset_type": ["Laptop", "Desktop", "Monitor", "Phone", "Tablet", "Printer", "Server", "Network", "UPS", "Other"],
     "brand": ["Apple", "Dell", "HP", "Lenovo", "Samsung", "Asus", "Acer", "Microsoft"],
     "location": ["Head Office", "Warehouse"],
+    "write_off_reason": ["Broken", "Lost", "Stolen", "Given away", "Traded in", "Sold", "Recycled", "Too old"],
 }
 
 ASSET_TYPE_TEMPLATES = {

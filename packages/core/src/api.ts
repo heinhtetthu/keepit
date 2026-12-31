@@ -21,13 +21,13 @@ export function createApi(t: Transport) {
       restore: (id: number) => post<T.Asset>(`/assets/${id}/restore`),
       assign: (id: number, body: { employee_id: number | null; effective_date?: string; location?: string | null; remark?: string }) =>
         post<T.Asset>(`/assets/${id}/assign`, body),
-      retire: (id: number) => post<T.Asset>(`/assets/${id}/retire`),
+      retire: (id: number, body: T.WriteOff = {}) => post<T.Asset>(`/assets/${id}/retire`, body),
       deleteAssignment: (id: number, assignmentId: number) => del(`/assets/${id}/assignments/${assignmentId}`),
       bulkAssign: (body: { items: { asset_id: number; employee_id: number | null }[]; effective_date?: string; remark?: string }) =>
         post<{ updated: number }>('/assets/bulk-assign', body),
-      bulkUpdate: (body: { ids: number[]; location?: string; condition_status?: string; supplier?: string }) =>
+      bulkUpdate: (body: { ids: number[]; location?: string; condition_status?: string; write_off_reason?: string; supplier?: string }) =>
         post<{ updated: number }>('/assets/bulk-update', body),
-      bulkRetire: (ids: number[]) => post<{ updated: number }>('/assets/bulk-retire', { ids }),
+      bulkRetire: (body: { ids: number[] } & T.WriteOff) => post<{ updated: number }>('/assets/bulk-retire', body),
       import: (items: T.AssetCreate[]) => post<{ created: number; skipped: number }>('/assets/import', { items }),
       importRepairs: (items: (T.RepairCreate & { asset_id: number })[]) => post<{ created: number }>('/assets/repairs/import', items),
       addRepair: (id: number, body: T.RepairCreate) => post<T.Repair>(`/assets/${id}/repairs`, body),
@@ -67,15 +67,20 @@ export function createApi(t: Transport) {
     },
     reference: {
       all: () => get<T.ReferenceLists>('/reference'),
-      add: (kind: string, name: string, meta?: Record<string, unknown>) => post<T.ReferenceItem>(`/reference/${kind}`, { name, meta }),
+      /** `parent_id`: put a location or region inside another one. */
+      add: (kind: string, name: string, meta?: Record<string, unknown>, parent_id?: number | null) => post<T.ReferenceItem>(`/reference/${kind}`, { name, meta, parent_id }),
       update: (kind: string, id: number, name: string, meta?: Record<string, unknown>) => put<T.ReferenceItem>(`/reference/${kind}/${id}`, { name, meta }),
       remove: (kind: string, id: number) => del(`/reference/${kind}/${id}`),
-      bulkAdd: (kind: string, names: string[]) => post<{ added: number }>(`/reference/${kind}/bulk`, { names }),
+      bulkAdd: (kind: string, names: string[], parent_id?: number | null) => post<{ added: number }>(`/reference/${kind}/bulk`, { names, parent_id }),
+      move: (kind: string, ids: number[], parent_id: number | null) => post<{ moved: number }>(`/reference/${kind}/move`, { ids, parent_id }),
+      /** How often each value is used, by lower-case path: {"head office": {assets: 3}}. */
+      usage: (kind: string) => get<Record<string, Record<string, number>>>(`/reference/${kind}/usage`),
       removeMany: (kind: string, ids: number[]) => post<void>(`/reference/${kind}/bulk-delete`, { ids }),
       removeSpecFields: (keys: string[]) => post<void>('/reference/spec-fields/delete', { keys }),
     },
     employees: {
       list: (include_inactive = false) => get<T.Employee[]>('/employees', { include_inactive }),
+      stats: () => get<Record<string, T.EmployeeStats>>('/employees/stats'),
       overview: (id: number) => get<T.EmployeeOverview>(`/employees/${id}`),
       offboard: (id: number, body: T.OffboardRequest) => post<T.OffboardResult>(`/employees/${id}/offboard`, body),
     },

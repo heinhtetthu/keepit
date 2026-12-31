@@ -16,17 +16,23 @@ import type { RecordField } from '../types'
      choice   {in: [..]}            text     "contains"
      yes/no   true | {notTrue:true} number   {gte, lte}
      date     {gte, lte} | {lt}     any      {isEmpty} | {notEmpty}
+     count    {gte, lte}, where {lte: 0} is none
      __renewed_days: N  (renewed in the last N days)   __logic: 'and' | 'or' */
 
 export type FilterState = { [slug: string]: any } & { __logic?: 'and' | 'or'; __renewed_days?: number }
 
-type Kind = 'text' | 'choice' | 'boolean' | 'date' | 'number'
+type Kind = 'text' | 'choice' | 'boolean' | 'date' | 'number' | 'count'
 const KIND: Record<string, Kind> = {
   text: 'text', email: 'text', url: 'text', long_text: 'text', phone: 'text',
   select: 'choice', multi_select: 'choice', employee: 'choice', business_unit: 'choice',
   boolean: 'boolean', date: 'date', datetime: 'date',
   integer: 'number', decimal: 'number', currency: 'number', percentage: 'number',
+  count: 'count',
 }
+const COUNTS: { label: string; value: { gte?: string; lte?: string } }[] = [
+  { label: 'None', value: { lte: '0' } }, ...[1, 2, 3, 5].map((n) => ({ label: `${n} or more`, value: { gte: String(n) } })),
+]
+const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
 const RENEWED = [7, 30, 60, 90, 180, 365]
 
 const iso = (offset: number) => {
@@ -85,6 +91,10 @@ function describe(field: RecordField | undefined, slug: string, v: any): string 
   }
   if (kind === 'boolean') return `${field.name}: ${v === true ? 'Yes' : 'No'}`
   if (kind === 'text') return `${field.name} contains "${v}"`
+  if (kind === 'count') {
+    const { gte, lte } = v
+    return `${field.name}: ${COUNTS.find((c) => same(c.value, v))?.label.toLowerCase() ?? (gte && lte ? (gte === lte ? gte : `${gte} to ${lte}`) : gte ? `${gte} or more` : `${lte} or fewer`)}`
+  }
   const fmt = (x: string) => (kind === 'date' ? String(x).slice(0, 10) : x)
   if (v?.lt) return `${field.name} before ${fmt(v.lt)}`
   if (v?.gte && v?.lte) return `${field.name} ${fmt(v.gte)} - ${fmt(v.lte)}`
@@ -284,7 +294,7 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
           {visible.map((o) => (
             <label key={o} className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-gray-50">
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={selected.includes(o)} onChange={() => toggle(o)} />
-              <span className="truncate">{label(o)}</span>
+              <span className="min-w-0 break-words">{label(o)}</span>
             </label>
           ))}
           {!visible.length && <p className="px-3 py-3 text-center text-xs text-gray-400">No matches</p>}
@@ -302,7 +312,7 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
         <Pill on={!!value?.notTrue || value === false} onClick={() => onChange(value?.notTrue || value === false ? null : { notTrue: true })}>No</Pill>
       </div>
     )
-  } else if (kind === 'date' || kind === 'number') {
+  } else if (kind === 'date' || kind === 'number' || kind === 'count') {
     const cur = value && typeof value === 'object' && !value.isEmpty && !value.notEmpty ? value : {}
     const bound = (op: 'gte' | 'lte', raw: string) => {
       const next: Record<string, string> = { ...cur }
@@ -322,10 +332,15 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
             })}
           </div>
         )}
+        {kind === 'count' && (
+          <div className="flex flex-wrap gap-1.5">
+            {COUNTS.map((c) => <Pill key={c.label} on={same(c.value, cur)} onClick={() => onChange(same(c.value, cur) ? null : c.value)}>{c.label}</Pill>)}
+          </div>
+        )}
         <div className="flex items-center gap-2">
-          <Input type={kind === 'date' ? 'date' : 'number'} step="any" className="h-9 min-w-0" value={cur.gte ?? ''} onChange={(e) => bound('gte', e.target.value)} aria-label={`${field.name} from`} placeholder="Min" />
+          <Input type={kind === 'date' ? 'date' : 'number'} step={kind === 'count' ? 1 : 'any'} min={kind === 'count' ? 0 : undefined} className="h-9 min-w-0" value={cur.gte ?? ''} onChange={(e) => bound('gte', e.target.value)} aria-label={`${field.name} from`} placeholder="Min" />
           <span className="text-gray-400">-</span>
-          <Input type={kind === 'date' ? 'date' : 'number'} step="any" className="h-9 min-w-0" value={cur.lte ?? ''} onChange={(e) => bound('lte', e.target.value)} aria-label={`${field.name} to`} placeholder="Max" />
+          <Input type={kind === 'date' ? 'date' : 'number'} step={kind === 'count' ? 1 : 'any'} min={kind === 'count' ? 0 : undefined} className="h-9 min-w-0" value={cur.lte ?? ''} onChange={(e) => bound('lte', e.target.value)} aria-label={`${field.name} to`} placeholder="Max" />
         </div>
       </div>
     )
@@ -337,6 +352,7 @@ function FieldSection({ field, value, onChange, simple }: { field: RecordField; 
 
   return (
     <Section title={field.name} active={isSet(value)} onClear={() => onChange(null)}>
+      {simple && field.help_text && <p className="-mt-1.5 mb-2.5 text-xs text-gray-500">{field.help_text}</p>}
       {control}
       {kind !== 'boolean' && !simple && emptyToggles}
     </Section>

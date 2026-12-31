@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Boxes, ChevronLeft, ChevronRight, FileText, Inbox, Laptop, MessagesSquare, Pause, PieChart, Play, RefreshCcw, UserMinus, UserRound, Users } from 'lucide-react'
+import { ArrowRight, Boxes, ChevronLeft, ChevronRight, FileText, Inbox, Laptop, MapPin, MessagesSquare, Pause, PieChart, Play, RefreshCcw, UserMinus, UserRound, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SHOT, reducedMotion, useInView, useZoom } from './hooks'
 import { BrowserBar } from './kit'
@@ -22,11 +22,11 @@ const TOUR: Stop[] = [
   { id: 'assets', icon: Laptop, title: 'Assets', headline: 'Every device, who holds it, and where it is', who: ['IT'], shot: 'assets', label: 'Assets',
     text: 'Laptops, phones, monitors and accessories in one list, with holder, status, location and warranty. Tabs split it the way you work.',
     spots: [
-      { x: 52, y: 19.3, title: 'Ready-made tabs', text: 'In use, Available, Borrowed, In repair, Warranty ending, Replace soon and Written-off.' },
-      { x: 80, y: 25.3, title: 'Your own views', text: 'Filter, sort and pick columns, then save the view for next time.' },
+      { x: 52, y: 19.3, title: 'Ready-made tabs', text: 'In use, Available, Borrowed, Repair needed, In repair, Warranty ending, Replace soon and Written-off, with the reason.' },
+      { x: 80, y: 25.3, title: 'Your own views', text: 'Filter by anything, even how often an asset was assigned or repaired, then save the view for next time.' },
       { x: 87, y: 12.6, title: 'Bring your list', text: 'Import a CSV file of the assets you already track.' },
       { x: 51, y: 36.7, title: 'Who has it', text: 'The holder and location of every asset, kept up to date as things change hands.' },
-      { x: 21.2, y: 31.5, title: 'Many at once', text: 'Select rows to bulk edit location, condition or supplier, assign them or retire them.' },
+      { x: 21.2, y: 31.5, title: 'Many at once', text: 'Select rows to bulk edit location, condition or supplier, assign them or write them off.' },
     ] },
   { id: 'asset', icon: Boxes, title: 'Asset history', headline: 'One page tells an asset’s whole story', who: ['IT', 'Auditors'], shot: 'asset-detail', label: 'Assets › Dell Vostro 3520',
     text: 'Open any asset for its details and specifications, then every assignment, repair, maintenance check, borrow and document, with a full change history.',
@@ -37,6 +37,14 @@ const TOUR: Stop[] = [
       { x: 40.9, y: 52.8, title: 'Repairs, maintenance, borrows', text: 'An open repair marks the asset In repair until it is finished.' },
       { x: 71.9, y: 52.8, title: 'Every change, by whom', text: 'The History tab shows what changed, who changed it and when, and can restore an earlier version.' },
       { x: 60, y: 84, title: 'Every hand-over', text: 'Who had it, from when to when and for how long. Open a card for the details, or open them all.' },
+    ] },
+  { id: 'places', icon: MapPin, title: 'Places', headline: 'Down to the right drawer', who: ['IT', 'Admin'], shot: 'lists', label: 'Settings › Lists',
+    text: 'Describe where things are kept the way you would say it: an office, a cabinet inside it, a drawer inside that. Filter by any of them to see everything within.',
+    spots: [
+      { x: 44.4, y: 23, title: 'Your own lists', text: 'Locations, regions, asset types, brands, vendors and write-off reasons.' },
+      { x: 72, y: 30.3, title: 'Add one or many', text: 'Type a place, or paste a whole list at once.' },
+      { x: 62.8, y: 73.3, title: 'Places inside places', text: 'As many layers as you need. Regions work the same way: a country, then its cities.' },
+      { x: 90, y: 57, title: 'Grow it any time', text: 'Add inside a place, rename it or move it. The assets kept there follow.' },
     ] },
   { id: 'together', icon: MessagesSquare, title: 'Tasks and comments', headline: 'Say what needs doing, right where it needs doing', who: ['Everyone'], shot: 'discussion', label: 'Assets › Dell Vostro 3520 › Discussion',
     text: 'Comment on an asset, person, renewal or document, mention a colleague or a whole team, and hand out tasks. Everyone sees what to update, add or delete.',

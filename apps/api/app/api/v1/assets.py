@@ -62,8 +62,8 @@ async def bulk_update(data: s.BulkUpdateRequest, db: AsyncSession = DB, user=Dep
 
 
 @router.post("/bulk-retire")
-async def bulk_retire(data: s.BulkIdsRequest, db: AsyncSession = DB, user=Depends(require_permission("asset.edit"))):
-    return await svc.bulk_retire(db, data.ids, user.id)
+async def bulk_retire(data: s.BulkRetireRequest, db: AsyncSession = DB, user=Depends(require_permission("asset.edit"))):
+    return await svc.bulk_retire(db, data, user.id)
 
 
 @router.post("/assignment-history/import")
@@ -214,8 +214,9 @@ async def assign_asset(asset_id: int, data: s.AssignRequest, db: AsyncSession = 
 
 
 @router.post("/{asset_id}/retire", response_model=s.AssetResponse)
-async def retire_asset(asset_id: int, db: AsyncSession = DB, user=Depends(require_permission("asset.edit"))):
-    return await svc.retire_asset(db, asset_id, user.id)
+async def retire_asset(asset_id: int, data: s.WriteOffRequest | None = None, db: AsyncSession = DB, user=Depends(require_permission("asset.edit"))):
+    """Write an asset off, saying why (broken, lost, given away...)."""
+    return await svc.retire_asset(db, asset_id, data or s.WriteOffRequest(), user.id)
 
 
 @router.delete("/{asset_id}/assignments/{assignment_id}", status_code=204)

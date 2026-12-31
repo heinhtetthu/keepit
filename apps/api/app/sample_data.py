@@ -88,7 +88,14 @@ REGIONS = {"Yangon": ("Myanmar", "Yangon Head Office"), "Mandalay": ("Myanmar", 
            "Bangkok": ("Thailand", "Bangkok Office")}
 REGION_WEIGHTS = [40, 16, 8, 5, 6, 6, 4, 4, 4, 7]
 LOCATIONS = ["IT Store Room", "Yangon Head Office", "Mandalay Branch", "Naypyitaw Branch", "Mawlamyine Branch", "Taunggyi Branch",
-             "Ngwe Saung Base", "Chaung Thar Base", "Bangkok Office", "Written Off"]
+             "Ngwe Saung Base", "Chaung Thar Base", "Bangkok Office"]
+# What is inside some of the locations; lists keep them as layers.
+PLACES_INSIDE = {0: ["Laptop shelf", "Monitor rack", "Cabinet A > First drawer", "Cabinet A > Second drawer", "Spare parts box"],
+                 1: ["IT Cabinet", "Filing Cabinet > First drawer", "Filing Cabinet > Second drawer", "Meeting room"],
+                 2: ["IT Cabinet", "Storage"], 3: ["Storage"]}
+WRITE_OFFS = [("Broken", "Repair would cost more than a new one"), ("Broken", "Liquid damage, board is dead"), ("Lost", "Went missing during the office move"),
+              ("Given away", "Donated to a local school"), ("Traded in", "Handed in for a discount on the new laptops"),
+              ("Sold", "Sold to a member of staff"), ("Recycled", "Collected by the e-waste company"), ("Too old", "No longer gets security updates")]
 TITLES = {
     "Accounts": ["Accountant", "Senior Accountant (Billing)", "Accounts Assistant", "Finance Manager"],
     "Administration": ["Administration Officer", "Senior Administration Officer", "Receptionist"],
@@ -531,7 +538,7 @@ async def _fill(call, local: str, email_domain: str) -> dict:
         title = rng.choice(TITLES[dept])
         handle = name.lower().replace(" ", ".")
         body = {"name": name, "email": f"{handle}@{email_domain}", "username": name.lower().replace(" ", ""),
-                "business_units": rng.sample(BUSINESS_UNITS, 2 if rng.random() < 0.12 else 1), "regions": [region],
+                "business_units": rng.sample(BUSINESS_UNITS, 2 if rng.random() < 0.12 else 1), "regions": [f"{REGIONS[region][0]} > {region}"],
                 "title": title, "department": dept, "gender": gender, "country": REGIONS[region][0], "phone": phone(),
                 "avatar_url": avatar(name), "join_date": joined.isoformat(), "active": not left,
                 "resignation_date": (joined + timedelta(days=rng.randint(150, (TODAY - joined).days - 5))).isoformat() if left else None}
@@ -549,8 +556,9 @@ async def _fill(call, local: str, email_domain: str) -> dict:
         body = {"name": t, "meta": {"useful_life_months": USEFUL_LIFE[t]}}
         await (call("PUT", f"/reference/asset_type/{known[t]}", json=body) if t in known else call("POST", "/reference/asset_type", json=body))
     await call("POST", "/reference/brand/bulk", json={"names": BRANDS})
-    await call("POST", "/reference/location/bulk", json={"names": LOCATIONS})
-    await call("POST", "/reference/region/bulk", json={"names": list(REGIONS)})
+    await call("POST", "/reference/location/bulk", json={"names": [
+        *LOCATIONS, *(f"{LOCATIONS[i]} > {spot}" for i, spots in PLACES_INSIDE.items() for spot in spots)]})
+    await call("POST", "/reference/region/bulk", json={"names": [f"{country} > {city}" for city, (country, _) in REGIONS.items()]})
     for i, (name, roles, _, _) in enumerate(VENDORS):
         contact = VENDOR_CONTACTS[i % len(VENDOR_CONTACTS)]
         await call("POST", "/reference/vendor", json={"name": name, "meta": {
@@ -594,7 +602,8 @@ async def _fill(call, local: str, email_domain: str) -> dict:
                 body["employee_id"] = e["id"]
                 body["assigned_from"] = max(bought, e["_joined"], TODAY - timedelta(days=rng.randint(5, 900))).isoformat()
             else:
-                body["location"] = rng.choice(LOCATIONS[:-1])
+                at = rng.randrange(len(LOCATIONS))
+                body["location"] = " > ".join([LOCATIONS[at], *([rng.choice(PLACES_INSIDE[at])] if at in PLACES_INSIDE and rng.random() < 0.8 else [])])
             a = await call("POST", "/assets", json=body)
             a["_bought"] = bought
             assets.append(a)
@@ -654,9 +663,9 @@ async def _fill(call, local: str, email_domain: str) -> dict:
     old_spares = [x for x in assets if not x.get("employee_id") and (TODAY - x["_bought"]).days > 1300]
     retired = rng.sample(old_spares, min(14, len(old_spares)))
     for a in retired:
-        await call("POST", f"/assets/{a['id']}/retire", json={})
-        await call("PATCH", f"/assets/{a['id']}", json={"location": "Written Off", "notes": rng.choice(
-            ["Written off: beyond economical repair", "Written off: lost during the office move", "Written off: obsolete, parts sold for scrap"])})
+        reason, note = rng.choice(WRITE_OFFS)
+        await call("POST", f"/assets/{a['id']}/retire", json={
+            "write_off_reason": reason, "write_off_note": note, "written_off_on": (TODAY - timedelta(days=rng.randint(3, 300))).isoformat()})
     retired_ids = {a["id"] for a in retired}
 
     # ---- lending: loaners for open repairs, borrows of spare assets and small items

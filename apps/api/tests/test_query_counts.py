@@ -60,6 +60,9 @@ async def test_lists_and_bulk_jobs_do_not_query_per_row(client):
     await same("bulk assign", *both("POST", "/assets/bulk-assign", lambda ids: {
         "items": [{"asset_id": i, "employee_id": person} for i in ids], "effective_date": "2026-01-05"}))
     await same("bulk update", *both("POST", "/assets/bulk-update", lambda ids: {"ids": ids, "location": "HQ"}))
+    async def page(n):
+        return await cost("GET", "/assets", params={"page_size": n, "repairs_max": 5, "assignments_min": 1})
+    assert await page(2) == await page(14)
     await same("write off", *both("POST", "/assets/bulk-retire", lambda ids: {"ids": ids}))
 
     rt = (await client.post(f"{API}/record-types", headers=h, json={"name": "Counted Licences", "fields": [

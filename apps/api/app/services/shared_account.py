@@ -39,7 +39,7 @@ def _snapshot(a: SharedAccount) -> dict[str, Any]:
             "responsible": ", ".join(e.name for e in a.responsible) or None, "needs_license": a.needs_license, "notes": a.notes}
 
 
-async def _holders(db: AsyncSession, types: list[RecordType], only: set[str] | None = None) -> dict[int, tuple[str, str]]:
+async def live_holders(db: AsyncSession, types: list[RecordType], only: set[str] | None = None) -> dict[int, tuple[str, str]]:
     """{record id: (holder, email)} of the live records of these types, in one query.
     `only`: just the values (lower case) that matter."""
     kinds: dict[int, int] = {}
@@ -66,7 +66,7 @@ async def list_accounts(db: AsyncSession, allowed: list[int] | None, count: bool
         return [_row(a, None) for a in accounts]
     who = {_low(x): a.id for a in accounts for x in (a.email, a.name)}
     held: dict[int, int] = defaultdict(int)
-    for holder, email in (await _holders(db, await seats.tracked_types(db, allowed), set(who))).values():
+    for holder, email in (await live_holders(db, await seats.tracked_types(db, allowed), set(who))).values():
         for account_id in {who[_low(x)] for x in (holder, email) if _low(x) in who}:
             held[account_id] += 1
     return [_row(a, held[a.id]) for a in accounts]
@@ -148,7 +148,7 @@ async def update_account(db: AsyncSession, account_id: int, data: SharedAccountU
         from app.services.billing import in_workspace
         async with in_workspace(db, account.workspace_id):
             types = {rt.id: rt for rt in await seats.tracked_types(db)}
-            held = [i for i, (holder, _) in (await _holders(db, list(types.values()), old)).items() if _low(holder) in old]
+            held = [i for i, (holder, _) in (await live_holders(db, list(types.values()), old)).items() if _low(holder) in old]
             if held:
                 records = await seats._get_records(db, held)
                 await _write_holder(db, list(records.values()), types, await seats._names_in(db, types), account)
@@ -234,7 +234,7 @@ async def _typed(db: AsyncSession, allowed: list[int] | None) -> dict[tuple[str,
     people = (await db.execute(select(Employee.name, Employee.email))).all()
     known = {_low(x) for row in people for x in row if x} | {_low(n) for n in (await db.execute(select(SharedAccount.name))).scalars()}
     out: dict[tuple[str, str], list[tuple[int, str, str]]] = defaultdict(list)
-    for record_id, (holder, email) in (await _holders(db, await seats.tracked_types(db, allowed))).items():
+    for record_id, (holder, email) in (await live_holders(db, await seats.tracked_types(db, allowed))).items():
         if holder and holder != seats.UNASSIGNED and _low(holder) not in known and _low(email) not in known:
             out[_low(holder), _low(email)].append((record_id, holder, email))
     return out

@@ -8,7 +8,7 @@ import { toast } from '@/components/ui/toaster'
 import { useAuthStore } from '@/store/auth'
 
 /** Where each list is managed in Settings. */
-export const listSettingsPath = (kind: string) => (kind.startsWith('spec:') ? '/settings/spec-values' : '/settings/asset-lists')
+export const listSettingsPath = (kind: string) => (kind.startsWith('spec:') ? '/settings/spec-values' : `/settings/asset-lists?list=${kind}`)
 
 /** The items of one managed list (Settings > Lists or Spec values). */
 export function useList(kind: string): ReferenceItem[] {
@@ -40,17 +40,17 @@ export default function ListPicker({ kind, value, onChange, placeholder, noun, f
   const items = useList(kind)
   const what = noun ?? 'value'
   const options = useMemo(() => {
-    const list = (filter ? items.filter(filter) : items).map((i) => ({ value: i.name, label: i.name }))
+    const list = (filter ? items.filter(filter) : items).map((i) => ({ value: i.path, label: i.path }))
     return value && !list.some((o) => o.value === value) ? [{ value, label: value, sublabel: 'not in the list' }, ...list] : list
   }, [items, filter, value])
 
   const pick = async (v: string | null, custom?: boolean) => {
     if (!custom || !v) return onChange(v)
     try {
-      await core.reference.add(kind, v, newMeta)
+      const { path } = await core.reference.add(kind, v, newMeta)
       await qc.invalidateQueries({ queryKey: keys.reference })
-      toast.success(`“${v}” added to the list`)
-      onChange(v)
+      toast.success(`“${path}” added to the list`)
+      onChange(path)
     } catch (e) { toast.error(errorMessage(e)) }
   }
 

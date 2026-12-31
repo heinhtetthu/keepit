@@ -32,7 +32,7 @@ const ASSET_SORTS: SortDef[] = [
 function useAssetFilterFields() {
   const { data: ref } = useReference()
   return useMemo(() => {
-    const names = (k: 'asset_type' | 'brand' | 'location' | 'vendor') => (ref?.[k] ?? []).map((r) => r.name)
+    const names = (k: 'asset_type' | 'brand' | 'location' | 'vendor') => (ref?.[k] ?? []).map((r) => r.path)
     return [
       filterField('asset_type', 'Type', 'select', names('asset_type')),
       filterField('brand', 'Brand', 'select', names('brand')),

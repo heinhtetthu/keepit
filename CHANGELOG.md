@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.22.0 - 2026-12-31
+
+Find assets and people by their history, say why an asset was written off, and put locations and regions in layers.
+
+### Added
+* **Asset filters:** times assigned, repairs, maintenance checks and borrows, each with None, 1, 2, 3 or 5 or more, or your own range. The same numbers can be shown as columns and sorted.
+* **Employee filters:** times assigned the same asset type (for everyone who had more than one laptop, for example), asset types they had, times assigned, assets they have now, license seats and region, also as columns.
+* **Write-off reasons:** writing off an asset asks what happened (Broken, Lost, Stolen, Given away, Traded in, Sold, Recycled, Too old, or your own), the date and a note. The reason shows on the asset, in the list, in reports and as a filter. It can be changed later, and **Bring back into use** undoes the write-off.
+* **Layers for locations and regions:** Head Office > IT Cabinet > First drawer, India > Kolkata, as deep as you need. Filtering by a place includes everything inside it.
+
+### Changed
+* **Settings > Lists** is redesigned: one list at a time, with search, how many assets, employees or repairs use each value, adding inside a place, renaming by clicking, moving one or many, and pasting many lines at once.
+* Renaming or moving a location or region updates the assets and employees that use it.
+* Regions are picked in the employee form.
+* API: `reference` items have `parent_id` and `path`, with `/reference/{kind}/usage` and `/reference/{kind}/move`; retiring takes `write_off_reason`, `write_off_note` and `written_off_on`; `/employees/stats` gives the numbers behind the employee filters.
+
+### Fixed
+* Deleting a region failed with a server error.
+
+## 3.21.0 - 2026-12-31
+
+Mark a broken asset before it is sent for repair.
+
+### Added
+* **Repair Needed** condition: for an asset that is broken but not out for repair. Set it from the asset's menu (**Mark repair needed**, **Mark as working**) or in bulk edit. It cannot be lent, does not count as available, and has its own tab on the asset list. Logging a repair moves it to In Repair as before.
+
 ## 3.20.0 - 2026-12-31
 
 A shared account can have several responsible people.

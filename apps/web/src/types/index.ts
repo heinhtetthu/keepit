@@ -194,6 +194,7 @@ export interface Employee {
   name: string
   email: string | null
   business_units: string[]
+  regions?: string[]
   title: string | null
   department?: string | null
   country?: string | null

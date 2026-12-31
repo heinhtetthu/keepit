@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import has_permission, require_any_permission, require_permission
 from app.db.session import get_db
-from app.schemas.employee import EmployeeCreate, EmployeeUpdate, EmployeeResponse, EmployeeImportRequest, EmployeeImportResponse, EmployeeBulkUpdate, EmployeeBulkDelete, EmployeeBulkResponse
+from app.schemas.employee import EmployeeCreate, EmployeeUpdate, EmployeeResponse, EmployeeImportRequest, EmployeeImportResponse, EmployeeBulkUpdate, EmployeeBulkDelete, EmployeeBulkResponse, EmployeeStats
 from app.core.exceptions import ForbiddenException, NotFoundException
 from app.models.employee import Employee
 from app.schemas.assignment import Holding, ReleaseRequest
@@ -80,6 +80,15 @@ async def import_employees_file(
         except ValueError:
             raise HTTPException(status_code=422, detail="mapping must be valid JSON")
     return await employee_service.import_employee_file(db, file.filename, content, user.id, preview=preview, mapping=mapping_dict)
+
+
+@router.get("/stats")
+async def employee_stats(db: AsyncSession = Depends(get_db, scope="function"),
+                         user=Depends(require_any_permission("record.view", "employee.view"))) -> dict[int, EmployeeStats]:
+    """What each employee holds and has held, for the filters and columns of the employee list.
+    Only what this person may see; employees with nothing are left out."""
+    allowed = await access_service.allowed_type_ids(db, user) if has_permission(user, "record.view") else []
+    return await employee_service.employee_stats(db, has_permission(user, "asset.view"), allowed)
 
 
 @router.put("/{employee_id}", response_model=EmployeeResponse)
