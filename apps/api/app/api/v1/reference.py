@@ -170,7 +170,7 @@ async def _follow(db: AsyncSession, kind: str, old: str, new: str) -> None:
     elif kind == "region":
         hit = "(lower(v) = lower(:old) OR left(lower(v), length(:old) + 3) = lower(:old) || ' > ')"
         await db.execute(text(
-            f"UPDATE employees SET regions = (SELECT jsonb_agg(CASE WHEN {hit} THEN :new || substr(v, length(:old) + 1) ELSE v END ORDER BY n) "  # noqa: S608
+            f"UPDATE employees SET regions = (SELECT jsonb_agg(CASE WHEN {hit} THEN :new || substr(v, length(:old) + 1) ELSE v END ORDER BY n) "  # nosec B608 (constants only)
             "FROM jsonb_array_elements_text(regions) WITH ORDINALITY AS t(v, n)) "
             f"WHERE workspace_id = :ws AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(regions) AS t(v) WHERE {hit})")
             .bindparams(bindparam("old", type_=String), bindparam("new", type_=String)), {"old": old, "new": new, "ws": current_workspace_id(db)})

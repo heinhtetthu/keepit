@@ -1,0 +1,3 @@
+# Made-up values in the first tests, not real secrets.
+b6b72f3226ce98be49dcbc0b6b4488dec36cd115:apps/api/tests/conftest.py:generic-api-key:46
+b6b72f3226ce98be49dcbc0b6b4488dec36cd115:apps/api/tests/test_assets.py:generic-api-key:207

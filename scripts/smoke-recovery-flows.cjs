@@ -66,7 +66,10 @@ async function main() {
     await page.goto(base + '/audit-logs/trash')
     const row = page.getByRole('row').filter({ hasText: soon.name })
     await row.getByRole('button', { name: 'Actions', exact: true }).click()
+    // The row leaves the list at once (optimistic), so wait for the server's answer before reading the record again.
+    const restored = page.waitForResponse(r => r.url().endsWith(`/records/${soon.id}/restore`) && r.request().method() === 'POST')
     await page.getByRole('menuitem', { name: 'Restore', exact: true }).click()
+    assert((await restored).ok(), 'Restore from Trash was refused')
     await row.waitFor({ state: 'hidden' })
     assert.equal((await api('get', `/records/${soon.id}`)).id, soon.id)
     await page.goto(base + '/settings/security')
