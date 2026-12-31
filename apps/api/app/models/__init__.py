@@ -11,7 +11,7 @@ from app.models.record_type import RecordType, RecordField, RecordFieldOption
 from app.models.record import Record, RecordValue
 from app.models.renewal import RecordRenewal
 from app.models.employee import Employee
-from app.models.shared_account import SharedAccount
+from app.models.shared_account import SharedAccount, shared_account_responsible
 from app.models.assignment import RecordAssignment
 from app.models.business_unit import BusinessUnit
 from app.models.department import Department
@@ -35,7 +35,7 @@ __all__ = [
     "User", "Role", "Permission", "UserRecordTypeAccess", "user_roles", "role_permissions",
     "RecordType", "RecordField", "RecordFieldOption", 
     "Record", "RecordValue", "RecordRenewal",
-    "Employee", "SharedAccount", "RecordAssignment",
+    "Employee", "SharedAccount", "shared_account_responsible", "RecordAssignment",
     "BusinessUnit",
     "Department", "ExchangeRate", "UserNotification",
     "ReminderRule", "ReminderLog", "NotificationRecipient", "TelegramBot",

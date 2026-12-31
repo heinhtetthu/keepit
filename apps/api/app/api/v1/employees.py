@@ -159,8 +159,8 @@ async def offboard_employee(employee_id: int, data: OffboardRequest, db: AsyncSe
             db, employee_id, ReleaseRequest(effective_date=data.effective_date.isoformat(), reason=data.reason, deactivate=False),
             user.id, allowed)
         result["seats_released"] = released["released"]
-    result["shared_accounts_handed_over"] = (
-        await shared_account_service.hand_over_from(db, employee, data.hand_over_to, user.id) if data.hand_over_to else 0)
+    result["shared_accounts_handed_over"] = await shared_account_service.hand_over_from(
+        db, employee, data.hand_over_to, data.deactivate, user.id)
     if data.deactivate:
         employee.active = False
         employee.resignation_date = employee.resignation_date or data.effective_date

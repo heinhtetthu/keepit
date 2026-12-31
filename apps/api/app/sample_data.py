@@ -842,7 +842,7 @@ async def _fill(call, local: str, email_domain: str) -> dict:
             ("Reception", "reception", "no", "Front desk mailbox, opened from the receptionists' own accounts.")]):
         owner = active[i * 3 % len(active)]
         account = await call("POST", "/shared-accounts", json={
-            "name": name, "email": f"{local}@{email_domain}", "business_unit": owner["business_units"][0], "responsible_id": owner["id"],
+            "name": name, "email": f"{local}@{email_domain}", "business_unit": owner["business_units"][0], "responsible_ids": [owner["id"], *([active[i * 3 % len(active) + 1]["id"]] if i % 2 == 0 else [])],
             "needs_license": wants != "no", "notes": note})
         if wants == "has" and types.get("license"):
             bought = TODAY - timedelta(days=200 + i * 40)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.20.0 - 2026-12-31
+
+A shared account can have several responsible people.
+
+### Added
+* **Responsible people:** add as many employees as you need to a shared account. The people already set are kept. The list, filter and search cover all of them.
+* **Several accounts at once:** tick accounts, pick a person, then **Add** them to the people already responsible or **Replace all**.
+
+### Changed
+* **Offboarding** shows who else looks after each account. The person you choose takes the leaver's place and the others stay. If you choose nobody, the leaver is taken off the accounts others still look after.
+* **Nobody responsible** lists accounts where no one who still works here is responsible.
+* API: `responsible_ids` and `responsible` (a list) replace `responsible_id`, `responsible_name` and `responsible_active` on shared accounts; hand-over takes `responsible_ids` and `replace`.
+
 ## 3.19.0 - 2026-12-31
 
 Licenses can belong to shared accounts such as hr@ and finance@, not only to employees.

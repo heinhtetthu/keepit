@@ -4079,7 +4079,7 @@ export interface paths {
         put?: never;
         /**
          * Hand Over Shared Accounts
-         * @description Give several accounts another responsible person.
+         * @description Give several accounts other responsible people, or add some.
          */
         post: operations["hand_over_shared_accounts_api_v1_shared_accounts_hand_over_post"];
         delete?: never;
@@ -6292,8 +6292,14 @@ export interface components {
         HandOverRequest: {
             /** Ids */
             ids: number[];
-            /** Responsible Id */
-            responsible_id: number | null;
+            /**
+             * Replace
+             * @description False: add them to the people already responsible
+             * @default true
+             */
+            replace: boolean;
+            /** Responsible Ids */
+            responsible_ids: number[];
         };
         /** HistoryChange */
         HistoryChange: {
@@ -7660,6 +7666,18 @@ export interface components {
              */
             email: string;
         };
+        /** ResponsibleOut */
+        ResponsibleOut: {
+            /**
+             * Active
+             * @description False: this person has left
+             */
+            active: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** RestorePreview */
         RestorePreview: {
             /** Audit Id */
@@ -7849,10 +7867,11 @@ export interface components {
             /** Notes */
             notes?: string | null;
             /**
-             * Responsible Id
-             * @description The employee who looks after this account
+             * Responsible Ids
+             * @description The employees who look after this account
+             * @default []
              */
-            responsible_id?: number | null;
+            responsible_ids: number[];
         };
         /** SharedAccountOut */
         SharedAccountOut: {
@@ -7879,14 +7898,10 @@ export interface components {
             /** Notes */
             notes: string | null;
             /**
-             * Responsible Active
-             * @description False: that person has left, someone else should take over
+             * Responsible
+             * @description The employees who look after it
              */
-            responsible_active: boolean | null;
-            /** Responsible Id */
-            responsible_id: number | null;
-            /** Responsible Name */
-            responsible_name: string | null;
+            responsible: components["schemas"]["ResponsibleOut"][];
         };
         /** SharedAccountUpdate */
         SharedAccountUpdate: {
@@ -7900,8 +7915,11 @@ export interface components {
             needs_license?: boolean | null;
             /** Notes */
             notes?: string | null;
-            /** Responsible Id */
-            responsible_id?: number | null;
+            /**
+             * Responsible Ids
+             * @description Replaces the whole list
+             */
+            responsible_ids?: number[] | null;
         };
         /** SignupIn */
         SignupIn: {

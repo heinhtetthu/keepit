@@ -539,7 +539,7 @@ async def release_employee(db: AsyncSession, employee_id: int, data: ReleaseRequ
                       user_id=user_id, names=names[record.record_type_id])
         released.append(record.id)
     from app.services.shared_account import hand_over_from
-    handed = await hand_over_from(db, employee, data.hand_over_to, user_id) if data.hand_over_to else 0
+    handed = await hand_over_from(db, employee, data.hand_over_to, data.deactivate, user_id)
     if data.deactivate and employee.active:
         employee.active = False
     await log_audit(db, "employee.release", "employee", employee.id, employee.name, user_id=user_id,

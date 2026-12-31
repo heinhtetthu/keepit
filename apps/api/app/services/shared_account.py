@@ -4,6 +4,7 @@ Records name their holder, so everything here keeps that name, the Email field a
 "Who had it" entries in step with the account.
 """
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any
 
@@ -28,16 +29,14 @@ def _low(v: str | None) -> str:
 
 
 def _row(a: SharedAccount, licenses: int | None) -> dict[str, Any]:
-    who = a.responsible
     return {"id": a.id, "name": a.name, "email": a.email, "business_unit": a.business_unit,
-            "responsible_id": a.responsible_id, "responsible_name": who.name if who else None,
-            "responsible_active": who.active if who else None, "needs_license": a.needs_license,
+            "responsible": [{"id": e.id, "name": e.name, "active": e.active} for e in a.responsible], "needs_license": a.needs_license,
             "notes": a.notes, "licenses": licenses, "created_at": a.created_at}
 
 
 def _snapshot(a: SharedAccount) -> dict[str, Any]:
     return {"name": a.name, "email": a.email, "business_unit": a.business_unit,
-            "responsible": a.responsible.name if a.responsible else None, "needs_license": a.needs_license, "notes": a.notes}
+            "responsible": ", ".join(e.name for e in a.responsible) or None, "needs_license": a.needs_license, "notes": a.notes}
 
 
 async def _holders(db: AsyncSession, types: list[RecordType], only: set[str] | None = None) -> dict[int, tuple[str, str]]:
@@ -86,8 +85,7 @@ async def overview(db: AsyncSession, account_id: int, allowed: list[int] | None,
     return {"account": _row(account, len(held) if count else None), "seats": held}
 
 
-async def _check(db: AsyncSession, *, name: str | None = None, email: str | None = None,
-                 responsible_id: int | None = None, account_id: int | None = None) -> None:
+async def _check(db: AsyncSession, *, name: str | None = None, email: str | None = None, account_id: int | None = None) -> None:
     """Names and addresses are how licenses find their holder, so each belongs to one holder only."""
     if name is not None or email is not None:
         same = or_(*[func.lower(c) == _low(v) for c, v in ((SharedAccount.name, name), (SharedAccount.email, email)) if v])
@@ -99,13 +97,12 @@ async def _check(db: AsyncSession, *, name: str | None = None, email: str | None
         if person:
             raise ConflictException(f"'{person.name}' in Employees already uses this name or address. If it is not a person, "
                                     "delete it there first: its licenses keep the name and can then be linked here.")
-    if responsible_id is not None and await db.get(Employee, responsible_id) is None:
-        raise ValidationException("The responsible person is not in Employees")
 
 
 async def create(db: AsyncSession, data: SharedAccountIn, user_id: int) -> SharedAccount:
-    await _check(db, name=data.name, email=data.email, responsible_id=data.responsible_id)
-    account = SharedAccount(**{**data.model_dump(), "business_unit": (data.business_unit or "").strip() or None,
+    await _check(db, name=data.name, email=data.email)
+    account = SharedAccount(**{**data.model_dump(exclude={"responsible_ids"}), "responsible": await _people(db, data.responsible_ids),
+                               "business_unit": (data.business_unit or "").strip() or None,
                                "notes": (data.notes or "").strip() or None})
     db.add(account)
     await db.flush()
@@ -138,8 +135,9 @@ async def update_account(db: AsyncSession, account_id: int, data: SharedAccountU
     for k in ("name", "email", "needs_license"):
         if changes.get(k, "") is None:
             changes.pop(k)
-    await _check(db, name=changes.get("name"), email=changes.get("email"),
-                 responsible_id=changes.get("responsible_id"), account_id=account_id)
+    await _check(db, name=changes.get("name"), email=changes.get("email"), account_id=account_id)
+    if (ids := changes.pop("responsible_ids", None)) is not None:
+        account.responsible = await _people(db, ids, keep=account.responsible)
     for k, v in changes.items():
         setattr(account, k, ((v or "").strip() or None) if k in ("business_unit", "notes") else v)
     await db.flush()
@@ -171,37 +169,63 @@ async def delete_account(db: AsyncSession, account_id: int, user_id: int) -> Non
                     details=f"Deleted shared account {name}")
 
 
-# ---------------------------------------------------------------- responsible person
+# ---------------------------------------------------------------- responsible people
+async def _people(db: AsyncSession, ids: list[int], keep: Iterable[Employee] = ()) -> list[Employee]:
+    """The employees with these ids. Only somebody already responsible may have left."""
+    people = list((await db.execute(select(Employee).where(Employee.id.in_(ids)))).scalars()) if ids else []
+    if len(people) != len(set(ids)):
+        raise ValidationException("A responsible person is not in Employees")
+    kept = {e.id for e in keep}
+    if gone := [e.name for e in people if not e.active and e.id not in kept]:
+        raise ValidationException(f"{', '.join(gone)} no longer works here. Pick active employees to look after shared accounts.")
+    return people
+
+
+async def _looked_after(db: AsyncSession, employee_id: int) -> list[SharedAccount]:
+    return list((await db.execute(select(SharedAccount).where(SharedAccount.responsible.any(Employee.id == employee_id))
+                                  .order_by(func.lower(SharedAccount.name)))).scalars())
+
+
 async def looked_after_by(db: AsyncSession, employee_id: int) -> list[dict[str, Any]]:
-    rows = (await db.execute(select(SharedAccount).where(SharedAccount.responsible_id == employee_id)
-                             .order_by(func.lower(SharedAccount.name)))).scalars()
-    return [{"id": a.id, "name": a.name, "email": a.email} for a in rows]
+    """`others`: the active people who also look after it."""
+    return [{"id": a.id, "name": a.name, "email": a.email, "others": [e.name for e in a.responsible if e.active and e.id != employee_id]}
+            for a in await _looked_after(db, employee_id)]
 
 
-async def hand_over(db: AsyncSession, accounts: list[SharedAccount], to_id: int | None, user_id: int | None) -> int:
-    to = await db.get(Employee, to_id) if to_id is not None else None
-    if to_id is not None and (to is None or not to.active):
-        raise ValidationException("Pick an active employee to take over the shared accounts")
+async def hand_over_from(db: AsyncSession, employee: Employee, to_id: int | None, leaving: bool, user_id: int | None) -> int:
+    """Offboarding: someone else takes this person's place. Without anyone, they are only taken off
+    the accounts others still look after; the rest keep their name, so it shows that someone is missing."""
+    if to_id == employee.id:
+        raise ValidationException("Pick someone other than the person who is leaving")
+    if to_id is None and not leaving:
+        return 0
+    to = (await _people(db, [to_id]))[0] if to_id is not None else None
+    done = []
+    for a in await _looked_after(db, employee.id):
+        others = [e for e in a.responsible if e.id != employee.id]
+        if to is None and not any(e.active for e in others):
+            continue
+        a.responsible = others + ([to] if to and to not in others else [])
+        done.append(a.name)
+    if done:
+        await db.flush()
+        await log_audit(db, "shared_account.hand_over", "shared_account", None, None, user_id=user_id,
+                        details=f"{', '.join(done)[:900]}: {employee.name} replaced by {to.name}" if to
+                        else f"{', '.join(done)[:900]}: {employee.name} removed, others still look after them")
+    return len(done) if to else 0
+
+
+async def hand_over_many(db: AsyncSession, ids: list[int], to_ids: list[int], replace: bool, user_id: int) -> int:
+    """Set or add the people responsible for several accounts."""
+    people = await _people(db, to_ids)
+    accounts = list((await db.execute(select(SharedAccount).where(SharedAccount.id.in_(ids)))).scalars())
     for a in accounts:
-        a.responsible_id = to_id
+        a.responsible = people if replace else [*a.responsible, *(e for e in people if e not in a.responsible)]
     if accounts:
         await db.flush()
         await log_audit(db, "shared_account.hand_over", "shared_account", None, None, user_id=user_id,
-                        details=f"{', '.join(a.name for a in accounts)[:900]} now looked after by {to.name if to else 'nobody'}")
+                        details=f"{', '.join(a.name for a in accounts)[:900]} now {'' if replace else 'also '}looked after by {', '.join(e.name for e in people)}")
     return len(accounts)
-
-
-async def hand_over_from(db: AsyncSession, employee: Employee, to_id: int, user_id: int | None) -> int:
-    """Offboarding: everything this person looks after goes to someone else."""
-    if to_id == employee.id:
-        raise ValidationException("Pick someone other than the person who is leaving")
-    accounts = list((await db.execute(select(SharedAccount).where(SharedAccount.responsible_id == employee.id))).scalars())
-    return await hand_over(db, accounts, to_id, user_id)
-
-
-async def hand_over_many(db: AsyncSession, ids: list[int], to_id: int | None, user_id: int) -> int:
-    accounts = list((await db.execute(select(SharedAccount).where(SharedAccount.id.in_(ids)))).scalars())
-    return await hand_over(db, accounts, to_id, user_id)
 
 
 # ---------------------------------------------------------------- typed holders

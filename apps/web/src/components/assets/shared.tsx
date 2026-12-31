@@ -1,5 +1,6 @@
 import { useActiveTabInView } from '@/components/data-table/Toolbar'
 import { ReactNode, useState } from 'react'
+import { X } from 'lucide-react'
 import { useEmployees, errorMessage } from '@workspace/core'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,36 @@ export function EmployeePicker({ value, onChange, includeInactive, placeholder =
         keywords: `${e.email ?? ''} ${(e.business_units ?? []).join(' ')}`,
       }))}
     />
+  )
+}
+
+/** Several employees: the picker adds one, the chips below take one off. Somebody who left stays until removed. */
+export function EmployeesPicker({ value, onChange, placeholder = 'Add an employee…' }: { value: number[]; onChange: (ids: number[]) => void; placeholder?: string }) {
+  const { data = [] } = useEmployees(true)
+  const remove = (id: number) => onChange(value.filter((x) => x !== id))
+  const chosen = value.map((id) => data.find((e) => e.id === id)).filter((e) => !!e)
+  return (
+    <div className="space-y-2">
+      <Combobox value={null} onChange={(v) => { if (v) onChange([...value, Number(v)]) }}
+        placeholder={value.length ? 'Add another…' : placeholder} searchPlaceholder="Search by name, email or unit…"
+        options={data.filter((e) => e.active && !value.includes(e.id)).map((e) => ({
+          value: String(e.id), label: e.name, sublabel: [e.title, (e.business_units ?? []).join(', ')].filter(Boolean).join(' · ') || undefined,
+          keywords: `${e.email ?? ''} ${(e.business_units ?? []).join(' ')}`,
+        }))} />
+      {chosen.length > 0 && (
+        // No <button> here: a surrounding <label> clicks the first one inside it, which removed
+        // the first person whenever the picker was used.
+        <div className="flex flex-wrap gap-1.5" onClick={(ev) => ev.preventDefault()}>
+          {chosen.map((e) => (
+            <span key={e.id} className="inline-flex max-w-full animate-pop-in items-center gap-1 rounded-md bg-primary-soft py-0.5 pl-2 pr-1 text-xs font-medium text-primary">
+              <span className="truncate">{e.name}{!e.active && ' (left)'}</span>
+              <span role="button" tabIndex={0} aria-label={`Remove ${e.name}`} className="cursor-pointer rounded p-0.5 hover:bg-primary/15" onClick={() => remove(e.id)}
+                onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); remove(e.id) } }}><X className="h-3 w-3" /></span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

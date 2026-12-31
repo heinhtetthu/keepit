@@ -5289,21 +5289,25 @@
       "title": "Ids",
       "type": "array"
      },
-     "responsible_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Responsible Id"
+     "replace": {
+      "default": true,
+      "description": "False: add them to the people already responsible",
+      "title": "Replace",
+      "type": "boolean"
+     },
+     "responsible_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Responsible Ids",
+      "type": "array"
      }
     },
     "required": [
      "ids",
-     "responsible_id"
+     "responsible_ids"
     ],
     "title": "HandOverRequest",
     "type": "object"
@@ -9492,6 +9496,30 @@
     "title": "ResetRequest",
     "type": "object"
    },
+   "ResponsibleOut": {
+    "properties": {
+     "active": {
+      "description": "False: this person has left",
+      "title": "Active",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "active"
+    ],
+    "title": "ResponsibleOut",
+    "type": "object"
+   },
    "RestorePreview": {
     "properties": {
      "audit_id": {
@@ -10159,17 +10187,15 @@
       ],
       "title": "Notes"
      },
-     "responsible_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "The employee who looks after this account",
-      "title": "Responsible Id"
+     "responsible_ids": {
+      "default": [],
+      "description": "The employees who look after this account",
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 50,
+      "title": "Responsible Ids",
+      "type": "array"
      }
     },
     "required": [
@@ -10236,39 +10262,13 @@
       ],
       "title": "Notes"
      },
-     "responsible_active": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "False: that person has left, someone else should take over",
-      "title": "Responsible Active"
-     },
-     "responsible_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Responsible Id"
-     },
-     "responsible_name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Responsible Name"
+     "responsible": {
+      "description": "The employees who look after it",
+      "items": {
+       "$ref": "#/components/schemas/ResponsibleOut"
+      },
+      "title": "Responsible",
+      "type": "array"
      }
     },
     "required": [
@@ -10276,9 +10276,7 @@
      "name",
      "email",
      "business_unit",
-     "responsible_id",
-     "responsible_name",
-     "responsible_active",
+     "responsible",
      "needs_license",
      "notes",
      "licenses",
@@ -10348,16 +10346,21 @@
       ],
       "title": "Notes"
      },
-     "responsible_id": {
+     "responsible_ids": {
       "anyOf": [
        {
-        "type": "integer"
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 50,
+        "type": "array"
        },
        {
         "type": "null"
        }
       ],
-      "title": "Responsible Id"
+      "description": "Replaces the whole list",
+      "title": "Responsible Ids"
      }
     },
     "title": "SharedAccountUpdate",
@@ -11831,7 +11834,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.19.0"
+  "version": "3.20.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -26855,7 +26858,7 @@
   },
   "/api/v1/shared-accounts/hand-over": {
    "post": {
-    "description": "Give several accounts another responsible person.",
+    "description": "Give several accounts other responsible people, or add some.",
     "operationId": "hand_over_shared_accounts_api_v1_shared_accounts_hand_over_post",
     "requestBody": {
      "content": {

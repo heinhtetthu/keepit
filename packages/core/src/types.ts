@@ -55,7 +55,7 @@ export interface EmployeeOverview {
   seats: Seat[]
   documents: Document[]
   /** Shared accounts (hr@, finance@) this person is responsible for. */
-  shared_accounts: { id: number; name: string; email: string }[]
+  shared_accounts: { id: number; name: string; email: string; /** Active people who also look after it. */ others: string[] }[]
 }
 export interface OffboardResult { assets_returned: number; borrows_closed: number; seats_released: number; shared_accounts_handed_over: number; deactivated: boolean }
 

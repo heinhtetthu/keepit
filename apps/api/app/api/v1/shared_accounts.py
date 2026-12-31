@@ -33,8 +33,8 @@ async def create_shared_account(data: SharedAccountIn, db: AsyncSession = Depend
 
 @router.post("/hand-over")
 async def hand_over_shared_accounts(data: HandOverRequest, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(MANAGE)) -> dict[str, int]:
-    """Give several accounts another responsible person."""
-    return {"updated": await service.hand_over_many(db, data.ids, data.responsible_id, user.id)}
+    """Give several accounts other responsible people, or add some."""
+    return {"updated": await service.hand_over_many(db, data.ids, data.responsible_ids, data.replace, user.id)}
 
 
 @router.get("/typed-holders", response_model=list[TypedHolder])

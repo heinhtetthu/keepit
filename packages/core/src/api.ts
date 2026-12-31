@@ -85,7 +85,7 @@ export function createApi(t: Transport) {
       create: (body: T.SharedAccountInput) => post<T.SharedAccount>('/shared-accounts', body),
       update: (id: number, body: T.SharedAccountUpdate) => put<T.SharedAccount>(`/shared-accounts/${id}`, body),
       remove: (id: number) => del(`/shared-accounts/${id}`),
-      handOver: (ids: number[], responsible_id: number | null) => post<{ updated: number }>('/shared-accounts/hand-over', { ids, responsible_id }),
+      handOver: (ids: number[], responsible_ids: number[], replace: boolean) => post<{ updated: number }>('/shared-accounts/hand-over', { ids, responsible_ids, replace }),
       typedHolders: () => get<T.TypedHolder[]>('/shared-accounts/typed-holders'),
       convert: (items: T.ConvertItem[]) => post<T.ConvertResult>('/shared-accounts/convert', { items }),
       freeLicenses: () => get<T.Seat[]>('/shared-accounts/free-licenses'),

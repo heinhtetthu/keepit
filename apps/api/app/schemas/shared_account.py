@@ -22,7 +22,7 @@ class SharedAccountIn(BaseModel):
     name: str = Field(max_length=200)
     email: str = Field(max_length=255)
     business_unit: str | None = Field(default=None, max_length=100)
-    responsible_id: int | None = Field(default=None, description="The employee who looks after this account")
+    responsible_ids: list[int] = Field(default=[], max_length=50, description="The employees who look after this account")
     needs_license: bool = Field(default=False, description="This account must hold a license of its own")
     notes: str | None = Field(default=None, max_length=2000)
 
@@ -34,7 +34,7 @@ class SharedAccountUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     email: str | None = Field(default=None, max_length=255)
     business_unit: str | None = Field(default=None, max_length=100)
-    responsible_id: int | None = None
+    responsible_ids: list[int] | None = Field(default=None, max_length=50, description="Replaces the whole list")
     needs_license: bool | None = None
     notes: str | None = Field(default=None, max_length=2000)
 
@@ -42,14 +42,18 @@ class SharedAccountUpdate(BaseModel):
     _check_email = field_validator("email")(_email)
 
 
+class ResponsibleOut(BaseModel):
+    id: int
+    name: str
+    active: bool = Field(description="False: this person has left")
+
+
 class SharedAccountOut(BaseModel):
     id: int
     name: str
     email: str
     business_unit: str | None
-    responsible_id: int | None
-    responsible_name: str | None
-    responsible_active: bool | None = Field(description="False: that person has left, someone else should take over")
+    responsible: list[ResponsibleOut] = Field(description="The employees who look after it")
     needs_license: bool
     notes: str | None
     licenses: int | None = Field(description="Licenses it holds now, in the record types you can see")
@@ -98,4 +102,5 @@ class ConvertResult(BaseModel):
 
 class HandOverRequest(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=1000)
-    responsible_id: int | None
+    responsible_ids: list[int] = Field(min_length=1, max_length=50)
+    replace: bool = Field(default=True, description="False: add them to the people already responsible")

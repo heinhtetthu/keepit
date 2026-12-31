@@ -37,7 +37,8 @@ export default function OffboardDialog({ employee, onClose }: { employee: Employ
   })
 
   const { data: accounts = [] } = useSharedAccounts()
-  const mine = accounts.filter((a) => a.responsible_id === employee.id)
+  const mine = accounts.filter((a) => a.responsible.some((p) => p.id === employee.id))
+    .map((a) => ({ ...a, others: a.responsible.filter((p) => p.active && p.id !== employee.id).map((p) => p.name) }))
 
   const release = useMutation({
     mutationFn: async () => (await api.post(`/employees/${employee.id}/release`, { effective_date: date, reason: 'Resignation', deactivate, hand_over_to: successor })).data,

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AtSign, KeyRound, Pencil, Plus, Trash2, Wand2 } from 'lucide-react'
-import { dropFrom, errorMessage, optimistic, patchRows, useApi, useSharedAccounts, type ConvertItem, type SharedAccount, type TypedHolder } from '@workspace/core'
+import { dropFrom, errorMessage, optimistic, patchRows, useApi, useEmployees, useSharedAccounts, type ConvertItem, type SharedAccount, type TypedHolder } from '@workspace/core'
 import api from '@/lib/api'
 import Modal from '@/components/ui/modal'
 import Combobox from '@/components/ui/combobox'
@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toaster'
 import SearchableSelect from '@/components/SearchableSelect'
 import { Switch } from '@/components/DynamicTable'
-import { EmployeePicker, Field, useConfirm } from '@/components/assets/shared'
+import { EmployeePicker, EmployeesPicker, Field, useConfirm } from '@/components/assets/shared'
 import { Pill } from '@/components/assets/LogKit'
 import {
   DataTable, EmptyRows, TableTabs, TableToolbar, TitleCell, clientRows, filterField, useTableState, type Column, type SortDef,
@@ -39,12 +39,21 @@ export function LicenseState({ account: a }: { account: SharedAccount }) {
   return <span className="text-gray-500">{a.needs_license ? 'Needed' : 'Not needed'}</span>
 }
 
-export function Responsible({ account: a }: { account: SharedAccount }) {
-  if (!a.responsible_id) return <span className="text-gray-400">Nobody yet</span>
+/** Everyone who looks after it. `max`: the first few, with the rest as "+2" (hover shows them). */
+export function Responsible({ account: a, max }: { account: SharedAccount; max?: number }) {
+  if (!a.responsible.length) return <span className="text-gray-400">Nobody yet</span>
+  // One extra name is shown instead of "+1".
+  const shown = max && a.responsible.length > max + 1 ? a.responsible.slice(0, max) : a.responsible
+  const rest = a.responsible.slice(shown.length)
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
-      <Link to={`/employees/${a.responsible_id}`} className="truncate hover:text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{a.responsible_name}</Link>
-      {a.responsible_active === false && <Badge variant="warning">Left</Badge>}
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+      {shown.map((p, i) => (
+        <span key={p.id} className="inline-flex min-w-0 items-center gap-1.5">
+          <span className="truncate"><Link to={`/employees/${p.id}`} className="hover:text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{p.name}</Link>{p.active && i < shown.length - 1 && ','}</span>
+          {!p.active && <Badge variant="warning">Left</Badge>}
+        </span>
+      ))}
+      {rest.length > 0 && <span className="text-xs text-gray-500" title={rest.map((p) => p.name).join(', ')}>+{rest.length}</span>}
     </span>
   )
 }
@@ -55,14 +64,17 @@ const COLUMNS: Column<SharedAccount>[] = [
   ) },
   { id: 'email', label: 'Email', sort: 'email', render: (a) => <a href={`mailto:${a.email}`} className="hover:text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{a.email}</a> },
   { id: 'license', label: 'License', sort: 'licenses', render: (a) => <LicenseState account={a} /> },
-  { id: 'responsible', label: 'Responsible', sort: 'responsible_name', render: (a) => <Responsible account={a} /> },
+  { id: 'responsible', label: 'Responsible', sort: 'responsible', render: (a) => <Responsible account={a} max={1} /> },
   { id: 'business_unit', label: 'Business unit', sort: 'business_unit', render: (a) => a.business_unit || <span className="text-gray-400">-</span> },
   { id: 'notes', label: 'Notes', render: (a) => a.notes ? <span className="block max-w-xs truncate" title={a.notes}>{a.notes}</span> : <span className="text-gray-400">-</span> },
 ]
-const SORTS: SortDef[] = [{ id: 'name', label: 'Name' }, { id: 'email', label: 'Email' }, { id: 'licenses', label: 'Licenses' }, { id: 'responsible_name', label: 'Responsible' },
+const SORTS: SortDef[] = [{ id: 'name', label: 'Name' }, { id: 'email', label: 'Email' }, { id: 'licenses', label: 'Licenses' }, { id: 'responsible', label: 'Responsible' },
   { id: 'business_unit', label: 'Business unit' }, { id: 'created_at', label: 'Recently added', kind: 'date' }]
 const needs = (a: SharedAccount) => a.needs_license && a.licenses === 0
-const orphan = (a: SharedAccount) => !a.responsible_id || a.responsible_active === false
+const orphan = (a: SharedAccount) => !a.responsible.some((p) => p.active)
+const names = (a: SharedAccount) => a.responsible.map((p) => p.name)
+
+interface Hand { ids: number[]; to: SharedAccount['responsible'][number]; replace: boolean }
 
 export default function SharedAccountsTable() {
   const navigate = useNavigate()
@@ -80,23 +92,30 @@ export default function SharedAccountsTable() {
   const [converting, setConverting] = useState(false)
   const [selected, setSelected] = useState<number[]>([])
   const [owner, setOwner] = useState<number | null>(null)
+  const { data: people = [] } = useEmployees()
 
   const { data, isLoading, isFetching, error } = useSharedAccounts()
   const { data: typed = [] } = useQuery({ queryKey: ['typed-holders'], queryFn: core.sharedAccounts.typedHolders, enabled: canConvert })
   const all = useMemo(() => data ?? [], [data])
   const fields = useMemo(() => [
     filterField('business_unit', 'Business unit', 'business_unit'),
-    filterField('responsible_name', 'Responsible', 'select', [...new Set(all.map((a) => a.responsible_name).filter((x): x is string => !!x))].sort()),
+    filterField('responsible', 'Responsible', 'select', [...new Set(all.flatMap(names))].sort()),
   ], [all])
   const inTab = useMemo(() => all.filter((a) => (t.tab === 'needs' ? needs(a) : t.tab === 'orphan' ? orphan(a) : true)), [all, t.tab])
-  const view = clientRows(inTab, t, fields, (a, slug) => (a as unknown as Record<string, unknown>)[slug] ?? null, (a) => [a.name, a.email, a.business_unit, a.responsible_name, a.notes].filter(Boolean).join(' '))
+  const view = clientRows(inTab, t, fields, (a, slug) => (slug === 'responsible' ? names(a) : (a as unknown as Record<string, unknown>)[slug] ?? null), (a) => [a.name, a.email, a.business_unit, ...names(a), a.notes].filter(Boolean).join(' '))
 
   const remove = useMutation({ mutationFn: (id: number) => core.sharedAccounts.remove(id), ...optimistic<number>(qc, dropFrom((id) => id, 'shared-accounts')), onSuccess: refresh })
   const hand = useMutation({
-    mutationFn: ({ ids, to }: { ids: number[]; to: number }) => core.sharedAccounts.handOver(ids, to),
-    ...optimistic<{ ids: number[]; to: number }>(qc, [{ key: ['shared-accounts'], update: (old, { ids, to }) => patchRows(old, ids, (a) => ({ ...a, responsible_id: to })) }], (e) => toast.error(errorMessage(e))),
-    onSuccess: (d) => { refresh(); setSelected([]); setOwner(null); toast.success(`${plural(d.updated, 'account')} handed over`) },
+    mutationFn: ({ ids, to, replace }: Hand) => core.sharedAccounts.handOver(ids, [to.id], replace),
+    ...optimistic<Hand>(qc, [{ key: ['shared-accounts'], update: (old, { ids, to, replace }) => patchRows(old, ids, (a: SharedAccount) => (
+      { ...a, responsible: replace ? [to] : [...a.responsible.filter((p) => p.id !== to.id), to] })) }], (e) => toast.error(errorMessage(e))),
+    onSuccess: (d, { to, replace }) => { refresh(); setSelected([]); setOwner(null); toast.success(`${to.name} ${replace ? 'now looks after' : 'added to'} ${plural(d.updated, 'account')}`) },
   })
+
+  const give = (replace: boolean) => {
+    const to = people.find((p) => p.id === owner)
+    if (to) hand.mutate({ ids: selected, to: { id: to.id, name: to.name, active: true }, replace })
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -131,8 +150,9 @@ export default function SharedAccountsTable() {
       {selected.length > 0 && canManage && (
         <div className="fixed bottom-20 left-1/2 z-[80] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-sheet-up flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur lg:bottom-4">
           <span className="mr-1 text-sm font-semibold">{selected.length} selected</span>
-          <div className="w-56"><EmployeePicker value={owner} onChange={setOwner} placeholder="New responsible person…" /></div>
-          <Button size="sm" disabled={!owner || hand.isPending} loading={hand.isPending} onClick={() => hand.mutate({ ids: selected, to: owner! })}>Hand over</Button>
+          <div className="w-56"><EmployeePicker value={owner} onChange={setOwner} placeholder="Responsible person…" /></div>
+          <Button size="sm" disabled={!owner || hand.isPending} title="Keep the people already responsible and add this one" onClick={() => give(false)}>Add</Button>
+          <Button size="sm" variant="outline" disabled={!owner || hand.isPending} title="Make this the only responsible person" onClick={() => give(true)}>Replace all</Button>
           <Button variant="ghost" size="sm" className="text-gray-500" onClick={() => setSelected([])}>Clear</Button>
         </div>
       )}
@@ -158,7 +178,7 @@ export function SharedAccountForm({ account, onClose }: { account?: SharedAccoun
   const refresh = useRefreshHolders()
   const units = useUnits()
   const [f, setF] = useState({
-    name: account?.name ?? '', email: account?.email ?? '', business_unit: account?.business_unit ?? '', responsible_id: account?.responsible_id ?? null as number | null,
+    name: account?.name ?? '', email: account?.email ?? '', business_unit: account?.business_unit ?? '', responsible_ids: account?.responsible.map((p) => p.id) ?? [] as number[],
     needs_license: account?.needs_license ?? false, notes: account?.notes ?? '',
   })
   const [error, setError] = useState('')
@@ -180,7 +200,7 @@ export function SharedAccountForm({ account, onClose }: { account?: SharedAccoun
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
         <Field label="Name" required><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. HR" autoComplete="off" /></Field>
         <Field label="Email address" required><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="hr@company.com" autoComplete="off" /></Field>
-        <Field label="Responsible person" hint="Who looks after it. Offboarding them asks who takes over."><EmployeePicker value={f.responsible_id} onChange={(v) => setF({ ...f, responsible_id: v })} placeholder="Choose an employee…" /></Field>
+        <Field label="Responsible people" hint="Who looks after it. Add as many as you need."><EmployeesPicker value={f.responsible_ids} onChange={(v) => setF({ ...f, responsible_ids: v })} /></Field>
         <Field label="Business unit" hint="Its licenses are charged here"><SearchableSelect options={units} value={f.business_unit} onChange={(v) => setF({ ...f, business_unit: v as string })} placeholder="Choose a business unit…" /></Field>
         <div className="flex items-center gap-3 rounded-lg border px-3 py-2.5 sm:col-span-2">
           <div className="min-w-0 flex-1"><p className="text-sm font-medium text-gray-900">Needs its own license</p><p className="text-xs text-gray-500">Leave off for a shared mailbox that works without one. When on, it is listed under Needs a license until it has one.</p></div>
@@ -236,7 +256,7 @@ function ConvertTyped({ typed, onClose }: { typed: TypedHolder[]; onClose: () =>
   const [rows] = useState(typed)
   const [drafts, setDrafts] = useState<Draft[]>(() => typed.map((t) => ({ on: !!t.account_id, name: nameFrom(t), email: t.email ?? '', needs_license: true })))
   const [unit, setUnit] = useState('')
-  const [owner, setOwner] = useState<number | null>(null)
+  const [owners, setOwners] = useState<number[]>([])
   const [error, setError] = useState('')
   const set = (i: number, patch: Partial<Draft>) => setDrafts((d) => d.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   const picked = drafts.filter((d) => d.on).length
@@ -246,7 +266,7 @@ function ConvertTyped({ typed, onClose }: { typed: TypedHolder[]; onClose: () =>
       const d = drafts[i]
       if (!d.on) return []
       return [{ holder: t.holder, holder_email: t.email, account_id: t.account_id,
-        account: t.account_id ? null : { name: d.name.trim(), email: d.email.trim(), needs_license: d.needs_license, business_unit: unit || null, responsible_id: owner } }]
+        account: t.account_id ? null : { name: d.name.trim(), email: d.email.trim(), needs_license: d.needs_license, business_unit: unit || null, responsible_ids: owners } }]
     })),
     onSuccess: (r) => { refresh(); toast.success(`${plural(r.linked, 'license')} linked to shared accounts`); onClose() },
     onError: (e) => setError(errorMessage(e)),
@@ -281,7 +301,7 @@ function ConvertTyped({ typed, onClose }: { typed: TypedHolder[]; onClose: () =>
         </ul>
         {fresh && (
           <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
-            <Field label="Responsible person" hint="For all new accounts above; change it later per account"><EmployeePicker value={owner} onChange={setOwner} placeholder="Choose an employee…" /></Field>
+            <Field label="Responsible people" hint="For all new accounts above; change it later per account"><EmployeesPicker value={owners} onChange={setOwners} /></Field>
             <Field label="Business unit" hint="Also filled in on licenses that have none"><SearchableSelect options={units} value={unit} onChange={(v) => setUnit(v as string)} placeholder="Choose a business unit…" /></Field>
           </div>
         )}

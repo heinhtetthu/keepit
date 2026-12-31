@@ -86,6 +86,6 @@ async def test_lists_and_bulk_jobs_do_not_query_per_row(client):
 
     before = await cost("GET", "/shared-accounts")
     for i in range(12):
-        r = await client.post(f"{API}/shared-accounts", headers=h, json={"name": f"Shared {i}", "email": f"shared{i}@example.com", "responsible_id": person})
+        r = await client.post(f"{API}/shared-accounts", headers=h, json={"name": f"Shared {i}", "email": f"shared{i}@example.com", "responsible_ids": [person]})
         assert r.status_code == 201, r.text
     assert await cost("GET", "/shared-accounts") <= before + 3

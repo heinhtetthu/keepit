@@ -22,8 +22,8 @@ async def _record(client, h, rid):
 async def test_holds_licenses_like_a_person_but_is_no_employee(client):
     h = await _headers(client)
     rt_id, f, emps, ids = await _setup(client, h)
-    hr = await _account(client, h, business_unit="Javelin", responsible_id=emps["Bob"], needs_license=True)
-    assert hr["licenses"] == 0 and hr["needs_license"] and hr["responsible_name"] == "Bob"
+    hr = await _account(client, h, business_unit="Javelin", responsible_ids=[emps["Bob"]], needs_license=True)
+    assert hr["licenses"] == 0 and hr["needs_license"] and [p["name"] for p in hr["responsible"]] == ["Bob"]
     assert "HR" not in [e["name"] for e in (await client.get(f"{API}/employees", headers=h)).json()]
 
     r = await client.post(f"{API}/records/{ids['Alice']}/assignments", json={"shared_account_id": hr["id"], "effective_date": TODAY}, headers=h)
@@ -128,7 +128,7 @@ async def test_typed_holder_is_matched_to_an_account_by_address(client):
 async def test_bulk_add_and_offboarding_hand_over(client):
     h = await _headers(client)
     rt_id, f, emps, _ = await _setup(client, h)
-    hr = await _account(client, h, responsible_id=emps["Alice"])
+    hr = await _account(client, h, responsible_ids=[emps["Alice"]])
     await client.put(f"{API}/record-types/{rt_id}", json={"bulk_add": True}, headers=h)
     r = await client.post(f"{API}/records/by-type/{rt_id}/bulk", json={
         "values": [{"field_id": f["Product Name"], "value": "Std"}], "rows": [{"shared_account_id": hr["id"]}]}, headers=h)
@@ -145,8 +145,53 @@ async def test_bulk_add_and_offboarding_hand_over(client):
     r = await client.post(f"{API}/employees/{emps['Alice']}/offboard", json={"effective_date": TODAY, "hand_over_to": emps["Bob"]}, headers=h)
     assert r.status_code == 200 and r.json()["shared_accounts_handed_over"] == 1, r.text
     account = (await client.get(f"{API}/shared-accounts/{hr['id']}", headers=h)).json()["account"]
-    assert account["responsible_name"] == "Bob" and account["licenses"] == 1  # offboarding Alice left HR's license alone
+    assert [p["name"] for p in account["responsible"]] == ["Bob"] and account["licenses"] == 1  # offboarding Alice left HR's license alone
     # Leaving without a hand-over is visible on the account.
     await client.post(f"{API}/employees/{emps['Bob']}/offboard", json={"effective_date": date.today().isoformat()}, headers=h)
     [account] = (await client.get(f"{API}/shared-accounts", headers=h)).json()
-    assert account["responsible_name"] == "Bob" and account["responsible_active"] is False
+    assert [(p["name"], p["active"]) for p in account["responsible"]] == [("Bob", False)]
+
+
+async def test_several_people_look_after_one_account(client):
+    h = await _headers(client)
+    _, _, emps, _ = await _setup(client, h)
+    carol = (await client.post(f"{API}/employees", json={"name": "Carol"}, headers=h)).json()["id"]
+
+    async def who(account_id):
+        account = (await client.get(f"{API}/shared-accounts/{account_id}", headers=h)).json()["account"]
+        return [p["name"] for p in account["responsible"]]
+
+    hr = await _account(client, h, responsible_ids=[emps["Bob"], emps["Alice"]])
+    sales = await _account(client, h, "Sales", "sales@example.com", responsible_ids=[emps["Alice"]])
+    assert await who(hr["id"]) == ["Alice", "Bob"]
+    overview = (await client.get(f"{API}/employees/{emps['Alice']}", headers=h)).json()
+    assert [(a["name"], a["others"]) for a in overview["shared_accounts"]] == [("HR", ["Bob"]), ("Sales", [])]
+
+    # An edit that leaves the people out keeps them; a list replaces them.
+    await client.put(f"{API}/shared-accounts/{hr['id']}", json={"notes": "x"}, headers=h)
+    assert await who(hr["id"]) == ["Alice", "Bob"]
+    await client.put(f"{API}/shared-accounts/{sales['id']}", json={"responsible_ids": []}, headers=h)
+    assert await who(sales["id"]) == []
+    assert (await client.put(f"{API}/shared-accounts/{hr['id']}", json={"responsible_ids": [999999]}, headers=h)).status_code == 400
+
+    # Several accounts at once: add, or replace.
+    ids = [hr["id"], sales["id"]]
+    r = await client.post(f"{API}/shared-accounts/hand-over", json={"ids": ids, "responsible_ids": [emps["Alice"]], "replace": False}, headers=h)
+    assert r.json() == {"updated": 2}, r.text
+    assert await who(hr["id"]) == ["Alice", "Bob"] and await who(sales["id"]) == ["Alice"]
+
+    # Alice leaves without naming anyone: Bob still has HR, Sales shows that nobody active is left.
+    r = await client.post(f"{API}/employees/{emps['Alice']}/offboard", json={"effective_date": TODAY}, headers=h)
+    assert r.status_code == 200 and r.json()["shared_accounts_handed_over"] == 0, r.text
+    assert await who(hr["id"]) == ["Bob"] and await who(sales["id"]) == ["Alice"]
+    # Someone who left cannot be given an account, but stays on one they are already on.
+    assert (await client.put(f"{API}/shared-accounts/{hr['id']}", json={"responsible_ids": [emps["Alice"]]}, headers=h)).status_code == 400
+    r = await client.put(f"{API}/shared-accounts/{sales['id']}", json={"responsible_ids": [emps["Alice"], carol]}, headers=h)
+    assert r.status_code == 200 and await who(sales["id"]) == ["Alice", "Carol"]
+
+    # The successor takes Bob's place only; being on it already is fine.
+    await client.put(f"{API}/shared-accounts/{hr['id']}", json={"responsible_ids": [emps["Bob"], carol]}, headers=h)
+    r = await client.post(f"{API}/employees/{emps['Bob']}/offboard", json={"effective_date": TODAY, "hand_over_to": carol}, headers=h)
+    assert r.json()["shared_accounts_handed_over"] == 1 and await who(hr["id"]) == ["Carol"]
+    r = await client.post(f"{API}/shared-accounts/hand-over", json={"ids": ids, "responsible_ids": [carol]}, headers=h)
+    assert await who(sales["id"]) == ["Carol"]

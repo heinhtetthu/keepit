@@ -214,10 +214,13 @@ async def _collect(db: AsyncSession, ws: Workspace) -> list[tuple[str, bytes]]:
 
     for name, model in (("assets", Asset), ("asset_assignments", AssetAssignment), ("asset_repairs", AssetRepair),
                         ("asset_maintenance", AssetMaintenance), ("asset_borrows", AssetBorrow),
-                        ("employees", Employee), ("shared_accounts", SharedAccount), ("departments", Department), ("business_units", BusinessUnit),
+                        ("employees", Employee), ("departments", Department), ("business_units", BusinessUnit),
                         ("reference_items", ReferenceItem), ("record_renewals", RecordRenewal),
                         ("record_assignments", RecordAssignment), ("comments", Comment), ("tasks", Task)):
         await table(name, model)
+    accounts = [{**_row(a), "responsible": [e.name for e in a.responsible]} for a in
+                (await db.execute(select(SharedAccount).order_by(SharedAccount.id))).scalars()]
+    files += [("shared_accounts.csv", _csv(accounts)), ("shared_accounts.json", _json(accounts))]
     teams = [{**_row(t), "members": [m.name for m in t.members]} for t in
              (await db.execute(select(Team).order_by(Team.id))).scalars()]
     files += [("teams.csv", _csv(teams)), ("teams.json", _json(teams))]
