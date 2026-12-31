@@ -32,7 +32,7 @@ export default function Landing() {
           </Section>
 
           <Spotlight id="search" clip="search" eyebrow="Search" title="Find anything in a second"
-            text="Type a model, a serial number, a person or a domain. Keepit searches assets, records and people at once, from any page."
+            text="Type a model, a serial number, a person or a domain. Keepit searches assets, records, people and documents at once, from any page."
             points={['Press ⌘K (Ctrl K) anywhere', 'Results show who holds each asset', 'Jump straight to the page you need']} />
 
           <Spotlight id="renewals" flip clip="renewals" eyebrow="Renewals" title="No renewal slips through"

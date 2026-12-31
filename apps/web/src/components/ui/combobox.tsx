@@ -15,7 +15,7 @@ export interface ComboOption {
 
 /** Searchable single-select dropdown. The list renders in a portal so modals
     and scroll areas never clip it; arrow keys + Enter work while typing. */
-export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, customLabel, footer, className, autoOpen, disabled, hideSearch, compact, onSearch }: {
+export default function Combobox({ options, value, onChange, placeholder = 'Select…', searchPlaceholder = 'Search…', emptyText = 'No matches', allowCustom, customLabel, footer, className, disabled, hideSearch, compact, onSearch }: {
   options: ComboOption[]
   value: string | null
   onChange: (value: string | null, custom?: boolean) => void
@@ -29,7 +29,6 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
   /** Shown under the options (e.g. a link to manage the list). */
   footer?: ReactNode
   className?: string
-  autoOpen?: boolean
   disabled?: boolean
   /** Short fixed lists can skip the search box. */
   hideSearch?: boolean
@@ -38,7 +37,7 @@ export default function Combobox({ options, value, onChange, placeholder = 'Sele
   /** The options come from the server: called with the search text once typing pauses. */
   onSearch?: (text: string) => void
 }) {
-  const [open, setOpen] = useState(!!autoOpen)
+  const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)

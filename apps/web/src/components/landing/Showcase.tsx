@@ -29,7 +29,7 @@ export function Hero() {
           <div className="pointer-events-none absolute -inset-6 rounded-[2rem] bg-brand-gradient opacity-20 blur-2xl" />
           <Screen className="relative" eager src={SHOT('dashboard')} alt="The Keepit dashboard" label="Dashboard" onOpen={() => zoom(SHOT('dashboard'), 'The Keepit dashboard')} />
           <TelegramMessage meta="7 days before" className="absolute -bottom-10 -left-6 hidden w-64 shadow-lift sm:block animate-pop-in">
-            Microsoft 365 Business renews in 7 days (Dec 27). Renew it or turn on auto-renew.
+            Microsoft 365 Business renews in 7 days (Jan 7). Renew it or turn on auto-renew.
           </TelegramMessage>
         </div>
       </div>
@@ -74,9 +74,9 @@ export function Spotlight({ id, clip, eyebrow, title, text, points, flip }: { id
 }
 
 const CLIPS = [
-  { id: 'search', title: 'Find anything in a second', text: 'Search assets, records and people from anywhere with ⌘K.' },
-  { id: 'renewals', title: 'See what renews next', text: 'This week, the next 30 days, as a timeline or a table.' },
-  { id: 'asset', title: 'Every asset’s story', text: 'Repairs, borrows and every change on one page.' },
+  { id: 'search', title: 'Find anything in a second', text: 'Search assets, records, people and documents from anywhere with ⌘K.' },
+  { id: 'renewals', title: 'See what renews next', text: 'The next 30 days as a timeline or a table, with auto-renewals marked.' },
+  { id: 'asset', title: 'Every asset’s story', text: 'Repairs, comments, tasks and every change on one page.' },
   { id: 'theme', title: 'Light or dark', text: 'Each person picks their own; it follows them everywhere.' },
 ]
 

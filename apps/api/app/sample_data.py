@@ -262,6 +262,12 @@ TEMPLATES = {t: list(dict.fromkeys(k for _, _, _, spec in models for k in spec))
 BRANDS = sorted({b for models in MODELS.values() for b, _, _, _ in models})
 USD_MMK = 4400
 
+
+def in_local(kyat: float, local: str) -> float:
+    """Amounts here are in kyat; a workspace that keeps its books in another currency gets a similar amount in dollars."""
+    return kyat if local == "MMK" else round(kyat / USD_MMK)
+
+
 # Vendors: (name, roles, brands they sell or service, asset types)
 VENDORS = [
     ("Technoland", ["seller", "distributor"], None, ("Laptop", "Desktop", "Monitor", "Printer", "UPS", "Projector")),
@@ -569,7 +575,7 @@ async def _fill(call, local: str, email_domain: str) -> dict:
             in_usd = usd >= 100
             body = {"asset_type": asset_type, "brand": brand, "model": model, "specs": specs_for(spec),
                     "purchase_date": bought.isoformat(), "supplier": rng.choice(sellers_for(asset_type) or ["Technoland"]),
-                    "purchase_cost": usd_paid if in_usd else round(usd_paid * USD_MMK / 500) * 500, "currency": "USD" if in_usd else local,
+                    "purchase_cost": usd_paid if in_usd else in_local(round(usd_paid * USD_MMK / 500) * 500, local), "currency": "USD" if in_usd else local,
                     "warranty_end_date": add_months(bought, rng.choice(WARRANTY_MONTHS[asset_type])).isoformat()}
             if asset_type == "Other":
                 body["other_type_name"] = OTHER_NAMES[model]
@@ -627,7 +633,7 @@ async def _fill(call, local: str, email_domain: str) -> dict:
         done = days_ago > 14 or rng.random() < 0.4
         r = await call("POST", f"/assets/{a['id']}/repairs", json={
             "repair_date": when.isoformat(), "issue": issue, "status": "Complete" if done else "In Progress",
-            "cost": 0 if warranty_cover else rng.randrange(lo, hi, 5000), "currency": local, "vendor": vendor,
+            "cost": 0 if warranty_cover else in_local(rng.randrange(lo, hi, 5000), local), "currency": local, "vendor": vendor,
             "warranty": "Covered by manufacturer warranty" if warranty_cover else rng.choice(["1 month", "3 months", "6 months"]),
             "notes": rng.choice(["Data backed up before handing over", "Used original parts", "Quotation approved by IT Manager",
                                  "Picked up and delivered by the vendor", "User given a loaner meanwhile", "Tested for a day before return"])})
@@ -727,9 +733,9 @@ async def _fill(call, local: str, email_domain: str) -> dict:
                       else rng.choice(["Card", "Bank transfer", "KBZPay"]))
             r = await call("POST", f"/records/{r['id']}/renew", json={
                 "new_date": values[due_key], "renewed_on": min(renew_from - timedelta(days=rng.randint(0, 6)), TODAY).isoformat(),
-                "cost": values.get("cost") or rng.choice([45000, 60000, 85000]), "currency": values.get("currency") or local,
+                "cost": values.get("cost") or in_local(rng.choice([45000, 60000, 85000]), local), "currency": values.get("currency") or local,
                 "payment_method": method, "payment_reference": RENEW_REFS.get(method, RENEW_REFS["Card"])(),
-                "location": "Yangon Regional Transport office (YRTA)" if slug == "vehicle_registration" else rng.choice(["Yangon Head Office", "Online"]),
+                "location": "Yangon Regional Transport office (YRTA)" if slug == "vehicle_registration" else rng.choice([LOCATIONS[1], "Online"]),
                 "notes": "Road tax paid and licence book stamped" if slug == "vehicle_registration" else rng.choice(
                     ["Renewed for another term", "Invoice filed with Accounts", "Approved by the IT Manager", "Paid before the reminder date"])})
             renewed += 1
@@ -754,7 +760,7 @@ async def _fill(call, local: str, email_domain: str) -> dict:
         reseller = rng.random() < 0.3
         usd = round(per_seat * n_seats * months * (1 if cycle == "Yearly" else 1.0), 2)
         cur = local if reseller else "USD"
-        cost = round(usd * USD_MMK / 1000) * 1000 if reseller else usd
+        cost = in_local(round(usd * USD_MMK / 1000) * 1000, local) if reseller else usd
         auto = not reseller and rng.random() < 0.75
         status = "active" if renewal >= TODAY or auto else rng.choice(["expired", "cancelled"])
         unit = "device" if "ESET" in name else "instance" if "Lightsail" in name else "seat"
@@ -766,7 +772,7 @@ async def _fill(call, local: str, email_domain: str) -> dict:
             "url": url, "vendor_name_if_any": rng.choice(["BIM", "InyaLand"]) if reseller else "Bought directly from the provider",
             "vendor_url": "https://www.bim.com.mm" if reseller else url,
             "notes": f"{n_seats} {unit}{'s' if n_seats > 1 else ''} at ${per_seat:.2f} per {unit} per month, billed {cycle.lower()}."
-                     + (f" Paid in {cur} through the reseller at about {USD_MMK:,} {cur}/USD." if reseller else "")}, status=status)
+                     + (f" Paid in {cur} through the reseller at about {USD_MMK:,} {cur}/USD." if reseller and local == "MMK" else "")}, status=status)
 
     reg_opts = options("domain", "registrar") or list(REGISTRAR_PRICE)
     for bu, names in DOMAIN_NAMES.items():

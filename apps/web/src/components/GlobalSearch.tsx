@@ -100,7 +100,7 @@ export default function GlobalSearch({ className, autoFocus }: { className?: str
         <div className="absolute left-0 right-0 z-50 mt-1.5 max-h-[70vh] animate-pop-in overflow-y-auto rounded-xl border bg-white shadow-pop">
           {results.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-gray-400">
-              {isFetching ? 'Searching…' : `No matches for "${q.trim()}"`}
+              {isFetching || q.trim() !== query ? 'Searching…' : `No matches for "${q.trim()}"`}
             </p>
           ) : (
             <div className="py-1.5">

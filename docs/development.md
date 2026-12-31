@@ -49,7 +49,7 @@ npm run lint
 
 `--add` adds only the teamwork part to a workspace that is already filled. It removes and changes nothing, and stops if the sample teams are there already.
 
-`--reset` clears the demo workspace's sample data first (employees, assets, records, lists, saved views, exchange rates and custom roles); users, record types, reminder rules, bots, settings and the audit trail stay. Of the documents, only those uploaded by the sample colleagues are removed. It runs the same way on a production server (it addresses the API by the first name in `ALLOWED_HOSTS`), and a workspace with no default currency is set to MMK, the demo company's currency. The showcase workspace (`python -m app.tools.showcase`) uses the same generator.
+`--reset` clears the demo workspace's sample data first (employees, assets, records, lists, saved views, exchange rates and custom roles); users, record types, reminder rules, bots, settings and the audit trail stay. Of the documents, only those uploaded by the sample colleagues are removed. It runs the same way on a production server (it addresses the API by the first name in `ALLOWED_HOSTS`), and a workspace with no default currency is set to MMK, the demo company's currency. The showcase workspace (`python -m app.tools.showcase`) uses the same generator with people and offices from many countries and USD.
 
 ## Database Migrations
 

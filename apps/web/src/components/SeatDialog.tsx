@@ -147,7 +147,6 @@ export default function SeatDialog({ mode, seat, recordType, onClose }: {
           <div className="space-y-1.5">
             <span className="text-sm font-medium">New holder</span>
             <Combobox
-              autoOpen
               options={people.filter((p) => p.label !== seat.holder)}
               value={personId ?? customName}
               allowCustom
@@ -175,7 +174,7 @@ export default function SeatDialog({ mode, seat, recordType, onClose }: {
           <>
             <div className="space-y-1.5">
               <span className="text-sm font-medium">Swap with</span>
-              <Combobox autoOpen options={seatOptions} value={targetId} onChange={(v) => setTargetId(v)} placeholder="Choose a seat" searchPlaceholder="Search person or product" emptyText="No other seats match" />
+              <Combobox options={seatOptions} value={targetId} onChange={(v) => setTargetId(v)} placeholder="Choose a seat" searchPlaceholder="Search person or product" emptyText="No other seats match" />
             </div>
             {target && (
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-gray-50 p-3 text-sm">

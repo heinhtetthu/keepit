@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.18.1 - 2026-12-31
+
+License records open calmly too, and the landing page shows today's Keepit.
+
+### Changed
+* **Reassign and Swap on license records** open with the list closed, like Assign and Reassign on assets.
+* **Landing page:** every screen and clip is retaken with the current app, and the numbered markers and example figures match them. The tour has two new stops, Inbox and One person, and the features show comments with tasks and adding a batch of licenses.
+* The showcase workspace behind those pictures has people and offices from many countries and keeps its costs in USD.
+
+### Fixed
+* Search no longer says "No matches" for a moment while you are still typing.
+* The sample-data tool could stop halfway when a made-up task was finished before it was created.
+
 ## 3.18.0 - 2026-12-31
 
 Unassign has its own button, comments can be answered one by one, and finished tasks stay in view.

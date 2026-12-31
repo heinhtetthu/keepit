@@ -23,7 +23,7 @@ const STEPS: { title: string; text: string; time: string; visual: () => ReactNod
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Upload className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1"><p className="text-sm font-medium text-gray-900">assets.csv</p><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100"><div className="h-full w-full origin-left rounded-full bg-emerald-500 [animation:tour-progress_1.6s_ease-out]" /></div></div>
         </div>
-        {['Columns matched: brand, model, serial, holder', '405 assets checked, ready to import', 'Employees imported from staff.xlsx'].map((t, i) => (
+        {['Columns matched: brand, model, serial, holder', '427 assets checked, ready to import', 'Employees imported from staff.xlsx'].map((t, i) => (
           <div key={t} className="flex items-center gap-2.5 rounded-xl border bg-white px-4 py-2.5 text-sm text-gray-700 animate-pop-in" style={{ animationDelay: `${300 + i * 250}ms` }}><Check className="h-4 w-4 text-emerald-500" />{t}</div>
         ))}
         <div className="flex items-center gap-2 rounded-xl border bg-white px-4 py-2.5 text-sm text-gray-700">
@@ -35,11 +35,11 @@ const STEPS: { title: string; text: string; time: string; visual: () => ReactNod
     visual: () => (
       <div className="mx-auto w-full max-w-sm space-y-3">
         <div className="grid grid-cols-3 gap-2">
-          {[['Due this week', '3', 'text-amber-600'], ['Overdue borrows', '12', 'text-red-600'], ['Auto-renew on', '43', 'text-emerald-600']].map(([l, v, c]) => (
+          {[['Due this week', '4', 'text-amber-600'], ['Overdue borrows', '11', 'text-red-600'], ['Auto-renew on', '36', 'text-emerald-600']].map(([l, v, c]) => (
             <div key={l} className="rounded-xl border bg-white p-3 shadow-soft"><p className="text-[11px] text-gray-500">{l}</p><p className={cn('mt-1 text-xl font-semibold tabular-nums', c)}>{v}</p></div>
           ))}
         </div>
-        <TelegramMessage meta="7 days before" className="p-4 shadow-pop">Microsoft 365 Business renews in 7 days (Dec 27). 42 seats.</TelegramMessage>
+        <TelegramMessage meta="7 days before" className="p-4 shadow-pop">Microsoft 365 Business renews in 7 days (Jan 7). 42 seats.</TelegramMessage>
       </div>
     ) },
 ]

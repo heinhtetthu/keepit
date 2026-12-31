@@ -24,14 +24,13 @@ const optionOf = (a: Pick<Asset, 'id' | 'asset_type' | 'other_type_name' | 'bran
  * that are not tracked as assets (cables, adapters...).
  * `current` keeps the asset an existing entry already points at in the list.
  */
-export default function ITLogItemPicker({ value, onChange, current, autoOpen }: {
+export default function ITLogItemPicker({ value, onChange, current }: {
   value: LendItem
   onChange: (v: LendItem) => void
   current?: Pick<Asset, 'id' | 'asset_type' | 'other_type_name' | 'brand' | 'model' | 'serial_number' | 'display_name'> | null
-  autoOpen?: boolean
 }) {
   const { data, isLoading } = useAssets({ assignment_status: 'Unassigned', condition_status: 'Operational', hide_written_off: true, page: 1, page_size: 500, sort: 'asset_type', order: 'asc' })
-  const [open, setOpen] = useState(!!autoOpen)
+  const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)

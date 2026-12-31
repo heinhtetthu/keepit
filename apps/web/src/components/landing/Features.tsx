@@ -1,18 +1,18 @@
 import { ReactNode, useEffect, useState } from 'react'
-import { BellRing, Boxes, Building2, Check, FileText, Fingerprint, KeyRound, LockKeyhole, PieChart, Plus, ScrollText, ShieldCheck, Sparkles, UserMinus, Users } from 'lucide-react'
+import { BellRing, Boxes, Building2, Check, FileText, Fingerprint, KeyRound, ListPlus, LockKeyhole, MessagesSquare, PieChart, Plus, ScrollText, ShieldCheck, Sparkles, UserMinus, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { reducedMotion, useInView } from './hooks'
 import { Reveal, TelegramMessage } from './kit'
 
 const ASK = [
-  { q: 'How many assets do we have?', a: '405 assets: 255 assigned, 142 free and 1 in repair.' },
-  { q: 'Which borrowed items are overdue?', a: '12 borrows are overdue. The oldest is a projector, 9 days late.' },
-  { q: 'Which warranties expire soon?', a: '7 warranties end in the next 60 days. The first is a Dell Latitude 3540 on Jan 4.' },
+  { q: 'How many assets do we have?', a: '427 assets: 260 assigned, 162 free and 3 in repair.' },
+  { q: 'Which borrowed items are overdue?', a: '11 borrows are overdue. The first on the list is a headset.' },
+  { q: 'Which warranties expire soon?', a: '12 warranties end in the next 60 days. The first is a MacBook Pro 14 on Jan 3.' },
   { q: 'How do I offboard someone?', a: 'Open Quick actions › Offboarding and pick the person. Keepit returns their assets, closes borrows and releases license seats.' },
 ]
 
 const REMINDERS = [
-  { t: 'Microsoft 365 Business renews in 7 days (Dec 27).', d: '7 days before' },
+  { t: 'Microsoft 365 Business renews in 7 days (Jan 7).', d: '7 days before' },
   { t: 'northwind.example renews tomorrow.', d: '1 day before' },
   { t: 'Adobe Acrobat for Lucas Reid ends today.', d: 'On the day' },
 ]
@@ -115,9 +115,26 @@ export function Features() {
       </Card></Reveal>
       <Reveal className="lg:col-span-2" delay={160}><Card className="h-full" icon={FileText} title="Documents where they belong" text="Upload invoices, warranties and contracts from the asset, person or renewal they belong to. Drop several at once, and link one invoice to every item it covers.">
         <div className="mt-5 space-y-2">
-          {[{ f: 'Dell invoice.pdf', to: 'Dell Latitude 3540' }, { f: 'M365 agreement.pdf', to: 'Expires Jan 14' }, { f: 'Warranty card.jpg', to: 'HP LaserJet M404' }].map((d) => (
+          {[{ f: 'Dell invoice.pdf', to: 'Dell Vostro 3520' }, { f: 'M365 agreement.pdf', to: 'Expires Jan 14' }, { f: 'Warranty card.jpg', to: 'HP LaserJet M404' }].map((d) => (
             <div key={d.f} className="flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2 text-sm">
               <FileText className="h-4 w-4 text-gray-400" /><span className="truncate font-medium text-gray-800">{d.f}</span><span className="ml-auto shrink-0 text-xs text-gray-500">{d.to}</span>
+            </div>
+          ))}
+        </div>
+      </Card></Reveal>
+      <Reveal className="lg:col-span-3"><Card className="h-full" icon={MessagesSquare} title="Work it out together" text="Comment on any asset, person, renewal or document, mention a colleague or a whole team, and hand out tasks. It all lands in their Inbox.">
+        <div className="mt-5 space-y-2 text-sm">
+          <div className="rounded-lg border bg-white px-3 py-2 text-gray-700"><b className="font-medium text-gray-900">Lucas Reid</b> The battery drains in two hours. <span className="rounded bg-primary/10 px-1 font-medium text-primary">@IT support</span> can someone check it?</div>
+          <div className="ml-6 rounded-lg border bg-white px-3 py-2 text-gray-700"><b className="font-medium text-gray-900">Priya Nair</b> Battery health is at 61%. I am asking for a replacement.</div>
+          <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">Add the purchase invoice: done by Sofia Marsh</span></div>
+        </div>
+      </Card></Reveal>
+      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={ListPlus} title="A whole batch in one go" text="Bought ten licenses? Fill in what they share once, then pair each one with its holder: pick people, or paste a list of names or emails.">
+        <div className="mt-5 space-y-2 text-sm">
+          <div className="rounded-lg bg-gray-50 px-3 py-2 text-gray-700">Microsoft 365 Business Standard · Yearly · Expires Jan 14</div>
+          {[['Chloe Turner', 'Summit'], ['Rafael Tan', 'Harbor'], ['Julia Sato', 'Northwind']].map(([n, u]) => (
+            <div key={n} className="flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">{n[0]}</span><span className="truncate font-medium text-gray-800">{n}</span><span className="ml-auto shrink-0 text-xs text-gray-500">{u}</span>
             </div>
           ))}
         </div>

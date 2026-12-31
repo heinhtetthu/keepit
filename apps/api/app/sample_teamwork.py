@@ -139,11 +139,15 @@ async def add(ws_id: int, request, email_domain: str) -> None:
     # Everything happens in time order, so ids, threads and dates agree.
     events: list[tuple[datetime, int, object]] = []
 
-    def on(days_ago: float, fn) -> None:
+    def on(days_ago: float, fn, after: datetime | None = None) -> datetime:
+        """Plan a step; `after` is the step it follows, which office hours must not move past it."""
         when = NOW - timedelta(days=days_ago)
         if days_ago >= 1:  # office hours in Yangon
             when = when.replace(hour=rng.randint(2, 10), minute=rng.randint(0, 59), second=rng.randint(0, 59))
+        if after is not None and when <= after:
+            when = after + timedelta(minutes=rng.randint(10, 50))
         events.append((when, len(events), fn))
+        return when
 
     async def stamp(table: str, row_id: int, when: datetime, extra: str = "") -> None:
         async with AsyncSessionLocal() as db:
@@ -169,6 +173,7 @@ async def add(ws_id: int, request, email_domain: str) -> None:
         """A comment on one item and the replies to it, each a few hours to two days after the one before."""
         t = start
         first: dict[str, int] = {}
+        before: datetime | None = None
         for username, body in messages:
             def say(username=username, body=body):
                 async def run(when):
@@ -177,7 +182,7 @@ async def add(ws_id: int, request, email_domain: str) -> None:
                     first.setdefault("id", c["id"])
                     await stamp("comments", c["id"], when)
                 return run
-            on(t, say())
+            before = on(t, say(), before)
             t = max(t - rng.uniform(0.2, 1.8), t / 2)
 
     n_tasks = 0
@@ -194,7 +199,7 @@ async def add(ws_id: int, request, email_domain: str) -> None:
                 "assignee_team_id": teams[team] if team else None, "assignee_user_id": person["id"] if person else None,
                 "due_date": (TODAY + timedelta(days=due)).isoformat() if due is not None else None})))["id"]
             await stamp("tasks", made["id"], when)
-        on(start, create)
+        created = on(start, create)
         if status != "open":
             async def progress(when):
                 me = done_by or by
@@ -204,7 +209,7 @@ async def add(ws_id: int, request, email_domain: str) -> None:
                     await db.execute(text("UPDATE tasks SET updated_at = :w, completed_at = CASE WHEN status = 'done' THEN CAST(:w AS timestamptz) END WHERE id = :i"),
                                      {"w": when, "i": made["id"]})
                     await db.commit()
-            on(start * rng.uniform(0.2, 0.7), progress)
+            on(start * rng.uniform(0.2, 0.7), progress, created)
 
     try:
         await _story(act, on, thread, task, stamp, who, tag, at, boss, deputy)
