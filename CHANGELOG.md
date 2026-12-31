@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.23.1 - 2026-12-31
+
+### Changed
+* **404 page everywhere:** a page you have no permission for now looks the same as an address that does not exist, instead of "Access denied", "This page is for Keepit staff" or being sent elsewhere without a word. This covers the platform console, settings sections, reports, and assets, employees, shared accounts and records that are missing or not yours to see.
+* The 404 page links only to pages you can open.
+
+### Fixed
+* An item page that could not load because of the connection says so and offers **Try again**, instead of "not found". A wrong workspace address in the platform console no longer loads forever.
+
 ## 3.23.0 - 2026-12-31
 
 Keepit staff decide per workspace whether admins need an authenticator, and people who have not joined yet get no email but their invitation.

@@ -7,6 +7,7 @@ import { BrandLogo } from '@/lib/branding'
 import MoreMenu from './MoreMenu'
 import UserMenu from './UserMenu'
 import ThemeToggle from './ThemeToggle'
+import NotFound from '@/pages/NotFound'
 import ErrorBoundary from './ErrorBoundary'
 import ConnectionBanner from './ConnectionBanner'
 import ForcePasswordChange from './ForcePasswordChange'
@@ -41,7 +42,9 @@ export default function PlatformLayout() {
   const [more, setMore] = useState(false)
   useEffect(() => { setMore(false) }, [location.pathname])
   useEffect(() => { document.title = 'Platform · Keepit' }, [location.pathname])
-  if (!location.pathname.startsWith('/platform')) return <Navigate to="/platform" replace />
+  // Staff start here; a workspace's own pages are not theirs to open outside a support visit.
+  if (['/', '/dashboard'].includes(location.pathname)) return <Navigate to="/platform" replace />
+  const inConsole = /^\/platform(\/|$)/.test(location.pathname)
 
   const onWorkspace = (i: Item) => !!i.end && location.pathname.startsWith('/platform/workspaces')
   const nav = (
@@ -82,7 +85,7 @@ export default function PlatformLayout() {
         </header>
         <main className="flex-1 overflow-auto">
           <div key={location.pathname} className="page-enter w-full p-4 pb-28 sm:p-6 lg:pb-8">
-            <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
+            <ErrorBoundary resetKey={location.pathname}>{inConsole ? <Outlet /> : <NotFound />}</ErrorBoundary>
           </div>
           <Toaster />
         </main>

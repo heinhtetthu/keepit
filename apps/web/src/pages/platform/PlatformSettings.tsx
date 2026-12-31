@@ -1,8 +1,8 @@
 import { ReactNode, useState } from 'react'
-import { Navigate } from 'react-router-dom'
 import { Crown, ShieldCheck, UserPlus } from 'lucide-react'
 import { errorMessage } from '@workspace/core'
 import api from '@/lib/api'
+import NotFound from '@/pages/NotFound'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toaster'
@@ -96,7 +96,7 @@ const SECTIONS: Record<string, { title: string; description: string; render: () 
 /** Global settings: Keepit-wide, kept apart from any workspace's settings. */
 export default function PlatformSettings({ section }: { section: string }) {
   const s = SECTIONS[section]
-  if (!s) return <Navigate to="/platform/settings/general" replace />
+  if (!s) return <NotFound />
   return (
     <div className="space-y-5">
       <div>

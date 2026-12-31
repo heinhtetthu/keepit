@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/assets/shared'
+import { ItemUnavailable } from '@/pages/NotFound'
 import { ReasonDialog, usePlatform, useRefreshPlatform } from './shared'
 import { initials, WorkspaceBadge, type PlatformWorkspace } from './Platform'
 
@@ -49,13 +50,14 @@ function UsageMeter({ k, used, limit, pro }: { k: string; used: number; limit: n
 }
 
 export default function WorkspaceDetail({ id }: { id: number }) {
-  const { data: w, isLoading } = usePlatform<Detail>(`/workspaces/${id}`)
+  const { data: w, isLoading, error, refetch } = usePlatform<Detail>(`/workspaces/${id}`)
   const refresh = useRefreshPlatform()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [days, setDays] = useState('30')
   const [until, setUntil] = useState('')
   const [tab, setTab] = useState<Tab>('people')
   const [activityQ, setActivityQ] = useState('')
+  if (error && !w) return <ItemUnavailable error={error} onRetry={refetch} />
   if (isLoading || !w) return <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100" />)}</div>
   const plan = (body: object) => api.post(`/platform/workspaces/${id}/plan`, body).then(refresh)
   const status = (s: string, reason: string) => api.post(`/platform/workspaces/${id}/status`, { status: s, reason }).then(refresh)

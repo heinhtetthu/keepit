@@ -4,12 +4,13 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, KeyRound, Mail, Pencil, Trash2 } from 'lucide-react'
 import { errorMessage, useApi } from '@workspace/core'
 import { Button } from '@/components/ui/button'
+import { ItemUnavailable } from '@/pages/NotFound'
 import { Card, CardContent } from '@/components/ui/card'
 import RowMenu from '@/components/ui/menu'
 import { toast } from '@/components/ui/toaster'
 import { HeldSeats } from '@/components/assets/HeldItems'
 import { Pill } from '@/components/assets/LogKit'
-import { EmptyState, useCan, useConfirm } from '@/components/assets/shared'
+import { useCan, useConfirm } from '@/components/assets/shared'
 import { AssignLicense, LicenseState, Responsible, SharedAccountForm, deleteText, useRefreshHolders } from '@/components/SharedAccounts'
 import { SharedMark } from '@/lib/holders'
 import { pushRecent } from '@/store/recent'
@@ -24,10 +25,10 @@ export default function SharedAccountDetail() {
   const { confirm, dialog } = useConfirm()
   const [editing, setEditing] = useState(false)
   const [assigning, setAssigning] = useState(false)
-  const { data, isLoading } = useQuery({ queryKey: ['shared-account', id], queryFn: () => core.sharedAccounts.get(id), enabled: id > 0, retry: 1 })
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['shared-account', id], queryFn: () => core.sharedAccounts.get(id), enabled: id > 0, retry: 1 })
   useEffect(() => { if (data) pushRecent({ url: `/employees/shared/${id}`, label: data.account.name, sublabel: 'Shared account', kind: 'page', icon: null }) }, [data, id])
   if (isLoading) return <p className="p-8 text-center text-sm text-gray-400">Loading…</p>
-  if (!data) return <EmptyState title="Shared account not found" />
+  if (!data) return <ItemUnavailable error={error} onRetry={refetch} />
   const a = data.account
   const remove = () => confirm('Delete shared account', deleteText(a), async () => {
     try { await core.sharedAccounts.remove(id); refresh(); toast.success(`${a.name} deleted`); navigate('/employees?tab=shared', { replace: true }) } catch (e) { toast.error(errorMessage(e)) }

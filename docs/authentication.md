@@ -70,7 +70,8 @@ menu switches between them and can create a new workspace on the Free plan.
   two equal. Change the version in both when the text changes.
 * **After signing in:** a signed-out visitor who opens an app page goes to
   `/login?next=<page>` and returns there once signed in (same-site paths only).
-  Unknown addresses show the 404 page instead of the sign-in page.
+  Unknown addresses show the 404 page instead of the sign-in page, and so does any
+  page a signed-in person has no permission for (including `/platform` for customers).
 * **Invitations:** every user an administrator adds gets an email link to choose
   their own password (there is no password field when adding someone); it lasts
   7 days (`INVITE_LINK_TTL_DAYS`). Someone who already uses Keepit in another

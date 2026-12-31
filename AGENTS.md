@@ -61,6 +61,7 @@ Running stack: `docker compose up -d --build` → http://localhost (admin@exampl
 * **RLS:** the API and worker connect as `keepit_app`; migrations use `MIGRATION_DATABASE_URL` (the owner). Sessions with neither user nor workspace (seed, cross-workspace worker steps) are trusted system jobs. Workspace isolation rests on RLS, so tests that need it are marked `needs_rls`, and production refuses an RLS-bypassing login.
 * **Queries:** `db/session.py` adds `workspace_id = …` to ORM selects so the `(workspace_id, …)` indexes are used (the RLS policy alone cannot use them); raw SQL must add it itself. Bulk jobs load everything first and write audit entries together with `AuditBatch`; `tests/test_query_counts.py` fails when a list or bulk action runs more queries for more rows.
 * **Optimistic UI:** clicks (toggles, delete, archive, complete, comment) change the cached lists before the server answers, with `optimistic`, `dropFrom` and `patches` from `packages/core/src/optimistic.ts`, and roll back on an error.
+* **No access = 404:** a page, settings section or item someone may not open shows `pages/NotFound.tsx` (item pages: `ItemUnavailable`), the same as an address that does not exist. Never a separate "no access" message.
 * **React:** hooks must run before any conditional `return` (early returns caused React #310 blank pages).
 * **UI:**
   * pages use the full width: never add a `max-w-*` wrapper to a page or console section;

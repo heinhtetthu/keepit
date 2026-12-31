@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { lazyPage } from '../../components/Progress'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useRememberedParams, useSessionState } from '@/lib/session-state'
+import NotFound from '@/pages/NotFound'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, Boxes, CalendarClock, ChevronDown, ClipboardCheck, Download, FileDown, Handshake, Hourglass, Laptop,
@@ -46,7 +47,7 @@ export default function Reports() {
   const available = REPORTS.filter((r) => has(r.permission))
   const current = available.find((r) => r.key === sp.get('report')) ?? available[0]
 
-  if (!current) return <p className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">You don’t have access to any reports yet.</p>
+  if (!current) return <NotFound />
   const picker = <ReportPicker reports={available} current={current} onPick={(key) => setSp({ report: key }, { replace: true })} />
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">

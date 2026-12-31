@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import WorkspaceDetail from './WorkspaceDetail'
 import PaymentsQueue from './PaymentsQueue'
 import Pricing from './Pricing'
+import NotFound from '@/pages/NotFound'
 import PlatformSettings from './PlatformSettings'
 
 export interface PlatformWorkspace {
@@ -197,11 +198,11 @@ export default function Platform() {
   const { tab, id, section } = useParams()
   const user = useAuthStore((s) => s.user)
   const probe = usePlatform<unknown>('/prices', !!user?.is_platform_admin)
+  const workspace = usePlatform<unknown>(`/workspaces/${Number(id)}`, !!user?.is_platform_admin && !!id)
+  const missing = [404, 422].includes((workspace.error as { response?: { status?: number } } | null)?.response?.status ?? 0)
+  if (!user?.is_platform_admin || missing || (tab && !TITLES[tab])) return <NotFound />
   // Your own account settings stay open, so an authenticator can be set up first.
   if (section === 'profile' || section === 'security') return <PlatformSettings section={section} />
-  if (!user?.is_platform_admin) {
-    return <div className="py-16 text-center text-sm text-gray-500">This page is for Keepit staff. <Link className="text-primary" to="/dashboard">Back to the dashboard</Link></div>
-  }
   const code = (probe.error as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error?.code
   const [title, sub] = TITLES[id ? 'workspaces' : tab ?? 'workspaces'] ?? TITLES.workspaces
   return (

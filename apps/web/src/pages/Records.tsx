@@ -2,8 +2,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { dropFrom, dropRows, optimistic, patchRows } from '@workspace/core'
-import { Archive, ArrowUpDown, ChevronDown, Database, MoreVertical, Plus, Save, Search, Star, Trash2, Upload, X, ToggleRight, ToggleLeft, Users } from 'lucide-react'
+import { Archive, ArrowUpDown, ChevronDown, MoreVertical, Plus, Save, Search, Star, Trash2, Upload, X, ToggleRight, ToggleLeft, Users } from 'lucide-react'
 import api from '@/lib/api'
+import { ItemUnavailable } from '@/pages/NotFound'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -41,7 +42,7 @@ interface StartView { tab?: Tab; filters?: FilterState; sort?: string; order?: '
 
 export default function Records() {
   const { typeSlug } = useParams()
-  const { data: recordTypes, isLoading, error } = useQuery<RecordType[]>({
+  const { data: recordTypes, isLoading, error, refetch } = useQuery<RecordType[]>({
     queryKey: ['record-types'],
     queryFn: async () => (await api.get('/record-types')).data,
     retry: 1,
@@ -49,7 +50,7 @@ export default function Records() {
   if (!typeSlug) return <RecordTypeList types={recordTypes || []} loading={isLoading} failed={!!error} />
   if (isLoading) return <div className="text-gray-500">Loading…</div>
   const current = recordTypes?.find((rt) => rt.slug === typeSlug)
-  if (!current) return <TypeNotFound slug={typeSlug} />
+  if (!current) return <ItemUnavailable error={error} onRetry={refetch} />
   return <RecordsOfType key={current.id} recordType={current} />
 }
 
@@ -482,19 +483,6 @@ function RecordsOfType({ recordType }: { recordType: RecordType }) {
         </Modal>
       )}
     </div>
-  )
-}
-
-function TypeNotFound({ slug }: { slug: string }) {
-  const navigate = useNavigate()
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 rounded-md bg-yellow-50 p-4 text-sm text-yellow-800">
-        <Database className="h-4 w-4" />
-        Record type "{slug}" was not found.
-        <button onClick={() => navigate('/records')} className="ml-auto font-medium underline">Back</button>
-      </CardContent>
-    </Card>
   )
 }
 

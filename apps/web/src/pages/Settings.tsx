@@ -23,6 +23,7 @@ import AiSettings from './settings/AiSettings'
 import ListsSettings from './settings/ListsSettings'
 import { SpecTemplatesSettings, SpecValuesSettings } from './settings/SpecSettings'
 import AutoNumbers from './settings/AutoNumbers'
+import NotFound from './NotFound'
 import YourDataSettings from './settings/YourDataSettings'
 import { cn } from '@/lib/utils'
 
@@ -75,7 +76,7 @@ export default function Settings() {
   if (!section && legacy && LEGACY_TABS[legacy]) return <Navigate to={`/settings/${LEGACY_TABS[legacy]}`} replace />
   if (section === 'employees') return <Navigate to="/employees" replace />
   const current = visible.find((s) => s.id === section)
-  if (section && !current) return <Navigate to="/settings" replace />
+  if (section && !current) return <NotFound />
 
   const nav = (
     <nav aria-label="Settings sections" className="space-y-5">

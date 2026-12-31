@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, AtSign, FileUp, Mail, MessageSquare, Pencil, Phone } from 'lucide-react'
 import EmployeeFormDialog from '@/components/EmployeeFormDialog'
+import { ItemUnavailable } from '@/pages/NotFound'
 import { formatDate, useEmployeeOverview, type Asset, type Borrow } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,7 +12,7 @@ import { pushRecent } from '@/store/recent'
 import { ReturnDialog, UnassignDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentLog, BorrowLog } from '@/components/assets/AssetLogs'
 import { HeldAssets, HeldSeats } from '@/components/assets/HeldItems'
-import { EmptyState, Tabs, useCan } from '@/components/assets/shared'
+import { Tabs, useCan } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
 import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
@@ -24,7 +25,7 @@ export default function EmployeeDetail() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const can = useCan()
-  const { data, isLoading } = useEmployeeOverview(id)
+  const { data, isLoading, error, refetch } = useEmployeeOverview(id)
   // Links can open a tab directly, e.g. /employees/12?tab=seats from a licence page.
   const [params, setParams] = useSearchParams()
   const asked = params.get('tab') as Tab | null
@@ -38,7 +39,7 @@ export default function EmployeeDetail() {
   const talk = useDiscussionCount({ entity_type: 'employee', entity_id: id })
   useEffect(() => { if (data) pushRecent({ url: `/employees/${id}`, label: data.employee.name, sublabel: 'Employee', kind: 'page', icon: null }) }, [data, id])
   if (isLoading) return <p className="p-8 text-center text-sm text-gray-400">Loading…</p>
-  if (!data) return <EmptyState title="Employee not found" />
+  if (!data) return <ItemUnavailable error={error} onRetry={refetch} />
   const e = data.employee
   const extra = e as { department?: string | null; country?: string | null }
   const place = [...new Set([...(e.regions ?? []), extra.country].filter(Boolean))].join(', ')

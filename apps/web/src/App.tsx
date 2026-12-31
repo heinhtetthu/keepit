@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from './store/auth'
 import api from './lib/api'
 import Layout from './components/Layout'
@@ -125,28 +125,15 @@ function HomeRedirect() {
   return firstAllowed ? <Navigate to={firstAllowed} replace /> : null
 }
 
-/** Hides a route entirely when the signed-in user lacks its permission. */
+/** A page the signed-in user has no permission for answers like one that does not exist: 404. */
 function RequirePermission({ permission, children }: { permission: string | string[] | null; children: React.ReactNode }) {
   const allowed = useAuthStore(({ hasPermission }) => !permission || (Array.isArray(permission) ? permission.some(hasPermission) : hasPermission(permission)))
-  const navigate = useNavigate()
-  const firstAllowed = useFirstAllowedPath()
   const loaded = useAuthStore((s) => !!s.user)
 
   if (allowed) return <>{children}</>
-  if (!loaded) return null  // permissions not loaded yet: don't flash "Access denied"
+  if (!loaded) return null  // permissions not loaded yet: don't flash the 404 page
 
-  return (
-    <div className="mx-auto mt-12 max-w-md rounded-lg border bg-white p-6 text-center shadow-sm">
-      <h1 className="text-lg font-semibold text-gray-900">Access denied</h1>
-      <p className="mt-1.5 text-sm text-gray-500">You don&apos;t have permission to view this page.</p>
-      <button
-        className="mt-4 rounded-md border border-input bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-        onClick={() => navigate(firstAllowed ?? '/settings')}
-      >
-        Go back
-      </button>
-    </div>
-  )
+  return <NotFound />
 }
 
 function ActivityIndex() {

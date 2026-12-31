@@ -1,4 +1,5 @@
 import { bookValue, lifecycleStage } from '@/lib/lifecycle'
+import { ItemUnavailable } from '@/pages/NotFound'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, FileUp, MessageSquare, Pencil, QrCode, UserMinus } from 'lucide-react'
@@ -12,7 +13,7 @@ import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import QrDialog from '@/components/assets/QrDialog'
 import { AssignDialog, BorrowDialog, MaintenanceDialog, RepairDialog, ReturnDialog, UnassignDialog, WriteOffDialog } from '@/components/assets/ActionDialogs'
 import { AssignmentLog, BorrowLog, MaintenanceLog, RepairLog } from '@/components/assets/AssetLogs'
-import { AssignmentBadge, ConditionBadge, EmptyState, Tabs, useCan, useConfirm } from '@/components/assets/shared'
+import { AssignmentBadge, ConditionBadge, Tabs, useCan, useConfirm } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
 import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
@@ -24,7 +25,7 @@ export default function AssetDetail() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const can = useCan()
-  const { data: a, isLoading, error } = useAsset(id)
+  const { data: a, isLoading, error, refetch } = useAsset(id)
   // Links can open a tab directly, e.g. /assets/12?tab=discussion from the bell.
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'assignments'
@@ -48,7 +49,7 @@ export default function AssetDetail() {
   }, [a])
 
   if (isLoading) return <p className="p-8 text-center text-sm text-gray-400">Loading…</p>
-  if (error || !a) return <EmptyState title="Asset not found"><Link className="text-primary hover:underline" to="/assets">Back to assets</Link></EmptyState>
+  if (error || !a) return <ItemUnavailable error={error} onRetry={refetch} />
 
   const deleted = !!a.deleted_at
   const writtenOff = a.condition_status === 'Written-Off'

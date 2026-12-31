@@ -12190,7 +12190,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.23.0"
+  "version": "3.23.1"
  },
  "openapi": "3.1.0",
  "paths": {

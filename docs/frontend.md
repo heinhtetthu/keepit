@@ -36,7 +36,7 @@ apps/web/
 * `index.html` shows a small loading bar until the code arrives.
 * `<Button loading={mutation.isPending}>` shows a spinner and blocks double clicks.
 * `ErrorBoundary` catches a page crash (the sidebar stays usable); `ConnectionBanner` shows when the browser is offline or the API cannot be reached; a stale build after a deploy reloads once (`vite:preloadError` in `main.tsx`).
-* `pages/NotFound.tsx`: the 404 page, with the address, Go back, and links to the main pages.
+* `pages/NotFound.tsx`: the 404 page, with the address, Go back, and links to the pages the person can open. It answers unknown addresses *and* every page, settings section or item the person may not open (`RequirePermission`, `Platform`, `Settings`), in the same words, so it never says what exists. Never write a separate "no access" message. Item pages use `ItemUnavailable`: 404 when the item is missing or not theirs, *Try again* when loading failed.
 * Shortcuts: `C` opens the Create menu (not while typing in a field), ⌘K / Ctrl K opens search.
 
 ## Running Locally

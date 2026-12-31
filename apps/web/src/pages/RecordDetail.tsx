@@ -1,4 +1,5 @@
 import { useDefaultCurrency } from '@/components/CurrencyInput'
+import { ItemUnavailable } from '@/pages/NotFound'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
@@ -91,7 +92,7 @@ export default function RecordDetail() {
   const [editingRenewal, setEditingRenewal] = useState<Renewal | null>(null)
   const [editingAssignment, setEditingAssignment] = useState<RecordAssignment | null>(null)
 
-  const { data: record, isLoading } = useQuery<RecordDetailResponse>({
+  const { data: record, isLoading, error: loadError, refetch } = useQuery<RecordDetailResponse>({
     queryKey: ['record', id],
     queryFn: async () => (await api.get(`/records/${id}`)).data,
     enabled: !!id,
@@ -176,7 +177,7 @@ export default function RecordDetail() {
   }, [record?.id, record?.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading) return <div className="text-gray-500">Loading…</div>
-  if (!record) return <div className="text-gray-500">Record not found</div>
+  if (!record) return <ItemUnavailable error={loadError} onRetry={refetch} />
 
   const canInType = useAuthStore.getState().canInType
   const canEdit = canInType('record.edit', record.record_type_id) && !record.archived
