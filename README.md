@@ -11,7 +11,7 @@ Keepit tracks IT assets (laptops, monitors, phones…), the people who hold them
 
 * **Assets:** assignment history, repairs (they set the asset to *In Repair*), maintenance checklists, borrows with overdue tracking, QR labels, CSV import, bulk actions, auto product numbers, trash and restore.
 * **Renewals:** custom record types with 16 field types, batch adding of licences paired with their holders (switched on per type), renewals and forecasts, auto-renewal, license-seat ownership, Telegram reminders, saved views, reports.
-* **People:** one employee directory. *Employee 360* shows everything a person holds. *Offboarding* returns their assets, closes borrows, releases seats and deactivates them in one step.
+* **People:** one employee directory. *Employee 360* shows everything a person holds. *Offboarding* returns their assets, closes borrows, releases seats and deactivates them in one step. *Shared accounts* such as hr@ or finance@ hold licenses without being employees. [docs/shared-accounts.md](docs/shared-accounts.md)
 * **Documents:** invoices, warranties and contracts linked to any number of assets, people and records, with expiry dates. Upload several at once from the asset, employee or record itself.
 * **Working together:** comments with `@mentions` and replies, and tasks for a person or a team, on assets, employees, records and documents, plus an Inbox with every mention of you or your teams and every task. [docs/collaboration.md](docs/collaboration.md)
 * **Ask Keepit:** a simple chat for quick answers about assets and renewals. It works without AI; AI is optional.
@@ -98,7 +98,7 @@ Create a token in **Settings → Password & security → API tokens**, then run:
 docker compose run --rm -T -e API_TOKEN=rnw_... mcp
 ```
 
-It provides 20 tools (search, assets, employees, borrows, repairs, documents, summaries, offboarding). They act with the token owner's permissions and are audited.
+It provides 21 tools (search, assets, employees, shared accounts, borrows, repairs, documents, summaries, offboarding). They act with the token owner's permissions and are audited.
 
 ## Migrating data from Renewly / AssetWise
 

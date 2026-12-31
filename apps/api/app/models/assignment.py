@@ -21,6 +21,8 @@ class RecordAssignment(WorkspaceMixin, Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
     record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), nullable=False, index=True)
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id", ondelete="SET NULL"))
+    # Set instead of employee_id when the holder is a shared account (hr@, finance@).
+    shared_account_id: Mapped[int | None] = mapped_column(ForeignKey("shared_accounts.id", ondelete="SET NULL"), index=True)
     # Snapshot so history stays intact even if the employee is later renamed/deleted.
     employee_name: Mapped[str] = mapped_column(String(200), nullable=False)
     business_unit: Mapped[str | None] = mapped_column(String(100))

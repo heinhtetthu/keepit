@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictException, NotFoundException
 from app.models.employee import Employee
+from app.models.shared_account import SharedAccount
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate, EmployeeImportRequest, EmployeeBulkUpdate, EmployeeBulkDelete, clean_bus
 from app.services.audit import log_audit
 
@@ -15,6 +16,13 @@ EXTRA_FIELDS = {"username", "phone", "regions", "gender", "avatar_url", "join_da
 def _clean(v: str | None) -> str | None:
     v = (v or "").strip()
     return v or None
+
+
+async def _not_shared(db: AsyncSession, name: str) -> None:
+    """Licenses name their holder, so an employee and a shared account cannot have the same name."""
+    from sqlalchemy import func
+    if (await db.execute(select(SharedAccount.id).where(func.lower(SharedAccount.name) == name.strip().lower()))).first():
+        raise ConflictException(f"'{name.strip()}' is a shared account. Give the employee another name.")
 
 
 async def _department_name(db: AsyncSession, name: str | None) -> str | None:
@@ -76,6 +84,7 @@ class _Import:
     def __init__(self) -> None:
         self.people: dict[str, Employee] = {}
         self.departments: dict[str, str] = {}
+        self.shared: set[str] = set()
 
     @classmethod
     async def load(cls, db: AsyncSession) -> "_Import":
@@ -83,6 +92,7 @@ class _Import:
         out = cls()
         for e in (await db.execute(select(Employee))).scalars():
             out.people.setdefault((e.name or "").strip().lower(), e)
+        out.shared = {n.lower() for n in (await db.execute(select(SharedAccount.name))).scalars()}
         out.departments = {n.lower(): n for n in (await db.execute(select(Department.name))).scalars()}
         return out
 
@@ -135,6 +145,8 @@ async def import_employees(db: AsyncSession, data: EmployeeImportRequest, user_i
     created = updated = 0
     known = await _Import.load(db)
     for item in data.items:
+        if item.name.strip().lower() in known.shared:
+            raise ConflictException(f"'{item.name.strip()}' is a shared account, not an employee")
         _, was_existing = await _upsert(db, item, known)
         if was_existing:
             updated += 1
@@ -330,6 +342,10 @@ async def import_employee_file(
                 skipped += 1
                 errors.append(f"Row {n}: invalid email '{item.email}' - skipped")
                 continue
+            if item.name.strip().lower() in known.shared:
+                skipped += 1
+                errors.append(f"Row {n}: '{item.name.strip()}' is a shared account - skipped")
+                continue
             _, was_existing = await _upsert(db, item, known)
             if was_existing:
                 updated += 1
@@ -356,6 +372,7 @@ async def create_employee(db: AsyncSession, data: EmployeeCreate, user_id: int) 
     )).scalar_one_or_none()
     if dupe:
         raise ConflictException(f"An employee named '{data.name}' already exists")
+    await _not_shared(db, data.name)
     employee = Employee(
         name=data.name.strip(),
         email=data.email,
@@ -388,6 +405,7 @@ async def update_employee(db: AsyncSession, employee_id: int, data: EmployeeUpda
         )).scalar_one_or_none()
         if dupe:
             raise ConflictException(f"An employee named '{updates['name']}' already exists")
+        await _not_shared(db, updates["name"])
         updates["name"] = updates["name"].strip()
     resolved_bus = data.resolved_business_units()
     if resolved_bus is not None:

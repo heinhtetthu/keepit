@@ -35,7 +35,7 @@ export const keys = {
 }
 
 /** Everything an asset write can change. */
-const ASSET_FAMILY = ['assets', 'asset', 'borrows', 'repair-log', 'maintenance-log', 'employee-overview', 'employees', 'asset-summary', 'documents']
+const ASSET_FAMILY = ['assets', 'asset', 'borrows', 'repair-log', 'maintenance-log', 'employee-overview', 'employees', 'shared-accounts', 'asset-summary', 'documents']
 
 export function useInvalidateAssets() {
   const qc = useQueryClient()
@@ -102,6 +102,12 @@ export function useEmployees(includeInactive = false) {
 export function useEmployeeOverview(id: number) {
   const api = useApi()
   return useQuery({ queryKey: keys.employee(id), queryFn: () => api.employees.overview(id), enabled: id > 0 })
+}
+
+/** Generic accounts (hr@, finance@) that hold licenses without being employees. */
+export function useSharedAccounts(enabled = true) {
+  const api = useApi()
+  return useQuery({ queryKey: ['shared-accounts'], queryFn: api.sharedAccounts.list, staleTime: 10_000, enabled })
 }
 
 export function useAssetSummary(enabled = true) {

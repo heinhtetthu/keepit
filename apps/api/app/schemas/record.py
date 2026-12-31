@@ -18,7 +18,8 @@ class BulkRecordRow(BaseModel):
     """One record of a bulk add: who holds it, and any value that differs from the shared ones."""
     name: str | None = Field(default=None, max_length=500)
     employee_id: int | None = None
-    holder: str | None = Field(default=None, max_length=200, description="A holder who is not in the employee list")
+    shared_account_id: int | None = None
+    holder: str | None = Field(default=None, max_length=200, description="A holder who is neither an employee nor a shared account")
     values: list[RecordValueInput] = []
 
 

@@ -10,7 +10,8 @@ import Combobox, { type ComboOption } from '@/components/ui/combobox'
 import { toast } from '@/components/ui/toaster'
 import { cn } from '@/lib/utils'
 import { apiError, seatFields, todayLocal } from '@/lib/seats'
-import type { Employee, RecordItem, RecordType } from '../types'
+import { holderIds, useHolders } from '@/lib/holders'
+import type { RecordItem, RecordType } from '../types'
 
 export type SeatMode = 'reassign' | 'swap' | 'unassign'
 
@@ -35,23 +36,7 @@ export function seatOf(rt: RecordType, values: Record<string, any>, id: number, 
 const UNASSIGN_REASONS = ['Resignation', 'No longer needed', 'Moved to another seat', 'Other']
 const UNASSIGNED = '__unassigned__'
 
-const SEAT_KEYS = [['records'], ['record'], ['record-assignments'], ['records-summary'], ['employee-holdings'], ['seat-options'], ['dashboard']]
-
-function useEmployeeOptions(enabled: boolean) {
-  const { data: employees = [] } = useQuery<Employee[]>({
-    queryKey: ['employees'],
-    queryFn: async () => (await api.get('/employees')).data,
-    enabled,
-  })
-  const options: ComboOption[] = useMemo(() => employees.map((e) => ({
-    value: String(e.id),
-    label: e.name,
-    sublabel: [e.email, e.business_units.join(', ')].filter(Boolean).join(' · ') || undefined,
-    keywords: `${e.email || ''} ${e.business_units.join(' ')}`,
-    leading: <Avatar name={e.name} size="sm" />,
-  })), [employees])
-  return { employees, options }
-}
+const SEAT_KEYS = [['records'], ['record'], ['record-assignments'], ['records-summary'], ['employee-holdings'], ['employee-overview'], ['shared-accounts'], ['shared-account'], ['typed-holders'], ['free-licenses'], ['seat-options'], ['dashboard']]
 
 function useSeatOptions(recordType: RecordType, enabled: boolean, exclude: number[] = []) {
   const { data } = useQuery<{ items: RecordItem[] }>({
@@ -100,9 +85,9 @@ export default function SeatDialog({ mode, seat, recordType, onClose }: {
   const [targetId, setTargetId] = useState<string | null>(null)
   const [reason, setReason] = useState(UNASSIGN_REASONS[0])
   const [error, setError] = useState('')
-  const { employees, options: people } = useEmployeeOptions(mode === 'reassign')
+  const { byKey, options: people } = useHolders(mode === 'reassign')
   const { seats, options: seatOptions } = useSeatOptions(recordType, mode === 'swap', [seat.id])
-  const employee = employees.find((e) => String(e.id) === personId) || null
+  const employee = byKey(personId)
   const target = seats.find((s) => String(s.id) === targetId) || null
 
   const submit = useMutation({
@@ -110,7 +95,7 @@ export default function SeatDialog({ mode, seat, recordType, onClose }: {
       if (mode === 'swap') return api.post(`/records/${seat.id}/swap`, { other_record_id: target!.id, effective_date: date, notes: notes.trim() || null })
       if (mode === 'unassign') return api.post(`/records/${seat.id}/assignments`, { unassign: true, effective_date: date, reason, notes: notes.trim() || null })
       return api.post(`/records/${seat.id}/assignments`, {
-        employee_id: employee?.id ?? null, employee_name: employee ? employee.name : customName,
+        ...holderIds(employee), employee_name: employee ? employee.name : customName,
         business_unit: bu, effective_date: date, reason: seat.holder ? 'Reassigned' : 'Assigned', notes: notes.trim() || null,
       })
     },
@@ -150,12 +135,12 @@ export default function SeatDialog({ mode, seat, recordType, onClose }: {
               options={people.filter((p) => p.label !== seat.holder)}
               value={personId ?? customName}
               allowCustom
-              placeholder="Choose a person"
+              placeholder="Choose a person or shared account"
               searchPlaceholder="Search name, email or unit"
               onChange={(v, isCustom) => {
                 if (isCustom) { setCustomName(v); setPersonId(null); setBu(null); return }
                 setPersonId(v); setCustomName(null)
-                const e = employees.find((x) => String(x.id) === v)
+                const e = byKey(v)
                 setBu(e && e.business_units.length === 1 ? e.business_units[0] : null)
               }}
             />
@@ -212,9 +197,9 @@ export function BulkSeatDialog({ records, recordType, onClose }: { records: Reco
   const [date, setDate] = useState(todayLocal())
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
-  // per seat: employee id, "custom:<name>", UNASSIGNED, or null = keep
+  // per seat: holder key (see lib/holders), "custom:<name>", UNASSIGNED, or null = keep
   const [targets, setTargets] = useState<Record<number, string | null>>({})
-  const { employees, options: people } = useEmployeeOptions(true)
+  const { holders, byKey, options: people } = useHolders()
   const choices: ComboOption[] = useMemo(() => [
     { value: UNASSIGNED, label: 'Unassigned', sublabel: 'Free the seat', leading: <Avatar name={null} size="sm" /> },
     ...people,
@@ -222,19 +207,19 @@ export function BulkSeatDialog({ records, recordType, onClose }: { records: Reco
 
   const holderToValue = (holder: string | null) => {
     if (!holder) return UNASSIGNED
-    const e = employees.find((x) => x.name.toLowerCase() === holder.toLowerCase())
-    return e ? String(e.id) : `custom:${holder}`
+    const e = holders.find((x) => x.name.toLowerCase() === holder.toLowerCase())
+    return e ? e.key : `custom:${holder}`
   }
   const swapTwo = () => setTargets({ [seats[0].id]: holderToValue(seats[1].holder), [seats[1].id]: holderToValue(seats[0].holder) })
   const unassignAll = () => setTargets(Object.fromEntries(seats.map((s) => [s.id, UNASSIGNED])))
 
-  type BulkItem = { record_id: number; unassign?: boolean; employee_id?: number; employee_name?: string }
+  type BulkItem = { record_id: number; unassign?: boolean; employee_id?: number | null; shared_account_id?: number | null; employee_name?: string }
   const items = seats.flatMap((s): BulkItem[] => {
     const t = targets[s.id]
     if (!t) return []
     if (t === UNASSIGNED) return [{ record_id: s.id, unassign: true }]
     if (t.startsWith('custom:')) return [{ record_id: s.id, employee_name: t.slice(7) }]
-    return [{ record_id: s.id, employee_id: Number(t) }]
+    return [{ record_id: s.id, ...holderIds(byKey(t)) }]
   })
 
   const save = useMutation({
@@ -287,7 +272,7 @@ export function BulkSeatDialog({ records, recordType, onClose }: { records: Reco
                   value={t?.startsWith('custom:') ? t.slice(7) : t}
                   allowCustom
                   placeholder="Keep as is"
-                  searchPlaceholder="Search people"
+                  searchPlaceholder="Search people and shared accounts"
                   className={cn('h-9', t && 'border-primary/50 bg-primary/5')}
                   onChange={(v, isCustom) => setTargets((cur) => ({ ...cur, [s.id]: isCustom ? `custom:${v}` : v }))}
                 />

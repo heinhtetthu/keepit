@@ -8,6 +8,7 @@ from app.core.exceptions import AppException, ConflictException, ValidationExcep
 from app.models.assignment import RecordAssignment
 from app.models.employee import Employee
 from app.models.record import Record
+from app.models.shared_account import SharedAccount
 from app.schemas.record import BulkRecordCreate, RecordCreate, RecordValueInput
 from app.services import assignment as seats
 from app.services.record import lock_type, new_record, save_records
@@ -20,7 +21,7 @@ def _message(e: AppException) -> str:
 async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCreate, user_id: int) -> dict[str, Any]:
     """All rows in one transaction: if one is refused, nothing is saved and the message names the row.
 
-    A row's values win over the shared ones. Picking an employee fills the type's holder,
+    A row's values win over the shared ones. Picking an employee or shared account fills the type's holder,
     email and (when they have exactly one) business unit. Rows without a name are called
     "{product or base name} - {holder}", or "{base name} 1, 2, 3" on types without a holder.
     """
@@ -33,7 +34,9 @@ async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCre
     product_f = seats._find_field(seats.PRODUCT_NAMES, record_type)
     ids = {r.employee_id for r in data.rows if r.employee_id is not None}
     employees = {e.id: e for e in (await db.execute(select(Employee).where(Employee.id.in_(ids)))).scalars()} if ids else {}
-    if assignee_f is None and any(r.employee_id or (r.holder or "").strip() for r in data.rows):
+    ids = {r.shared_account_id for r in data.rows if r.shared_account_id is not None}
+    accounts = {a.id: a for a in (await db.execute(select(SharedAccount).where(SharedAccount.id.in_(ids)))).scalars()} if ids else {}
+    if assignee_f is None and any(r.employee_id or r.shared_account_id or (r.holder or "").strip() for r in data.rows):
         raise ValidationException(f"{record_type.name} records have no holder field")
 
     # Names are unique per type, records in Trash included.
@@ -57,13 +60,17 @@ async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCre
         return name
 
     shared = {v.field_id: v.value for v in data.values}
-    created: list[tuple[Record, Employee | None]] = []
+    created: list[tuple[Record, seats.Holder | None]] = []
     for i, r in enumerate(data.rows, 1):
         employee = None
         if r.employee_id is not None:
             employee = employees.get(r.employee_id)
             if employee is None:
                 raise ValidationException(f"Row {i}: that employee no longer exists")
+        elif r.shared_account_id is not None:
+            employee = accounts.get(r.shared_account_id)
+            if employee is None:
+                raise ValidationException(f"Row {i}: that shared account no longer exists")
         holder = employee.name if employee else (r.holder or "").strip() or None
         values = dict(shared)
         if assignee_f is not None:
@@ -92,9 +99,10 @@ async def bulk_create(db: AsyncSession, record_type_id: int, data: BulkRecordCre
     await save_records(db, record_type, [r for r, _ in created], user_id)
     if record_type.track_ownership and assignee_f is not None:
         for record, employee in created:
-            # First entry of "Who had it", linked to the employee straight away.
+            # First entry of "Who had it", linked to its holder straight away.
             entry: RecordAssignment = seats._baseline_entry(record, record_type)
-            entry.employee_id, entry.created_by = employee.id if employee else None, user_id
+            seats.link(entry, employee)
+            entry.created_by = user_id
             db.add(entry)
         await db.flush()
     return {"created": len(created), "items": [{"id": r.id, "name": r.name} for r, _ in created]}

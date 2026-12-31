@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
-import { ArrowLeftRight, FileUp, Handshake, Laptop, ListTodo, Search, UserMinus, UserPlus, Wrench, ClipboardCheck } from 'lucide-react'
+import { ArrowLeftRight, AtSign, FileUp, Handshake, Laptop, ListTodo, Search, UserMinus, UserPlus, Wrench, ClipboardCheck } from 'lucide-react'
 import api from '@/lib/api'
 import Modal from '@/components/ui/modal'
 import TypeIcon from '@/components/TypeIcon'
@@ -12,6 +12,7 @@ import AssetFormDialog from '@/components/assets/AssetFormDialog'
 import { BorrowDialog, LogForAssetDialog } from '@/components/assets/ActionDialogs'
 import { UploadDialog } from '@/components/documents/DocumentDialogs'
 import EmployeeFormDialog from '@/components/EmployeeFormDialog'
+import { SharedAccountForm } from '@/components/SharedAccounts'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 import type { RecordType } from '../types'
@@ -19,7 +20,7 @@ import type { RecordType } from '../types'
 export const useCreateMenu = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({ open: false, setOpen: (open) => set({ open }) }))
 
 type Action = { key: string; group: 'Records' | 'Assets' | 'People & documents'; title: string; hint: string; icon: ReactNode; run: () => void }
-type Pending = { kind: 'record'; type: RecordType } | { kind: 'asset' | 'borrow' | 'employee' | 'upload' | 'task' } | { kind: 'repair' | 'maintenance' }
+type Pending = { kind: 'record'; type: RecordType } | { kind: 'asset' | 'borrow' | 'employee' | 'shared' | 'upload' | 'task' } | { kind: 'repair' | 'maintenance' }
 
 /** The create menu. Opens with C anywhere in the app (outside text fields), the dashboard's Create button, or the mobile + button. */
 export default function CreateMenu({ enabled = true }: { enabled?: boolean }) {
@@ -55,6 +56,7 @@ export default function CreateMenu({ enabled = true }: { enabled?: boolean }) {
     if (has('asset.edit')) list.push({ key: 'assign', group: 'Assets', title: 'Assign assets', hint: 'Equip a new hire in one go', icon: <ArrowLeftRight className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=assign') } })
     list.push({ key: 'task', group: 'People & documents', title: 'Task', hint: 'Ask a person or team to do something', icon: <ListTodo className="h-[18px] w-[18px]" />, run: go({ kind: 'task' }) })
     if (has('employee.manage')) list.push({ key: 'emp', group: 'People & documents', title: 'Employee', hint: 'Add someone to the directory', icon: <UserPlus className="h-[18px] w-[18px]" />, run: go({ kind: 'employee' }) })
+    if (has('employee.manage')) list.push({ key: 'shared', group: 'People & documents', title: 'Shared account', hint: 'hr@, finance@ and other generic accounts', icon: <AtSign className="h-[18px] w-[18px]" />, run: go({ kind: 'shared' }) })
     if (has('document.upload')) list.push({ key: 'doc', group: 'People & documents', title: 'Upload documents', hint: 'Invoices, warranties, contracts…', icon: <FileUp className="h-[18px] w-[18px]" />, run: go({ kind: 'upload' }) })
     if (has('asset.edit') || has('record.edit')) list.push({ key: 'off', group: 'People & documents', title: 'Offboard someone', hint: 'Return assets, release seats', icon: <UserMinus className="h-[18px] w-[18px]" />, run: () => { setOpen(false); navigate('/quick-actions?tab=offboard') } })
     return list
@@ -99,6 +101,7 @@ export default function CreateMenu({ enabled = true }: { enabled?: boolean }) {
       {pending?.kind === 'asset' && <AssetFormDialog onClose={() => setPending(null)} onSaved={(a) => navigate(`/assets/${a.id}`)} />}
       {pending?.kind === 'borrow' && <BorrowDialog onClose={() => setPending(null)} />}
       {pending?.kind === 'employee' && <EmployeeFormDialog onClose={() => setPending(null)} />}
+      {pending?.kind === 'shared' && <SharedAccountForm onClose={() => setPending(null)} />}
       {pending?.kind === 'task' && <TaskDialog onClose={() => setPending(null)} />}
       {pending?.kind === 'upload' && <UploadDialog onClose={() => setPending(null)} />}
       {(pending?.kind === 'repair' || pending?.kind === 'maintenance') && <LogForAssetDialog kind={pending.kind} onClose={() => setPending(null)} />}

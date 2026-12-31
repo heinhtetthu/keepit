@@ -129,7 +129,7 @@ export function Features() {
           <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">Add the purchase invoice: done by Sofia Marsh</span></div>
         </div>
       </Card></Reveal>
-      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={ListPlus} title="A whole batch in one go" text="Bought ten licenses? Fill in what they share once, then pair each one with its holder: pick people, or paste a list of names or emails.">
+      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={ListPlus} title="A whole batch in one go" text="Bought ten licenses? Fill in what they share once, then pair each one with its holder: pick people or shared accounts such as hr@, or paste a list of names or emails.">
         <div className="mt-5 space-y-2 text-sm">
           <div className="rounded-lg bg-gray-50 px-3 py-2 text-gray-700">Microsoft 365 Business Standard · Yearly · Expires Jan 14</div>
           {[['Chloe Turner', 'Summit'], ['Rafael Tan', 'Harbor'], ['Julia Sato', 'Northwind']].map(([n, u]) => (

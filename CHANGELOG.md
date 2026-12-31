@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.19.0 - 2026-12-31
+
+Licenses can belong to shared accounts such as hr@ and finance@, not only to employees.
+
+### Added
+* **Shared accounts** next to the employee directory: name, address, business unit and the person responsible. They are not counted as employees.
+* **Needs its own license:** say which accounts need one. The list shows which have a license, which still need one and which work without. **Assign a license** on an account gives it a free one.
+* Shared accounts can be picked wherever a license holder is chosen, marked *Shared*, and are matched by **Paste a list**. They show in search and in Create.
+* **Typed holders** such as "hr@…" on existing licenses can be linked to shared accounts in one go, with their history.
+* **Offboarding** names the shared accounts the person looks after and hands them to someone else. An employee's page shows what they look after.
+
+### Changed
+* Picking a holder on a license record fills in their email address and, when they have only one, their business unit.
+* An employee can no longer be given the name or address of a shared account.
+
 ## 3.18.1 - 2026-12-31
 
 License records open calmly too, and the landing page shows today's Keepit.

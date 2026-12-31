@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileUp, Mail, MessageSquare, Pencil, Phone } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, AtSign, FileUp, Mail, MessageSquare, Pencil, Phone } from 'lucide-react'
 import EmployeeFormDialog from '@/components/EmployeeFormDialog'
 import { formatDate, useEmployeeOverview, type Asset, type Borrow } from '@workspace/core'
 import { Button } from '@/components/ui/button'
@@ -60,6 +60,7 @@ export default function EmployeeDetail() {
             {e.email && <a className="inline-flex min-w-0 items-center gap-1.5 hover:underline" href={`mailto:${e.email}`} title={e.email}><Mail className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{e.email}</span></a>}
             {e.phone && <a className="inline-flex items-center gap-1.5 whitespace-nowrap hover:underline" href={`tel:${e.phone}`}><Phone className="h-3.5 w-3.5 shrink-0" />{e.phone}</a>}
             {facts.length > 0 && <span>{facts.join(' · ')}</span>}
+            {data.shared_accounts.length > 0 && <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5"><AtSign className="h-3.5 w-3.5 shrink-0" />Looks after {data.shared_accounts.map((a, i) => <span key={a.id}><Link className="text-primary hover:underline" to={`/employees/shared/${a.id}`} title={a.email}>{a.name}</Link>{i < data.shared_accounts.length - 1 && ','}</span>)}</span>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">

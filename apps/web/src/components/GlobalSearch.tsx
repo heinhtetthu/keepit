@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Laptop, Search, UserRound } from 'lucide-react'
+import { AtSign, FileText, Laptop, Search, UserRound } from 'lucide-react'
 import api from '@/lib/api'
 import TypeIcon from '@/components/TypeIcon'
 import { cn } from '@/lib/utils'
 
 interface SearchResults {
   results: {
-    kind: 'record' | 'type' | 'asset' | 'employee' | 'document'
+    kind: 'record' | 'type' | 'asset' | 'employee' | 'shared_account' | 'document'
     url: string
     title: string
     subtitle: string
@@ -117,6 +117,7 @@ export default function GlobalSearch({ className, autoFocus }: { className?: str
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary [&_svg]:text-primary">
                     {r.kind === 'asset' ? <Laptop className="h-4 w-4 text-gray-600" />
                       : r.kind === 'employee' ? <UserRound className="h-4 w-4 text-gray-600" />
+                      : r.kind === 'shared_account' ? <AtSign className="h-4 w-4 text-gray-600" />
                       : r.kind === 'document' ? <FileText className="h-4 w-4 text-gray-600" />
                       : <TypeIcon icon={r.icon ?? null} className="h-4 w-4 text-gray-600" />}
                   </span>
@@ -134,7 +135,7 @@ export default function GlobalSearch({ className, autoFocus }: { className?: str
       {open && !q.trim() && (
         <div className="absolute left-0 right-0 z-50 mt-1.5 animate-pop-in rounded-xl border bg-white px-4 py-3 shadow-pop">
           <p className="text-xs text-gray-400">
-            Search records, assets (brand, model, serial), employees and documents.
+            Search records, assets (brand, model, serial), employees, shared accounts and documents.
             Press <kbd className="rounded border border-gray-200 bg-white px-1 py-0.5 text-[10px]">Esc</kbd> to close.
           </p>
         </div>

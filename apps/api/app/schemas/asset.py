@@ -344,6 +344,7 @@ class OffboardRequest(BaseModel):
     close_borrows: bool = True
     release_seats: bool = True
     deactivate: bool = True
+    hand_over_to: int | None = Field(default=None, description="Employee who takes over the shared accounts this person looks after")
 
 
 class AssetFilters(BaseModel):

@@ -12,6 +12,7 @@
 | Hardening | [hardening.md](hardening.md) |
 | Assistant and navigation | [assistant-and-navigation.md](assistant-and-navigation.md) |
 | Record types and custom fields | [record-types.md](record-types.md), [custom-fields.md](custom-fields.md) |
+| Shared accounts (hr@, finance@) as license holders | [shared-accounts.md](shared-accounts.md) |
 | Comments, mentions, tasks and teams | [collaboration.md](collaboration.md) |
 | Reminders and Telegram | [reminders.md](reminders.md), [reminder-messages.md](reminder-messages.md), [telegram.md](telegram.md) |
 | Reports and forecasting | [reports.md](reports.md), [renewal-forecast.md](renewal-forecast.md) |

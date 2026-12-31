@@ -1667,7 +1667,7 @@ export interface paths {
         /**
          * Offboard Employee
          * @description One offboarding flow: return held assets, close open borrows, release
-         *     license seats, then deactivate (with a resignation date).
+         *     license seats, hand over shared accounts, then deactivate (with a resignation date).
          */
         post: operations["offboard_employee_api_v1_employees__employee_id__offboard_post"];
         delete?: never;
@@ -3593,7 +3593,7 @@ export interface paths {
         };
         /**
          * Search All
-         * @description ⌘K across records (by type access), assets, employees and documents.
+         * @description ⌘K across records (by type access), assets, employees, shared accounts and documents.
          *     Each section appears only for users with the matching view permission.
          */
         get: operations["search_all_api_v1_search_all_get"];
@@ -4002,6 +4002,129 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shared Accounts
+         * @description Generic accounts (hr@, finance@) that can hold licenses without being employees.
+         */
+        get: operations["list_shared_accounts_api_v1_shared_accounts_get"];
+        put?: never;
+        /** Create Shared Account */
+        post: operations["create_shared_account_api_v1_shared_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-accounts/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert Typed Holders
+         * @description Turn typed holders into shared accounts; their licenses and history are linked to them.
+         */
+        post: operations["convert_typed_holders_api_v1_shared_accounts_convert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-accounts/free-licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Free Licenses
+         * @description Licenses nobody holds, in the record types you can edit.
+         */
+        get: operations["list_free_licenses_api_v1_shared_accounts_free_licenses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-accounts/hand-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over Shared Accounts
+         * @description Give several accounts another responsible person.
+         */
+        post: operations["hand_over_shared_accounts_api_v1_shared_accounts_hand_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-accounts/typed-holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Typed Holders
+         * @description License holders that were typed in, which may really be shared accounts.
+         */
+        get: operations["list_typed_holders_api_v1_shared_accounts_typed_holders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shared Account Overview */
+        get: operations["shared_account_overview_api_v1_shared_accounts__account_id__get"];
+        /**
+         * Update Shared Account
+         * @description A new name or address also changes the licenses it holds.
+         */
+        put: operations["update_shared_account_api_v1_shared_accounts__account_id__put"];
+        post?: never;
+        /** Delete Shared Account */
+        delete: operations["delete_shared_account_api_v1_shared_accounts__account_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4988,6 +5111,8 @@ export interface components {
             notes?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Shared Account Id */
+            shared_account_id?: number | null;
             /**
              * Unassign
              * @default false
@@ -5042,6 +5167,8 @@ export interface components {
             reason: string | null;
             /** Record Id */
             record_id: number;
+            /** Shared Account Id */
+            shared_account_id: number | null;
         };
         /**
          * AssignmentUpdate
@@ -5064,6 +5191,8 @@ export interface components {
             notes?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Shared Account Id */
+            shared_account_id?: number | null;
         };
         /** AuditChange */
         AuditChange: {
@@ -5440,11 +5569,13 @@ export interface components {
             employee_id?: number | null;
             /**
              * Holder
-             * @description A holder who is not in the employee list
+             * @description A holder who is neither an employee nor a shared account
              */
             holder?: string | null;
             /** Name */
             name?: string | null;
+            /** Shared Account Id */
+            shared_account_id?: number | null;
             /**
              * Values
              * @default []
@@ -5623,6 +5754,40 @@ export interface components {
         ConfirmIn: {
             /** Token */
             token: string;
+        };
+        /** ConvertItem */
+        ConvertItem: {
+            account?: components["schemas"]["SharedAccountIn"] | null;
+            /**
+             * Account Id
+             * @description Link to this account instead of making a new one
+             */
+            account_id?: number | null;
+            /**
+             * Holder
+             * @description The holder as typed
+             */
+            holder: string;
+            /**
+             * Holder Email
+             * @description The Email on those licenses, as listed
+             */
+            holder_email?: string | null;
+        };
+        /** ConvertRequest */
+        ConvertRequest: {
+            /** Items */
+            items: components["schemas"]["ConvertItem"][];
+        };
+        /** ConvertResult */
+        ConvertResult: {
+            /** Created */
+            created: number;
+            /**
+             * Linked
+             * @description Licenses that now belong to a shared account
+             */
+            linked: number;
         };
         /** CurrencySettings */
         CurrencySettings: {
@@ -6123,6 +6288,13 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HandOverRequest */
+        HandOverRequest: {
+            /** Ids */
+            ids: number[];
+            /** Responsible Id */
+            responsible_id: number | null;
+        };
         /** HistoryChange */
         HistoryChange: {
             /** After */
@@ -6551,6 +6723,11 @@ export interface components {
              * Format: date
              */
             effective_date: string;
+            /**
+             * Hand Over To
+             * @description Employee who takes over the shared accounts this person looks after
+             */
+            hand_over_to?: number | null;
             /**
              * Reason
              * @default Resignation
@@ -7169,6 +7346,11 @@ export interface components {
             /** Effective Date */
             effective_date: string;
             /**
+             * Hand Over To
+             * @description Employee who takes over the shared accounts this person looks after
+             */
+            hand_over_to?: number | null;
+            /**
              * Reason
              * @default Resignation
              */
@@ -7593,6 +7775,23 @@ export interface components {
             /** Visible Columns */
             visible_columns?: string[] | null;
         };
+        /** SeatOut */
+        SeatOut: {
+            /** Name */
+            name: string;
+            /** Product */
+            product: string | null;
+            /** Record Id */
+            record_id: number;
+            /** Record Type Id */
+            record_type_id: number;
+            /** Record Type Name */
+            record_type_name: string;
+            /** Record Type Slug */
+            record_type_slug: string;
+            /** Since */
+            since: string | null;
+        };
         /** SerialSettingResponse */
         SerialSettingResponse: {
             /** Asset Type */
@@ -7626,6 +7825,83 @@ export interface components {
             app_name?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** SharedAccountDetail */
+        SharedAccountDetail: {
+            account: components["schemas"]["SharedAccountOut"];
+            /** Seats */
+            seats: components["schemas"]["SeatOut"][];
+        };
+        /** SharedAccountIn */
+        SharedAccountIn: {
+            /** Business Unit */
+            business_unit?: string | null;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /**
+             * Needs License
+             * @description This account must hold a license of its own
+             * @default false
+             */
+            needs_license: boolean;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Responsible Id
+             * @description The employee who looks after this account
+             */
+            responsible_id?: number | null;
+        };
+        /** SharedAccountOut */
+        SharedAccountOut: {
+            /** Business Unit */
+            business_unit: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /** Id */
+            id: number;
+            /**
+             * Licenses
+             * @description Licenses it holds now, in the record types you can see
+             */
+            licenses: number | null;
+            /** Name */
+            name: string;
+            /** Needs License */
+            needs_license: boolean;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Responsible Active
+             * @description False: that person has left, someone else should take over
+             */
+            responsible_active: boolean | null;
+            /** Responsible Id */
+            responsible_id: number | null;
+            /** Responsible Name */
+            responsible_name: string | null;
+        };
+        /** SharedAccountUpdate */
+        SharedAccountUpdate: {
+            /** Business Unit */
+            business_unit?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Needs License */
+            needs_license?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Responsible Id */
+            responsible_id?: number | null;
         };
         /** SignupIn */
         SignupIn: {
@@ -7934,6 +8210,25 @@ export interface components {
              */
             token_type: string;
         };
+        /**
+         * TypedHolder
+         * @description A license holder that was typed in and is neither an employee nor a shared account.
+         */
+        TypedHolder: {
+            /**
+             * Account Id
+             * @description A shared account with this address already exists
+             */
+            account_id: number | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Email */
+            email: string | null;
+            /** Holder */
+            holder: string;
+            /** Licenses */
+            licenses: number;
+        };
         /** UserCreate */
         UserCreate: {
             /**
@@ -8071,6 +8366,8 @@ export interface components {
             employee_name?: string | null;
             /** Record Id */
             record_id: number;
+            /** Shared Account Id */
+            shared_account_id?: number | null;
             /**
              * Unassign
              * @default false
@@ -16545,6 +16842,262 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    list_shared_accounts_api_v1_shared_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedAccountOut"][];
+                };
+            };
+        };
+    };
+    create_shared_account_api_v1_shared_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    convert_typed_holders_api_v1_shared_accounts_convert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_free_licenses_api_v1_shared_accounts_free_licenses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatOut"][];
+                };
+            };
+        };
+    };
+    hand_over_shared_accounts_api_v1_shared_accounts_hand_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_typed_holders_api_v1_shared_accounts_typed_holders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypedHolder"][];
+                };
+            };
+        };
+    };
+    shared_account_overview_api_v1_shared_accounts__account_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_shared_account_api_v1_shared_accounts__account_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_shared_account_api_v1_shared_accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

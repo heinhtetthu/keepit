@@ -9,7 +9,8 @@ import { useDefaultCurrency } from '@/components/CurrencyInput'
 import { seatFields } from '@/lib/seats'
 import { cn } from '@/lib/utils'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import type { RecordType, RecordField, Employee } from '../types'
+import { useHolders, type Holder } from '@/lib/holders'
+import type { RecordType, RecordField } from '../types'
 
 export interface EditableRecord {
   updated_at?: string
@@ -74,12 +75,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
     .filter((f) => f.active)
     .sort((a, b) => a.display_order - b.display_order)
 
-  const { data: employees } = useQuery<Employee[]>({
-    queryKey: ['employees'],
-    queryFn: async () => (await api.get('/employees')).data,
-    enabled: isTracked || activeFields.some((f) => f.field_type === 'employee'),
-    retry: 1,
-  })
+  const { holders } = useHolders(isTracked || activeFields.some((f) => f.field_type === 'employee'))
 
   const { data: businessUnits } = useQuery<{ id: number; name: string; active: boolean }[]>({
     queryKey: ['business-units'],
@@ -179,6 +175,16 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
     }
   }
 
+  /** On license types the email and unit follow the person or shared account that is picked. */
+  const pickHolder = (v: any) => {
+    setValue(assigneeField!.slug, v)
+    const holder = isTracked ? holders.find((h) => h.name === v) : null
+    if (!isTracked || (v && !holder)) return
+    const sf = seatFields(recordType)
+    if (sf.email) setValue(sf.email.slug, holder?.email ?? '')
+    if (sf.businessUnit && holder?.business_units.length === 1) setValue(sf.businessUnit.slug, holder.business_units[0])
+  }
+
   const setValue = (slug: string, value: any) => {
     setValues((prev) => ({ ...prev, [slug]: value }))
     setFieldErrors((prev) => {
@@ -191,7 +197,7 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
 
   const renderField = (field: RecordField) => (
     <RecordFieldInput field={field} value={values[field.slug]} error={fieldErrors[field.slug]} editing={!!record}
-      onChange={(v) => setValue(field.slug, v)} employees={employees} businessUnits={businessUnits} />
+      onChange={(v) => (field.id === assigneeField?.id ? pickHolder(v) : setValue(field.slug, v))} holders={holders} businessUnits={businessUnits} />
   )
 
   return (
@@ -276,9 +282,9 @@ export default function DynamicForm({ recordType, record, onClose, onSaved }: Pr
 }
 
 /** The right input for a record field, with its label, help and error. */
-export function RecordFieldInput({ field, value: v, onChange, error: err, employees, businessUnits, editing, bare }: {
+export function RecordFieldInput({ field, value: v, onChange, error: err, holders, businessUnits, editing, bare }: {
   field: RecordField; value: any; onChange: (v: any) => void; error?: string
-  employees?: Employee[]; businessUnits?: { id: number; name: string; active: boolean }[]
+  holders?: Holder[]; businessUnits?: { id: number; name: string; active: boolean }[]
   /** An existing record: a blank secret keeps the stored one. */
   editing?: boolean
   /** Only the control, for table rows that have a column heading. */
@@ -301,24 +307,24 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, employ
     </div>
   )
 
-  // Employee field: pick from the employee master list (Settings → Employees).
+  // Employee field: pick an employee or a shared account (Employees page).
   if (field.field_type === 'employee') {
-    const emps = employees || []
+    const emps = holders || []
     const isCustom = v === CUSTOM_ASSIGNEE || (!!v && !emps.some((e) => e.name === v))
     if (!isCustom) {
       return wrap(
         <SearchableSelect
           options={[
             ...emps.map((e) => {
-              const bus = (e.business_units || [])
+              const bus = [...(e.shared ? ['Shared'] : []), ...e.business_units]
               const buTag = bus.length ? bus.slice(0, 2).join(' / ') + (bus.length > 2 ? '…' : '') : null
-              return { value: e.name, label: buTag ? `${e.name} · ${buTag}` : e.name }
+              return { value: e.name, label: buTag ? `${e.name} · ${buTag}` : e.name, keywords: e.email ?? '' }
             }),
             { value: CUSTOM_ASSIGNEE, label: 'Other (type manually)…' },
           ]}
           value={v ?? ''}
           onChange={(val) => onChange(val)}
-          placeholder={field.required ? 'Select employee…' : 'Select employee or leave empty'}
+          placeholder={field.required ? 'Select a holder…' : 'Select a holder or leave empty'}
         />
       )
     }
@@ -331,7 +337,7 @@ export function RecordFieldInput({ field, value: v, onChange, error: err, employ
           placeholder="Team / external name"
         />
         <button type="button" className="text-xs text-primary hover:underline" onClick={() => onChange('')}>
-          ← back to employee list
+          ← back to the list
         </button>
       </div>
     )

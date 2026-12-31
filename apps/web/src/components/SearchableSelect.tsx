@@ -3,7 +3,7 @@ import { ChevronDown, X, Check, Search } from 'lucide-react'
 import { fieldClass } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
-export interface SSOpt { value: string; label: string }
+export interface SSOpt { value: string; label: string; /** Also found by this text, such as an email address. */ keywords?: string }
 
 interface Props {
   options: SSOpt[]
@@ -39,7 +39,7 @@ export default function SearchableSelect({ options, value, onChange, multiple, p
     ? (Array.isArray(value) ? value : value ? [String(value)] : [])
     : (value == null || value === '' ? [] : [String(value)])
   const needle = query.trim().toLowerCase()
-  const filtered = needle ? options.filter((o) => o.label.toLowerCase().includes(needle) || o.value.toLowerCase().includes(needle)) : options
+  const filtered = needle ? options.filter((o) => o.label.toLowerCase().includes(needle) || o.value.toLowerCase().includes(needle) || !!o.keywords?.toLowerCase().includes(needle)) : options
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label || v
 
   const pick = (v: string) => {

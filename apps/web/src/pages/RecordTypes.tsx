@@ -49,7 +49,7 @@ const FIELD_TYPES = [
   { value: 'url', label: 'URL' },
   { value: 'select', label: 'Dropdown (select one)' },
   { value: 'multi_select', label: 'Multi Select' },
-  { value: 'employee', label: 'Employee (from employee list)' },
+  { value: 'employee', label: 'Employee or shared account' },
   { value: 'business_unit', label: 'Business Unit (from BU list)' },
 ]
 
@@ -212,7 +212,7 @@ function FieldManagerModal({ recordType, onClose, onAddField, onDeleteField, onE
             <p className="text-xs text-gray-400 mt-1">
               {seatFields(recordType).assignee
                 ? 'When on, adding a record asks for one or several, and several are each paired with an employee. Good for licences bought together.'
-                : 'Add an Employee field below to use this: bulk add pairs each record with a person.'}
+                : 'Add an Employee field below to use this: bulk add pairs each record with a holder.'}
             </p>
           </div>
           )}

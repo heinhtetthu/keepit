@@ -197,6 +197,7 @@ async def _collect(db: AsyncSession, ws: Workspace) -> list[tuple[str, bytes]]:
     from app.models.record import Record, RecordValue
     from app.models.record_type import RecordField, RecordType
     from app.models.reference import ReferenceItem
+    from app.models.shared_account import SharedAccount
     from app.models.renewal import RecordRenewal
     from app.services.sensitive import unpack
 
@@ -213,7 +214,7 @@ async def _collect(db: AsyncSession, ws: Workspace) -> list[tuple[str, bytes]]:
 
     for name, model in (("assets", Asset), ("asset_assignments", AssetAssignment), ("asset_repairs", AssetRepair),
                         ("asset_maintenance", AssetMaintenance), ("asset_borrows", AssetBorrow),
-                        ("employees", Employee), ("departments", Department), ("business_units", BusinessUnit),
+                        ("employees", Employee), ("shared_accounts", SharedAccount), ("departments", Department), ("business_units", BusinessUnit),
                         ("reference_items", ReferenceItem), ("record_renewals", RecordRenewal),
                         ("record_assignments", RecordAssignment), ("comments", Comment), ("tasks", Task)):
         await table(name, model)

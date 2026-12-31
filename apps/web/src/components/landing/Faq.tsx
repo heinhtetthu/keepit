@@ -10,6 +10,7 @@ const TOPICS: Topic[] = ['Getting started', 'Data & security', 'Billing', 'Sign-
 function faq(grace: number): { t: Topic; q: string; a: string }[] {
   return [
     { t: 'Getting started', q: 'Do we need to install anything?', a: 'No. Keepit runs in the browser on computers, tablets and phones. On a phone it has its own tab bar.' },
+    { t: 'Getting started', q: 'What about licenses for addresses like hr@ or finance@?', a: 'Add them as shared accounts. They hold licenses of their own without counting as employees, and each has a person responsible for it.' },
     { t: 'Getting started', q: 'Can we bring what we already track?', a: 'Yes. Import assets from a CSV file, and employees and renewal records from CSV or Excel files. Keepit checks every row before anything is saved.' },
     { t: 'Getting started', q: 'Does it use our local time?', a: 'Yes. Each workspace sets its own timezone, and renewal dates and reminders follow it.' },
     { t: 'Data & security', q: 'Is our data kept apart from other companies?', a: 'Yes. Each company has its own workspace, and the database itself refuses to show one workspace’s rows to another.' },

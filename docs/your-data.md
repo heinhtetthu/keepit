@@ -15,7 +15,7 @@ The latest export shows its progress (Requested, Building the ZIP, Ready to down
    |---|---|
    | `README.txt`, `workspace.json` | What is inside, when and by whom it was exported |
    | `assets.*`, `asset_assignments.*`, `asset_repairs.*`, `asset_maintenance.*`, `asset_borrows.*` | Assets and their history |
-   | `employees.*`, `departments.*`, `business_units.*`, `reference_items.*` | People and your lists |
+   | `employees.*`, `shared_accounts.*`, `departments.*`, `business_units.*`, `reference_items.*` | People and your lists |
    | `record_types.json`, `records.json`, `records/<type>.csv` | Record types with their fields; every record with its values; one spreadsheet per type |
    | `record_renewals.*`, `record_assignments.*` | Renewal and seat history |
    | `documents.*`, `documents/<id>-<file name>` | Document details and links, and every uploaded file |

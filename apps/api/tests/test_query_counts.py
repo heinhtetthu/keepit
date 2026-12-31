@@ -83,3 +83,9 @@ async def test_lists_and_bulk_jobs_do_not_query_per_row(client):
     await same("trash", ("GET", "/trash", {"params": {"page_size": 2}}), ("GET", "/trash", {"params": {"page_size": 50}}))
     await same("audit log", ("GET", "/audit-logs", {"params": {"page_size": 5}}), ("GET", "/audit-logs", {"params": {"page_size": 50}}))
     await same("employees", ("GET", "/employees", {"params": {"page_size": 2}}), ("GET", "/employees", {"params": {"page_size": 50}}))
+
+    before = await cost("GET", "/shared-accounts")
+    for i in range(12):
+        r = await client.post(f"{API}/shared-accounts", headers=h, json={"name": f"Shared {i}", "email": f"shared{i}@example.com", "responsible_id": person})
+        assert r.status_code == 201, r.text
+    assert await cost("GET", "/shared-accounts") <= before + 3

@@ -10,6 +10,7 @@ import { EmployeePicker, Field, useCan } from '@/components/assets/shared'
 import {
   DataTable, EmptyRows, TableTabs, TableToolbar, TitleCell, clientRows, csv, filterField, useTableState, type Column, type SortDef,
 } from '@/components/data-table'
+import HandOver from '@/components/HandOver'
 
 type Tab = 'assign' | 'reassign' | 'offboard'
 
@@ -157,7 +158,7 @@ function Offboard() {
   return (
     <Card><CardContent className="space-y-4 p-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Employee" className="sm:col-span-2"><EmployeePicker value={employeeId} onChange={setEmployeeId} /></Field>
+        <Field label="Employee" className="sm:col-span-2"><EmployeePicker value={employeeId} onChange={(id) => { setEmployeeId(id); setOpts({ ...opts, hand_over_to: null }) }} /></Field>
         <Field label="Last day"><Input type="date" value={opts.effective_date} onChange={(e) => setOpts({ ...opts, effective_date: e.target.value })} /></Field>
       </div>
       {data && <div className="space-y-2">
@@ -165,10 +166,11 @@ function Offboard() {
         {check('close_borrows', 'Close open borrows', openBorrows.length, can('asset.edit'))}
         {check('release_seats', 'Release license seats', data.seats.length, can('record.edit'))}
         {check('deactivate', 'Deactivate employee and set resignation date', null, can('employee.manage'))}
+        {data.shared_accounts.length > 0 && <HandOver accounts={data.shared_accounts} leaving={data.employee.id} value={opts.hand_over_to ?? null} onChange={(id) => setOpts({ ...opts, hand_over_to: id })} canManage={can('employee.manage')} />}
         {data.assets.length > 0 && <p className="text-xs text-gray-500">Assets: {data.assets.map((a) => a.display_name).join(', ')}</p>}
       </div>}
       <div className="flex justify-end"><Button variant="destructive" disabled={!employeeId || m.isPending} loading={m.isPending} onClick={() => m.mutate(undefined, {
-        onSuccess: (r) => { toast.success(`Offboarded: ${r.assets_returned} asset(s) returned, ${r.borrows_closed} borrow(s) closed, ${r.seats_released} seat(s) released`); setEmployeeId(null) },
+        onSuccess: (r) => { toast.success(`Offboarded: ${r.assets_returned} asset(s) returned, ${r.borrows_closed} borrow(s) closed, ${r.seats_released} seat(s) released${r.shared_accounts_handed_over ? `, ${r.shared_accounts_handed_over} shared account(s) handed over` : ''}`); setEmployeeId(null); setOpts({ ...opts, hand_over_to: null }) },
         onError: (e) => toast.error(errorMessage(e)),
       })}><Check className="mr-1.5 h-4 w-4" />Complete offboarding</Button></div>
     </CardContent></Card>

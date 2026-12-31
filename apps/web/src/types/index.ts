@@ -210,6 +210,7 @@ export interface RecordAssignment {
   id: number
   record_id: number
   employee_id: number | null
+  shared_account_id: number | null
   employee_name: string
   business_unit: string | null
   effective_date: string

@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 from typing import Any
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,6 +13,7 @@ from app.models.assignment import RecordAssignment
 from app.models.employee import Employee
 from app.models.record import Record, RecordValue
 from app.models.record_type import RecordType, RecordField
+from app.models.shared_account import SharedAccount
 from app.schemas.assignment import AssignmentCreate, AssignmentUpdate, BulkAssignRequest, SwapRequest, ReleaseRequest
 from app.services.audit import AuditBatch, log_audit
 from app.services.validation import COST_NAMES
@@ -126,6 +127,7 @@ def _serialize(ea: RecordAssignment) -> dict[str, Any]:
         "id": ea.id,
         "record_id": ea.record_id,
         "employee_id": ea.employee_id,
+        "shared_account_id": ea.shared_account_id,
         "employee_name": ea.employee_name,
         "business_unit": ea.business_unit,
         "effective_date": ea.effective_date,
@@ -150,7 +152,10 @@ async def ensure_baseline(db: AsyncSession, record: Record, record_type: RecordT
     )).scalar() or 0
     if count:
         return
-    db.add(_baseline_entry(record, record_type))
+    entry = _baseline_entry(record, record_type)
+    if entry.employee_name != UNASSIGNED:
+        link(entry, await _holder_for(db, None, None, entry.employee_name))
+    db.add(entry)
     await db.flush()
 
 
@@ -267,22 +272,38 @@ async def _follow_name(db: AsyncSession, record: Record, record_type: RecordType
         names.add(record.name)
 
 
-async def _employee_for(db: AsyncSession, employee_id: int | None, name: str | None) -> Employee | None:
+Holder = Employee | SharedAccount
+
+
+async def _holder_for(db: AsyncSession, employee_id: int | None, shared_account_id: int | None, name: str | None) -> Holder | None:
+    """The employee or shared account meant: by id, else by exact name (or, for a shared account, its address)."""
     if employee_id is not None:
         employee = await db.get(Employee, employee_id)
         if employee is None:
             raise NotFoundException("Employee not found")
         return employee
-    if name and name.strip() and name.strip() != UNASSIGNED:
-        return (await db.execute(
-            select(Employee).where(func.lower(Employee.name) == name.strip().lower()).limit(1)
-        )).scalar_one_or_none()
-    return None
+    if shared_account_id is not None:
+        account = await db.get(SharedAccount, shared_account_id)
+        if account is None:
+            raise NotFoundException("Shared account not found")
+        return account
+    typed = (name or "").strip().lower()
+    if not typed or typed == UNASSIGNED.lower():
+        return None
+    employee = (await db.execute(select(Employee).where(func.lower(Employee.name) == typed).limit(1))).scalar_one_or_none()
+    return employee or (await db.execute(select(SharedAccount).where(
+        or_(func.lower(SharedAccount.name) == typed, func.lower(SharedAccount.email) == typed)).limit(1))).scalar_one_or_none()
+
+
+def link(entry: RecordAssignment, holder: Holder | None) -> None:
+    """Tie a history entry to who it is about (nobody in either list: the name alone)."""
+    entry.employee_id = holder.id if isinstance(holder, Employee) else None
+    entry.shared_account_id = holder.id if isinstance(holder, SharedAccount) else None
 
 
 async def _assign(
     db: AsyncSession, record: Record, record_type: RecordType, *,
-    employee: Employee | None, holder: str | None, business_unit: str | None,
+    employee: Holder | None, holder: str | None, business_unit: str | None,
     effective: date, reason: str | None, notes: str | None, user_id: int | None,
     cost: float | None = None, currency: str | None = None, names: set[str] | None = None,
 ) -> RecordAssignment:
@@ -318,7 +339,6 @@ async def _assign(
 
     entry = RecordAssignment(
         record_id=record.id,
-        employee_id=employee.id if employee else None,
         employee_name=(holder or UNASSIGNED)[:200],
         business_unit=business_unit,
         effective_date=effective,
@@ -328,6 +348,7 @@ async def _assign(
         notes=notes,
         created_by=user_id,
     )
+    link(entry, employee)
     record.updated_at = datetime.now(timezone.utc)
     db.add(entry)
     if names is None:
@@ -357,10 +378,10 @@ async def create_assignment(db: AsyncSession, record_id: int, data: AssignmentCr
         if latest and latest.employee_name == UNASSIGNED:
             raise ValidationException("This seat is already unassigned")
     else:
-        employee = await _employee_for(db, data.employee_id, data.employee_name)
+        employee = await _holder_for(db, data.employee_id, data.shared_account_id, data.employee_name)
         holder = employee.name if employee else (data.employee_name or "").strip()
         if not holder or holder == UNASSIGNED:
-            raise ValidationException("Pick an employee or type a holder name")
+            raise ValidationException("Pick an employee or shared account, or type a holder name")
         if latest and latest.employee_name.lower() == holder.lower():
             raise ValidationException(f"{holder} already holds this seat")
 
@@ -403,8 +424,8 @@ async def swap_assignments(db: AsyncSession, record_id: int, data: SwapRequest, 
     holder_a, holder_b = holder_of(latest_a), holder_of(latest_b)
     if holder_a is None and holder_b is None:
         raise ValidationException("Both seats are unassigned; there is nothing to swap")
-    emp_a = await _employee_for(db, latest_a.employee_id if latest_a else None, holder_a)
-    emp_b = await _employee_for(db, latest_b.employee_id if latest_b else None, holder_b)
+    emp_a = await _holder_for(db, latest_a.employee_id if latest_a else None, latest_a.shared_account_id if latest_a else None, holder_a)
+    emp_b = await _holder_for(db, latest_b.employee_id if latest_b else None, latest_b.shared_account_id if latest_b else None, holder_b)
 
     # Free both names first: '{Product} - {Holder}' names would otherwise
     # collide with the unique (type, name) constraint mid-swap.
@@ -428,20 +449,52 @@ async def swap_assignments(db: AsyncSession, record_id: int, data: SwapRequest, 
     return [_serialize(entry_a), _serialize(entry_b)]
 
 
-async def holdings_for_employee(db: AsyncSession, employee: Employee, allowed: list[int] | None = None) -> list[dict[str, Any]]:
-    """Live records of tracked types currently held by `employee`.
+def _as_seats(records, rt: RecordType, newest: dict[int, RecordAssignment]) -> list[dict[str, Any]]:
+    product_f = _find_field(PRODUCT_NAMES, rt)
+    out = []
+    for r in records:
+        product = _values_by_field(r, rt).get(product_f.slug) if product_f else None
+        out.append({
+            "record_id": r.id, "name": r.name, "record_type_id": rt.id,
+            "record_type_name": rt.name, "record_type_slug": rt.slug,
+            "product": str(product) if product else None,
+            "since": newest[r.id].effective_date if r.id in newest else None,
+        })
+    return out
+
+
+async def tracked_types(db: AsyncSession, allowed: list[int] | None = None) -> list[RecordType]:
+    conditions = [RecordType.track_ownership.is_(True), RecordType.active.is_(True)]
+    if allowed is not None:
+        conditions.append(RecordType.id.in_(allowed))
+    return list((await db.execute(select(RecordType).where(*conditions).options(selectinload(RecordType.fields)))).scalars())
+
+
+async def free_seats(db: AsyncSession, allowed: list[int] | None, limit: int = 200) -> list[dict[str, Any]]:
+    """Live seats of tracked types that nobody holds."""
+    out: list[dict[str, Any]] = []
+    for rt in await tracked_types(db, allowed):
+        assignee_f = _assignee_field(rt)
+        if assignee_f is None or len(out) >= limit:
+            continue
+        held = select(RecordValue.record_id).where(
+            RecordValue.field_id == assignee_f.id, func.coalesce(RecordValue.value["value"].astext, "").not_in(["", UNASSIGNED]))
+        records = (await db.execute(select(Record).where(
+            Record.record_type_id == rt.id, Record.deleted_at.is_(None), Record.archived.is_(False), Record.id.not_in(held),
+        ).order_by(Record.name).limit(limit - len(out)).options(selectinload(Record.values)))).scalars().all()
+        out += _as_seats(records, rt, await _latest_many(db, [r.id for r in records]))
+    return out
+
+
+async def holdings_for_employee(db: AsyncSession, employee: Holder, allowed: list[int] | None = None) -> list[dict[str, Any]]:
+    """Live records of tracked types currently held by `employee` (or shared account).
 
     Matches the holder field by name or the email field by address, so seats
     assigned before employees were linked are found too.
     """
-    conditions = [RecordType.track_ownership.is_(True), RecordType.active.is_(True)]
-    if allowed is not None:
-        conditions.append(RecordType.id.in_(allowed))
-    types = (await db.execute(select(RecordType).where(*conditions)
-                              .options(selectinload(RecordType.fields)))).scalars().all()
     out: list[dict[str, Any]] = []
-    for rt in types:
-        assignee_f, email_f, product_f = _assignee_field(rt), _email_field(rt), _find_field(PRODUCT_NAMES, rt)
+    for rt in await tracked_types(db, allowed):
+        assignee_f, email_f = _assignee_field(rt), _email_field(rt)
         matchers = []
         if assignee_f is not None:
             matchers.append(select(RecordValue.record_id).where(
@@ -461,16 +514,7 @@ async def holdings_for_employee(db: AsyncSession, employee: Employee, allowed: l
         records = (await db.execute(select(Record).where(
             Record.id.in_(ids), Record.deleted_at.is_(None), Record.archived.is_(False),
         ).order_by(Record.name).options(selectinload(Record.values)))).scalars().all()
-        newest = await _latest_many(db, [r.id for r in records])
-        for r in records:
-            vals = _values_by_field(r, rt)
-            latest = newest.get(r.id)
-            out.append({
-                "record_id": r.id, "name": r.name, "record_type_id": rt.id,
-                "record_type_name": rt.name, "record_type_slug": rt.slug,
-                "product": str(vals.get(product_f.slug)) if product_f and vals.get(product_f.slug) else None,
-                "since": latest.effective_date if latest else None,
-            })
+        out += _as_seats(records, rt, await _latest_many(db, [r.id for r in records]))
     return out
 
 
@@ -494,12 +538,14 @@ async def release_employee(db: AsyncSession, employee_id: int, data: ReleaseRequ
                       effective=effective, reason=data.reason, notes=f"Released from {employee.name}",
                       user_id=user_id, names=names[record.record_type_id])
         released.append(record.id)
+    from app.services.shared_account import hand_over_from
+    handed = await hand_over_from(db, employee, data.hand_over_to, user_id) if data.hand_over_to else 0
     if data.deactivate and employee.active:
         employee.active = False
     await log_audit(db, "employee.release", "employee", employee.id, employee.name, user_id=user_id,
                     details=f"Unassigned {len(released)} seat(s) effective {eff.isoformat()}"
                             + ("; employee deactivated" if data.deactivate else ""))
-    return {"released": len(released), "record_ids": released, "deactivated": bool(data.deactivate)}
+    return {"released": len(released), "record_ids": released, "deactivated": bool(data.deactivate), "shared_accounts_handed_over": handed}
 
 
 
@@ -522,6 +568,8 @@ async def bulk_assign(db: AsyncSession, data: BulkAssignRequest, user_id: int | 
     newest = await _latest_for(db, list(records.values()), types)
     wanted = {i.employee_id for i in data.items if i.employee_id is not None and not i.unassign}
     people = {e.id: e for e in (await db.execute(select(Employee).where(Employee.id.in_(wanted)))).scalars()} if wanted else {}
+    shared = {i.shared_account_id for i in data.items if i.shared_account_id is not None and not i.unassign}
+    accounts = {a.id: a for a in (await db.execute(select(SharedAccount).where(SharedAccount.id.in_(shared)))).scalars()} if shared else {}
     plan = []
     for item in data.items:
         record = records[item.record_id]
@@ -530,10 +578,11 @@ async def bulk_assign(db: AsyncSession, data: BulkAssignRequest, user_id: int | 
         if item.unassign:
             employee, holder = None, None
         else:
-            employee = people.get(item.employee_id) or await _employee_for(db, item.employee_id, item.employee_name)
+            employee = (people.get(item.employee_id) or (accounts.get(item.shared_account_id) if item.employee_id is None else None)
+                        or await _holder_for(db, item.employee_id, item.shared_account_id, item.employee_name))
             holder = employee.name if employee else (item.employee_name or "").strip()
             if not holder or holder == UNASSIGNED:
-                raise ValidationException(f"Pick a person for {record.name}, or unassign it")
+                raise ValidationException(f"Pick a holder for {record.name}, or unassign it")
         current = None if latest is None or latest.employee_name == UNASSIGNED else latest.employee_name
         if (current or "").lower() == (holder or "").lower():
             continue
@@ -564,7 +613,8 @@ async def _resync_from_latest(db: AsyncSession, record: Record, record_type: Rec
     if latest is None:
         return
     holder = None if latest.employee_name == UNASSIGNED else latest.employee_name
-    employee = await db.get(Employee, latest.employee_id) if latest.employee_id else None
+    employee = (await db.get(Employee, latest.employee_id) if latest.employee_id
+                else await db.get(SharedAccount, latest.shared_account_id) if latest.shared_account_id else None)
     assignee_f, email_f, bu_f = _assignee_field(record_type), _email_field(record_type), _bu_field(record_type)
     cost_f, currency_f = _find_field(COST_NAMES, record_type), _find_field(CURRENCY_NAMES, record_type)
     if assignee_f is not None:
@@ -599,11 +649,15 @@ async def update_assignment(db: AsyncSession, record_id: int, assignment_id: int
     updates = data.model_dump(exclude_unset=True)
     if updates.get("effective_date"):
         updates["effective_date"] = datetime.strptime(updates["effective_date"], "%Y-%m-%d").date()
-    if updates.get("employee_id") is not None:
-        employee = await _employee_for(db, updates["employee_id"], None)
-        updates["employee_name"] = employee.name
+    if updates.get("employee_id") is not None or updates.get("shared_account_id") is not None:
+        holder = await _holder_for(db, updates.get("employee_id"), updates.get("shared_account_id"), None)
+        link(entry, holder)
+        updates = {k: v for k, v in updates.items() if k not in ("employee_id", "shared_account_id")}
+        updates["employee_name"] = entry.employee_name = holder.name
     if "employee_name" in updates and not (updates["employee_name"] or "").strip():
         updates["employee_name"] = UNASSIGNED
+    if updates.get("employee_name") and updates["employee_name"] != entry.employee_name and "employee_id" not in updates and "shared_account_id" not in updates:
+        link(entry, await _holder_for(db, None, None, updates["employee_name"]))
     for k, v in updates.items():
         setattr(entry, k, v)
     await db.flush()

@@ -85,7 +85,7 @@ export default function Layout() {
 
   useEffect(() => {
     const path = location.pathname
-    if (path.startsWith('/records/') || /^\/(assets|employees)\/\d+/.test(path)) return
+    if (path.startsWith('/records/') || /^\/(assets|employees|employees\/shared)\/\d+/.test(path)) return
     const meta = PAGES.find((m) => path.startsWith(m.prefix))
     if (meta) pushRecent({ url: meta.prefix === '/audit-logs' ? meta.prefix : path, label: meta.label, sublabel: 'Page', kind: 'page', icon: null })
   }, [location.pathname])

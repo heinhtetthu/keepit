@@ -15,6 +15,7 @@ from app.db.session import get_db
 from app.models.asset import Asset
 from app.models.document import Document
 from app.models.employee import Employee
+from app.models.shared_account import SharedAccount
 from app.models.settings import SystemSetting
 from app.models.exchange_rate import ExchangeRate
 from app.core.config import get_settings
@@ -469,7 +470,7 @@ async def asset_dashboard(db: AsyncSession = DB, user=Depends(require_permission
 @router.get("/search/all")
 async def search_all(q: str = Query(..., min_length=1, max_length=200), limit: int = Query(6, ge=1, le=20),
                      db: AsyncSession = DB, user=Depends(get_current_user)):
-    """⌘K across records (by type access), assets, employees and documents.
+    """⌘K across records (by type access), assets, employees, shared accounts and documents.
     Each section appears only for users with the matching view permission."""
     q = q.strip()
     like = f"%{q}%"
@@ -490,6 +491,10 @@ async def search_all(q: str = Query(..., min_length=1, max_length=200), limit: i
         results += [{"kind": "employee", "id": e.id, "title": e.name, "url": f"/employees/{e.id}",
                      "subtitle": " · ".join(filter(None, [e.title, ", ".join(e.business_units or []), None if e.active else "Inactive"]))}
                     for e in rows]
+        rows = (await db.execute(select(SharedAccount).where(or_(SharedAccount.name.ilike(like), SharedAccount.email.ilike(like)))
+                                 .order_by(SharedAccount.name).limit(limit))).scalars().all()
+        results += [{"kind": "shared_account", "id": a.id, "title": a.name, "url": f"/employees/shared/{a.id}",
+                     "subtitle": f"Shared account · {a.email}"} for a in rows]
     if has_permission(user, "document.view"):
         rows = (await db.execute(select(Document).where(Document.deleted_at.is_(None), or_(
             Document.title.ilike(like), Document.reference_number.ilike(like), Document.file_name.ilike(like)))

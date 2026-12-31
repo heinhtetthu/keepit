@@ -65,9 +65,9 @@ const TOUR: Stop[] = [
       { x: 91.5, y: 54.3, title: 'Renew in one click', text: 'Record the new date; the history keeps every term.' },
     ] },
   { id: 'people', icon: Users, title: 'People', headline: 'Everyone who can hold an asset', who: ['IT', 'HR'], shot: 'employees', label: 'Employees',
-    text: 'One directory feeds every picker in Keepit. Open a person to see everything they hold: assets, borrows, license seats and documents.',
+    text: 'One directory feeds every picker in Keepit. Open a person to see everything they hold. Shared accounts such as hr@ sit next to it, for licenses that belong to no one person.',
     spots: [
-      { x: 87, y: 12.6, title: 'Units and departments', text: 'Switch to business units or departments to see who belongs where.' },
+      { x: 77.2, y: 12.7, title: 'Shared accounts and units', text: 'Switch to shared accounts such as hr@, business units or departments.' },
       { x: 31.6, y: 19.3, title: 'Active and resigned', text: 'People who left stay on record, with what they returned.' },
       { x: 29.1, y: 36.7, title: 'Open a person', text: 'Their assets, borrows, license seats and documents on one page.' },
       { x: 48.3, y: 36.7, title: 'Several units', text: 'A person can belong to more than one business unit.' },

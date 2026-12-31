@@ -132,7 +132,7 @@ same email and password hash (`app/services/identity.py`). See
 | Tenancy and identity | `workspaces`, `users`, `roles`, `permissions`, `user_record_type_access`, `auth_sessions`, `api_tokens`, `webauthn_credentials`, `webauthn_challenges`, `password_reset_tokens`, `signup_requests`, `support_access` |
 | Records engine | `record_types`, `record_fields`, `record_field_options`, `records`, `record_values` (JSONB `{"value": …}`), `record_renewals`, `record_assignments`, `saved_views` |
 | IT assets | `assets`, `asset_assignments`, `asset_repairs`, `asset_maintenance`, `asset_borrows`, `asset_type_templates`, `asset_serial_settings` |
-| People | `employees`, `business_units`, `departments` (names are snapshotted into history) |
+| People | `employees`, `shared_accounts` (hold licenses, not people), `business_units`, `departments` (names are snapshotted into history) |
 | Documents | `documents`, `document_links` (files in the storage backend) |
 | Reminders and notifications | `reminder_rules`, `reminder_logs`, `reminder_deliveries`, `telegram_bots`, `notification_recipients`, `user_notifications` |
 | Billing | `plan_prices`, `payment_methods`, `payments` |

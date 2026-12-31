@@ -79,6 +79,17 @@ export function createApi(t: Transport) {
       overview: (id: number) => get<T.EmployeeOverview>(`/employees/${id}`),
       offboard: (id: number, body: T.OffboardRequest) => post<T.OffboardResult>(`/employees/${id}/offboard`, body),
     },
+    sharedAccounts: {
+      list: () => get<T.SharedAccount[]>('/shared-accounts'),
+      get: (id: number) => get<T.SharedAccountDetail>(`/shared-accounts/${id}`),
+      create: (body: T.SharedAccountInput) => post<T.SharedAccount>('/shared-accounts', body),
+      update: (id: number, body: T.SharedAccountUpdate) => put<T.SharedAccount>(`/shared-accounts/${id}`, body),
+      remove: (id: number) => del(`/shared-accounts/${id}`),
+      handOver: (ids: number[], responsible_id: number | null) => post<{ updated: number }>('/shared-accounts/hand-over', { ids, responsible_id }),
+      typedHolders: () => get<T.TypedHolder[]>('/shared-accounts/typed-holders'),
+      convert: (items: T.ConvertItem[]) => post<T.ConvertResult>('/shared-accounts/convert', { items }),
+      freeLicenses: () => get<T.Seat[]>('/shared-accounts/free-licenses'),
+    },
     records: {
       bulkCreate: (typeId: number, body: T.BulkRecordCreate) => post<T.BulkRecordResult>(`/records/by-type/${typeId}/bulk`, body),
     },

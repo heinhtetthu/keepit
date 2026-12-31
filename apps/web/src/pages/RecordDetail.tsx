@@ -26,7 +26,8 @@ import { Tabs } from '@/components/assets/shared'
 import { LinkedDocuments, UploadDialog } from '@/components/documents/DocumentDialogs'
 import Discussion, { useDiscussionCount } from '@/components/collab/Discussion'
 import EntityHistory from '@/components/history/EntityHistory'
-import { dropFrom, formatDate, optimistic, useEmployees } from '@workspace/core'
+import { dropFrom, formatDate, optimistic, useEmployees, useSharedAccounts } from '@workspace/core'
+import { SharedMark } from '@/lib/holders'
 
 interface Renewal {
   id: number
@@ -116,6 +117,7 @@ export default function RecordDetail() {
   })
   // Names in employee fields link to that person's page; seat holders open on their License seats tab.
   const { data: people = [] } = useEmployees(true)
+  const { data: sharedAccounts = [] } = useSharedAccounts()
   const { data: calendar } = useQuery<{ today: string }>({
     queryKey: ['application-calendar'],
     queryFn: async () => (await api.get('/settings/calendar')).data,
@@ -197,7 +199,16 @@ export default function RecordDetail() {
   const backTo = `/records/${typeSlug || record.record_type_slug}`
   const personId = (name?: string | null, known?: number | null) => known ?? (name ? people.find((p) => p.name === name)?.id ?? null : null)
   const personLink = (id: number | null) => (id ? `/employees/${id}?tab=${tracked ? 'seats' : 'assets'}` : null)
-  const holderLink = personLink(personId(holder, ownership[0] && ownership[0].employee_name === holder ? ownership[0].employee_id : null))
+  /** The page of a holder: an employee or a shared account, by the linked id or else by name. */
+  const holderPage = (name?: string | null, entry?: RecordAssignment | null) => {
+    if (!entry?.employee_id) {
+      const shared = entry?.shared_account_id ?? (name ? sharedAccounts.find((a) => a.name === name)?.id : null)
+      if (shared) return `/employees/shared/${shared}`
+    }
+    return personLink(personId(name, entry?.employee_id))
+  }
+  const holderLink = holderPage(holder, ownership[0]?.employee_name === holder ? ownership[0] : null)
+  const heldByShared = !!holderLink?.startsWith('/employees/shared/')
   const canUpload = useAuthStore.getState().hasPermission('document.upload')
   const canSeeDocs = useAuthStore.getState().hasPermission('document.view')
   const shownHistoryTab: HistoryTab = (!tracked && historyTab === 'ownership') || (!canSeeDocs && historyTab === 'documents') ? 'renewals' : historyTab
@@ -240,14 +251,14 @@ export default function RecordDetail() {
       {tracked && (
         <section className="flex flex-col gap-4 rounded-xl border bg-white p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            {holderLink ? <Link to={holderLink} aria-label={`Open ${holder}`} className="rounded-full"><Avatar name={holder} size="lg" /></Link> : <Avatar name={holder} size="lg" />}
+            {holderLink ? <Link to={holderLink} aria-label={`Open ${holder}`} className="rounded-full">{heldByShared ? <SharedMark size="lg" /> : <Avatar name={holder} size="lg" />}</Link> : <Avatar name={holder} size="lg" />}
             <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Assigned to</p>
               <p className={cn('truncate text-lg font-semibold', !holder && 'italic text-gray-400')}>
-                {holderLink ? <Link to={holderLink} title="Open their License seats" className="hover:text-primary hover:underline">{holder}</Link> : holder || 'Unassigned'}
+                {holderLink ? <Link to={holderLink} title={heldByShared ? 'Open this shared account' : 'Open their License seats'} className="hover:text-primary hover:underline">{holder}</Link> : holder || 'Unassigned'}
               </p>
               <p className="truncate text-sm text-gray-500">
-                {[email, valueOf(sf.businessUnit?.id) as string, since && `since ${since}`].filter(Boolean).join(' · ') || 'Give this seat to someone'}
+                {[heldByShared && 'Shared account', email, valueOf(sf.businessUnit?.id) as string, since && `since ${since}`].filter(Boolean).join(' · ') || 'Give this seat to someone'}
               </p>
             </div>
           </div>
@@ -325,7 +336,7 @@ export default function RecordDetail() {
                 {v.field_type === 'secret' ? <SecretReveal recordId={record.id} fieldId={v.field_id} />
                   : v.field_type === 'boolean' ? (v.value ? 'Yes' : 'No')
                     : v.field_type === 'url' && v.value ? <a href={String(v.value)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{String(v.value)}</a>
-                    : v.field_type === 'employee' && v.value && personLink(personId(String(v.value))) ? <Link to={personLink(personId(String(v.value)))!} className="text-primary hover:underline">{v.display_value || String(v.value)}</Link>
+                    : v.field_type === 'employee' && v.value && holderPage(String(v.value)) ? <Link to={holderPage(String(v.value))!} className="text-primary hover:underline">{v.display_value || String(v.value)}</Link>
                       : (v.display_value || String(v.value ?? '-'))}
               </dd>
             </div>
@@ -352,7 +363,7 @@ export default function RecordDetail() {
             <Summary items={[
               { label: 'Has it now', value: <span className="text-base">{nobody(ownership[0].employee_name) ? 'Nobody' : ownership[0].employee_name}</span>, hint: `for ${lengthOf(daysBetween(ownership[0].effective_date, todayLocal()))}` },
               { label: 'Changes', value: ownership.length },
-              { label: 'Different holders', value: new Set(ownership.filter((a) => !nobody(a.employee_name)).map((a) => a.employee_id ?? a.employee_name)).size },
+              { label: 'Different holders', value: new Set(ownership.filter((a) => !nobody(a.employee_name)).map((a) => a.employee_id ?? a.employee_name.toLowerCase())).size },
               { label: 'First entry', value: <span className="text-base">{formatDate(ownership[ownership.length - 1].effective_date.slice(0, 10))}</span> },
             ]} />
             <Timeline title="Who had it" count={ownership.length}>
@@ -360,10 +371,10 @@ export default function RecordDetail() {
                 const from = a.effective_date.slice(0, 10)
                 const until = endOf(i)
                 const free = nobody(a.employee_name)
-                const to = free ? null : personLink(personId(a.employee_name, a.employee_id))
+                const to = free ? null : holderPage(a.employee_name, a)
                 return (
                   <Entry key={a.id} open={i === 0} label={a.employee_name} dot={<UserRound className={i === 0 && !free ? 'text-blue-600' : 'text-gray-400'} />}
-                    leading={<Avatar name={free ? null : a.employee_name} size="sm" />}
+                    leading={to?.startsWith('/employees/shared/') ? <SharedMark size="sm" /> : <Avatar name={free ? null : a.employee_name} size="sm" />}
                     title={to ? <Link to={to} className="hover:text-primary hover:underline">{a.employee_name}</Link> : <span className={cn(free && 'italic text-gray-500')}>{a.employee_name}</span>}
                     sub={`${formatDate(from)} to ${until ? formatDate(until) : 'now'} · ${lengthOf(daysBetween(from, until || todayLocal()))}`}
                     pills={<>{i === 0 && <Pill tone={free ? 'gray' : 'blue'}>{free ? 'Free now' : 'Has it now'}</Pill>}{a.business_unit && <Pill tone="gray">{a.business_unit}</Pill>}</>}

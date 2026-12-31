@@ -13,6 +13,7 @@ from app.schemas.asset import OffboardRequest
 from app.services import access as access_service
 from app.services import assignment as assignment_service
 from app.services import employee as employee_service
+from app.services import shared_account as shared_account_service
 
 router = APIRouter(prefix="/employees", tags=["employees"])
 
@@ -106,6 +107,8 @@ async def release_employee(employee_id: int, data: ReleaseRequest, db: AsyncSess
     """Offboarding: unassign all of the employee's seats (they stay unassigned)."""
     if data.deactivate and not (user.is_superuser or "employee.manage" in user.permissions):
         raise ForbiddenException("You need permission to manage employees to deactivate them")
+    if data.hand_over_to and not has_permission(user, "employee.manage"):
+        raise ForbiddenException("You need permission to manage employees to hand over shared accounts")
     allowed = await access_service.editable_type_ids(db, user)
     return await assignment_service.release_employee(db, employee_id, data, user.id, allowed)
 
@@ -117,7 +120,8 @@ async def employee_overview(employee_id: int, db: AsyncSession = Depends(get_db,
     from app.services import asset as asset_service
     from app.services import document as document_service
     employee = await employee_service.get_employee(db, employee_id)
-    out: dict = {"employee": employee, "assets": [], "asset_history": [], "borrows": [], "seats": [], "documents": []}
+    out: dict = {"employee": employee, "assets": [], "asset_history": [], "borrows": [], "seats": [], "documents": [],
+                 "shared_accounts": await shared_account_service.looked_after_by(db, employee_id)}
     if has_permission(user, "asset.view"):
         summary = await asset_service.employee_asset_summary(db, employee_id)
         out.update(assets=summary["assets"], asset_history=summary["history"], borrows=summary["borrows"])
@@ -133,7 +137,7 @@ async def employee_overview(employee_id: int, db: AsyncSession = Depends(get_db,
 async def offboard_employee(employee_id: int, data: OffboardRequest, db: AsyncSession = Depends(get_db, scope="function"),
                             user=Depends(require_any_permission("employee.manage", "asset.edit", "record.edit"))):
     """One offboarding flow: return held assets, close open borrows, release
-    license seats, then deactivate (with a resignation date)."""
+    license seats, hand over shared accounts, then deactivate (with a resignation date)."""
     from app.schemas.assignment import ReleaseRequest
     from app.services import asset as asset_service
     employee = await db.get(Employee, employee_id)
@@ -145,6 +149,8 @@ async def offboard_employee(employee_id: int, data: OffboardRequest, db: AsyncSe
         raise ForbiddenException("You need permission to edit records to release seats")
     if data.deactivate and not has_permission(user, "employee.manage"):
         raise ForbiddenException("You need permission to manage employees to deactivate them")
+    if data.hand_over_to and not has_permission(user, "employee.manage"):
+        raise ForbiddenException("You need permission to manage employees to hand over shared accounts")
     result = await asset_service.offboard_assets(db, employee, data.effective_date, data.return_assets, data.close_borrows, user.id)
     result["seats_released"] = 0
     if data.release_seats:
@@ -153,6 +159,8 @@ async def offboard_employee(employee_id: int, data: OffboardRequest, db: AsyncSe
             db, employee_id, ReleaseRequest(effective_date=data.effective_date.isoformat(), reason=data.reason, deactivate=False),
             user.id, allowed)
         result["seats_released"] = released["released"]
+    result["shared_accounts_handed_over"] = (
+        await shared_account_service.hand_over_from(db, employee, data.hand_over_to, user.id) if data.hand_over_to else 0)
     if data.deactivate:
         employee.active = False
         employee.resignation_date = employee.resignation_date or data.effective_date

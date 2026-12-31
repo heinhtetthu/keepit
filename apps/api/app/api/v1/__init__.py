@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 from app.api.v1 import help
+from app.api.v1 import shared_accounts
 from app.api.v1 import history
 from app.api.v1 import collab
 from app.api.v1 import inbox
@@ -35,6 +36,7 @@ api_router.include_router(records.router)
 api_router.include_router(trash.router)
 api_router.include_router(assignments.router)
 api_router.include_router(employees.router)
+api_router.include_router(shared_accounts.router)
 api_router.include_router(business_units.router)
 api_router.include_router(departments.router)
 api_router.include_router(search.router)

@@ -8,6 +8,8 @@ import Modal from '@/components/ui/modal'
 import Avatar from '@/components/ui/avatar'
 import { toast } from '@/components/ui/toaster'
 import { apiError, todayLocal } from '@/lib/seats'
+import { useSharedAccounts } from '@workspace/core'
+import HandOver from '@/components/HandOver'
 import { useAuthStore } from '../store/auth'
 import type { Employee } from '../types'
 
@@ -26,6 +28,7 @@ export default function OffboardDialog({ employee, onClose }: { employee: Employ
   const isAdmin = useAuthStore((s) => s.hasPermission('employee.manage'))
   const [date, setDate] = useState(todayLocal())
   const [deactivate, setDeactivate] = useState(isAdmin && employee.active)
+  const [successor, setSuccessor] = useState<number | null>(null)
   const [error, setError] = useState('')
 
   const { data: holdings, isLoading } = useQuery<Holding[]>({
@@ -33,10 +36,13 @@ export default function OffboardDialog({ employee, onClose }: { employee: Employ
     queryFn: async () => (await api.get(`/employees/${employee.id}/holdings`)).data,
   })
 
+  const { data: accounts = [] } = useSharedAccounts()
+  const mine = accounts.filter((a) => a.responsible_id === employee.id)
+
   const release = useMutation({
-    mutationFn: async () => (await api.post(`/employees/${employee.id}/release`, { effective_date: date, reason: 'Resignation', deactivate })).data,
+    mutationFn: async () => (await api.post(`/employees/${employee.id}/release`, { effective_date: date, reason: 'Resignation', deactivate, hand_over_to: successor })).data,
     onSuccess: (res: { released: number }) => {
-      for (const key of [['employees'], ['employee-holdings'], ['records'], ['records-summary'], ['record'], ['record-assignments']]) qc.invalidateQueries({ queryKey: key })
+      for (const key of [['employees'], ['employee-holdings'], ['employee-overview'], ['shared-accounts'], ['shared-account'], ['free-licenses'], ['records'], ['records-summary'], ['record'], ['record-assignments']]) qc.invalidateQueries({ queryKey: key })
       toast.success(`${employee.name}: ${res.released} seat${res.released === 1 ? '' : 's'} unassigned${deactivate ? ', employee deactivated' : ''}`)
       onClose()
     },
@@ -52,8 +58,8 @@ export default function OffboardDialog({ employee, onClose }: { employee: Employ
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" disabled={isLoading || release.isPending || (!count && !deactivate)} loading={release.isPending} onClick={() => release.mutate()}>
-            {release.isPending ? 'Working…' : count ? `Unassign ${count} seat${count === 1 ? '' : 's'}` : 'Deactivate'}
+          <Button variant="destructive" disabled={isLoading || release.isPending || (!count && !deactivate && !successor)} loading={release.isPending} onClick={() => release.mutate()}>
+            {release.isPending ? 'Working…' : count ? `Unassign ${count} seat${count === 1 ? '' : 's'}` : deactivate ? 'Deactivate' : 'Hand over'}
           </Button>
         </>
       }
@@ -80,6 +86,7 @@ export default function OffboardDialog({ employee, onClose }: { employee: Employ
           )}
         </div>
         <p className="text-sm text-gray-600">The seats stay active and become <b>unassigned</b>, ready to hand to someone else. Ownership history is kept.</p>
+        {mine.length > 0 && <HandOver accounts={mine} leaving={employee.id} value={successor} onChange={setSuccessor} canManage={isAdmin} />}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1">
             <span className="text-sm font-medium">Last day</span>

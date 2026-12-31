@@ -18,6 +18,7 @@ class AssignmentCreate(BaseModel):
     """Hand a seat to a new holder, or release it (`unassign`)."""
     unassign: bool = False
     employee_id: int | None = None
+    shared_account_id: int | None = None
     employee_name: str | None = Field(default=None, max_length=200)  # free-text fallback
     business_unit: str | None = Field(default=None, max_length=100)
     effective_date: str = Field(min_length=8, max_length=10)
@@ -51,6 +52,7 @@ class ReleaseRequest(BaseModel):
     effective_date: str = Field(min_length=8, max_length=10)
     reason: str = Field(default="Resignation", max_length=100)
     deactivate: bool = True
+    hand_over_to: int | None = Field(default=None, description="Employee who takes over the shared accounts this person looks after")
 
     @field_validator("effective_date")
     @classmethod
@@ -71,6 +73,7 @@ class Holding(BaseModel):
 class AssignmentUpdate(BaseModel):
     """Admin corrections to an ownership-history entry."""
     employee_id: int | None = None
+    shared_account_id: int | None = None
     employee_name: str | None = Field(default=None, max_length=200)
     business_unit: str | None = Field(default=None, max_length=100)
     effective_date: str | None = Field(default=None, min_length=8, max_length=10)
@@ -89,6 +92,7 @@ class AssignmentResponse(BaseModel):
     id: int
     record_id: int
     employee_id: int | None
+    shared_account_id: int | None
     employee_name: str
     business_unit: str | None
     effective_date: date
@@ -104,6 +108,7 @@ class BulkAssignItem(BaseModel):
     record_id: int
     unassign: bool = False
     employee_id: int | None = None
+    shared_account_id: int | None = None
     employee_name: str | None = Field(default=None, max_length=200)
     business_unit: str | None = Field(default=None, max_length=100)
 

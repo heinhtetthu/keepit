@@ -54,6 +54,7 @@ tool('list_assets', 'List assets with optional filters.', {
 }, (a) => api.assets.list(a))
 tool('get_asset', 'Asset with assignment, repair, maintenance and borrow history.', { asset_id: z.number().int() }, ({ asset_id }) => api.assets.get(asset_id))
 tool('list_employees', 'Employee directory.', { include_inactive: z.boolean().optional() }, ({ include_inactive }) => api.employees.list(!!include_inactive))
+tool('list_shared_accounts', 'Shared accounts (hr@, finance@): address, responsible person, licenses held, and whether one still needs its own license.', {}, () => api.sharedAccounts.list())
 tool('get_employee', 'Employee 360: held assets, history, borrows, license seats, documents.', { employee_id: z.number().int() }, ({ employee_id }) => api.employees.overview(employee_id))
 tool('list_borrows', 'Borrow log.', { status: z.enum(['open', 'overdue', 'returned']).optional(), kind: z.enum(['borrow', 'loaner']).optional(), q: z.string().optional(), ...page }, (a) => api.borrows.list(a))
 tool('list_repairs', 'Repair log across all assets.', { q: z.string().optional(), ...page }, (a) => api.assets.repairLog(a))
@@ -97,6 +98,7 @@ tool('return_borrow', 'Mark a borrow returned.', { borrow_id: z.number().int(), 
 tool('offboard_employee', 'Offboard: return assets, close borrows, release license seats, deactivate.', {
   employee_id: z.number().int(), effective_date: date, return_assets: z.boolean().default(true), close_borrows: z.boolean().default(true),
   release_seats: z.boolean().default(true), deactivate: z.boolean().default(true),
+  hand_over_to: z.number().int().optional().describe('Employee who takes over the shared accounts this person is responsible for'),
 }, ({ employee_id, ...rest }) => api.employees.offboard(employee_id, { reason: 'Resignation', ...rest }), false)
 
 async function main() {

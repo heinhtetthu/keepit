@@ -421,7 +421,7 @@ FIELD_HELP = {
     "domain_name": "Domain without https://", "registrar": "Where the domain is registered", "registration_date": "First registered on",
     "expiry_date": "Date it expires unless renewed", "domain_privacy": "WHOIS privacy turned on", "cost_in_usd_domain_privacy": "Yearly privacy add-on price in USD",
     "account": "Registrar account or customer number", "dns_provider": "Where the DNS zone is hosted", "license_plan": "Microsoft 365 plan",
-    "reseller": "Partner we buy the licence through", "assigned_to": "Employee holding the seat", "email_address": "Mailbox the licence is assigned to",
+    "reseller": "Partner we buy the licence through", "assigned_to": "Employee or shared account holding the seat", "email_address": "Mailbox the licence is assigned to",
     "business_unit": "Business unit paying for the seat", "purchase_date": "First bought on", "vehicle_number": "Plate number as on the registration book",
     "laptop_s_serial_number": "Service tag or serial of the protected laptop", "who_s_using_the_key": "Person holding the laptop (or the store room)",
 }
@@ -831,6 +831,26 @@ async def _fill(call, local: str, email_domain: str) -> dict:
             "notes": f"Seat for {original['title'] or 'staff'} in {original['department']}. Renewed with the {cycle.lower()} Microsoft order."})
         if r and original is not e:
             transfers.append((r, original, e))
+    # Shared accounts: some hold a licence of their own, one still needs it, shared mailboxes work without.
+    mailbox = next((p for p in ("Microsoft 365 Business Basic", "Exchange Online (Plan 1)") if p in plans), plans[0])
+    for i, (name, local, wants, note) in enumerate([
+            ("HR", "hr", "has", "Applications and staff questions. Read by the HR team."),
+            ("Finance", "finance", "has", "Supplier invoices arrive here."),
+            ("Sales", "sales", "has", "Enquiries from the website."),
+            ("Events", "events", "needs", "Used for registrations; needs its own calendar and Teams sign-in."),
+            ("Hello", "hello", "no", "General enquiries. A shared mailbox, no licence needed."),
+            ("Reception", "reception", "no", "Front desk mailbox, opened from the receptionists' own accounts.")]):
+        owner = active[i * 3 % len(active)]
+        account = await call("POST", "/shared-accounts", json={
+            "name": name, "email": f"{local}@{email_domain}", "business_unit": owner["business_units"][0], "responsible_id": owner["id"],
+            "needs_license": wants != "no", "notes": note})
+        if wants == "has" and types.get("license"):
+            bought = TODAY - timedelta(days=200 + i * 40)
+            await record("license", f"{mailbox} - {name}", {
+                "license_plan": mailbox, "reseller": resellers[0], "assigned_to": name, "email_address": account["email"],
+                "business_unit": account["business_unit"], "purchase_date": bought.isoformat(), "expiry_date": next_anniversary(bought, 12).isoformat(),
+                "auto_renewal": True, "cost": round(LICENSE_PRICES.get(mailbox, 6) * 12, 2), "currency": "USD", "billing_cycle": "Yearly",
+                "notes": f"For the shared account {account['email']}."})
     if (types.get("license") or {}).get("track_ownership"):
         # The seat history's first entry: the person the licence was bought for, from the purchase date.
         for slug, r, v in made:
@@ -1017,7 +1037,7 @@ async def reset(workspace_id: int) -> None:
             "DELETE FROM comments", "DELETE FROM tasks", "DELETE FROM teams",
             "DELETE FROM user_notifications", "DELETE FROM saved_views", "DELETE FROM report_jobs",
             "DELETE FROM reminder_deliveries", "DELETE FROM reminder_logs",
-            "DELETE FROM records", "DELETE FROM asset_borrows", "DELETE FROM assets", "DELETE FROM employees",
+            "DELETE FROM records", "DELETE FROM shared_accounts", "DELETE FROM asset_borrows", "DELETE FROM assets", "DELETE FROM employees",
             "DELETE FROM reference_items", "DELETE FROM asset_type_templates", "DELETE FROM asset_serial_settings",
             "DELETE FROM departments", "DELETE FROM business_units", "DELETE FROM exchange_rates",
             "DELETE FROM roles WHERE NOT is_system AND workspace_id IS NOT NULL",

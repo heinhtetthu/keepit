@@ -17,6 +17,13 @@ export type Document = Schemas['DocumentResponse']
 export type DocumentUpdate = Schemas['DocumentUpdate']
 export type Employee = Schemas['EmployeeResponse']
 export type OffboardRequest = Schemas['OffboardRequest']
+export type SharedAccount = Schemas['SharedAccountOut']
+export type SharedAccountInput = Schemas['SharedAccountIn']
+export type SharedAccountUpdate = Schemas['SharedAccountUpdate']
+export type SharedAccountDetail = Schemas['SharedAccountDetail']
+export type TypedHolder = Schemas['TypedHolder']
+export type ConvertItem = Schemas['ConvertItem']
+export type ConvertResult = Schemas['ConvertResult']
 export type Comment = Schemas['CommentOut']
 export type Task = Schemas['TaskOut']
 export type TaskCreate = Schemas['TaskIn']
@@ -47,8 +54,10 @@ export interface EmployeeOverview {
   borrows: Borrow[]
   seats: Seat[]
   documents: Document[]
+  /** Shared accounts (hr@, finance@) this person is responsible for. */
+  shared_accounts: { id: number; name: string; email: string }[]
 }
-export interface OffboardResult { assets_returned: number; borrows_closed: number; seats_released: number; deactivated: boolean }
+export interface OffboardResult { assets_returned: number; borrows_closed: number; seats_released: number; shared_accounts_handed_over: number; deactivated: boolean }
 
 export interface AssetSummary {
   total: number
@@ -64,7 +73,7 @@ export interface AssetSummary {
   documents_expiring_60d: number
 }
 
-export interface SearchHit { kind: 'type' | 'record' | 'asset' | 'employee' | 'document'; title: string; subtitle?: string; url: string; id?: number; icon?: string | null }
+export interface SearchHit { kind: 'type' | 'record' | 'asset' | 'employee' | 'shared_account' | 'document'; title: string; subtitle?: string; url: string; id?: number; icon?: string | null }
 
 /** One currency's rate on one day: 1 `currency` = `rate` `base_currency`. */
 export interface ExchangeRateEntry { id: number; currency: string; base_currency: string; rate: number; rate_date: string; note: string | null; created_by: string | null; updated_at: string | null }

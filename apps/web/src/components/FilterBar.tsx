@@ -62,7 +62,11 @@ function useChoiceOptions(field: RecordField, enabled: boolean): string[] {
   const master = field.field_type === 'employee' || field.field_type === 'business_unit'
   const { data } = useQuery<string[]>({
     queryKey: ['filter-options', field.field_type],
-    queryFn: async () => (await api.get(field.field_type === 'employee' ? '/employees' : '/business-units')).data.map((x: { name: string }) => x.name),
+    queryFn: async () => {
+      const names = async (url: string) => (await api.get(url)).data.map((x: { name: string }) => x.name) as string[]
+      if (field.field_type !== 'employee') return names('/business-units')
+      return (await Promise.all([names('/employees'), names('/shared-accounts')])).flat().sort((a, b) => a.localeCompare(b))
+    },
     enabled: enabled && master,
     staleTime: 60_000,
   })

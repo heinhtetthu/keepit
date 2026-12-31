@@ -51,6 +51,7 @@ if not TEST_DATABASE_URL:
         os.path.join(ROOT, "test_itlogs.py"),
         os.path.join(ROOT, "test_upcoming_renewals.py"),
         os.path.join(ROOT, "test_employees.py"),
+        os.path.join(ROOT, "test_shared_accounts.py"),
         os.path.join(ROOT, "test_list_filters_misc.py"),
         os.path.join(ROOT, "test_audit_list.py"),
         os.path.join(ROOT, "test_asset_reports.py"),

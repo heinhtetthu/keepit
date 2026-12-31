@@ -62,8 +62,8 @@ export function HeldAssets({ assets, history, borrows, onUnassign }: {
 }
 
 /** Licence seats someone holds, grouped by record type. */
-export function HeldSeats({ seats }: { seats: Seat[] }) {
-  if (!seats.length) return <EmptyState icon={<KeyRound className="h-6 w-6" />} title="Holds no license seats">Licences assigned to this person show here.</EmptyState>
+export function HeldSeats({ seats, empty = 'Licences assigned to this person show here.' }: { seats: Seat[]; empty?: string }) {
+  if (!seats.length) return <EmptyState icon={<KeyRound className="h-6 w-6" />} title="Holds no license seats">{empty}</EmptyState>
   const types = [...new Set(seats.map((s) => s.record_type_name))]
   return (
     <div className="animate-page-in space-y-6">

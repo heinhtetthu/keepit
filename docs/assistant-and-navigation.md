@@ -29,7 +29,7 @@ Code: `apps/web/src/components/AssistantChat.tsx`, `apps/api/app/api/v1/help.py`
 
 * **Sidebar groups:** Assets, People, Renewals, Insights. Collapse the sidebar to an icon rail with the top-left button.
 * **Create** (or press **C** anywhere) adds any record type, an asset, a borrow, a repair, maintenance, an employee or a document.
-* **Search** (⌘/Ctrl + K) covers records, assets, employees and documents. The clock icon opens recently viewed pages.
+* **Search** (⌘/Ctrl + K) covers records, assets, employees, shared accounts and documents. The clock icon opens recently viewed pages.
 * **Inbox** holds mentions of you and your teams, and tasks. See [collaboration.md](collaboration.md).
 * **Phones and tablets** have no sidebar: a bottom tab bar (Home, Assets, Create, Records, More) where More opens every page in a sheet from the bottom. The platform console has the same bar (Workspaces, Payments, Plans, More). On phones, notifications, recently viewed, the account menu, sort and column menus and row menus open as bottom sheets too; swipe down, tap outside or press Escape to close.
 * **Guide:** a two-pane topic reader with search and ← → keys.

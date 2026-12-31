@@ -18,6 +18,7 @@ import { UploadDialog } from '@/components/documents/DocumentDialogs'
 import { DiscussionDialog } from '@/components/collab/Discussion'
 import { cn } from '@/lib/utils'
 import type { Employee } from '../types'
+import SharedAccountsTable from '../components/SharedAccounts'
 import OffboardDialog from '../components/OffboardDialog'
 import EmployeeFormDialog from '../components/EmployeeFormDialog'
 import { useConfirm } from '@/components/assets/shared'
@@ -39,7 +40,7 @@ interface ImportPreview {
 
 interface ImportResult { created: number; updated: number; skipped: number; errors: string[]; total_rows: number }
 
-export type EmployeesSection = 'employees' | 'units' | 'departments'
+export type EmployeesSection = 'employees' | 'units' | 'departments' | 'shared'
 
 const apiMsg = (err: any, fallback: string) => err?.response?.data?.error?.message || err?.response?.data?.detail || fallback
 const dash = <span className="text-gray-400">-</span>
@@ -67,8 +68,9 @@ function useInvalidate() {
   }
 }
 
-/** Employees directory, business units and departments (one section at a time). */
+/** Employees directory, shared accounts, business units and departments (one section at a time). */
 export default function EmployeesPanel({ show = 'employees' }: { show?: EmployeesSection }) {
+  if (show === 'shared') return <SharedAccountsTable />
   if (show === 'units') return <BusinessUnitsTable />
   if (show === 'departments') return <DepartmentsTable />
   return <EmployeeDirectory />

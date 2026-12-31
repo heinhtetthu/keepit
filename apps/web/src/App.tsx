@@ -16,6 +16,7 @@ const ITLogs = lazyPage(() => import('./pages/assets/ITLogs'))
 const QuickActions = lazyPage(() => import('./pages/assets/QuickActions'))
 const Documents = lazyPage(() => import('./pages/assets/Documents'))
 const EmployeeDetail = lazyPage(() => import('./pages/assets/EmployeeDetail'))
+const SharedAccountDetail = lazyPage(() => import('./pages/assets/SharedAccountDetail'))
 const EmployeesPage = lazyPage(() => import('./pages/assets/EmployeesPage'))
 const ResetPassword = lazyPage(() => import('./pages/ResetPassword'))
 const Signup = lazyPage(() => import('./pages/Signup'))
@@ -180,6 +181,7 @@ export default function App() {
           <Route path="inbox" element={<Inbox />} />
           <Route path="tasks" element={<TasksRedirect />} />
           <Route path="employees" element={<RequirePermission permission={['employee.view', 'record.view']}><EmployeesPage /></RequirePermission>} />
+          <Route path="employees/shared/:id" element={<RequirePermission permission={['employee.view', 'record.view']}><SharedAccountDetail /></RequirePermission>} />
           <Route path="employees/:id" element={<RequirePermission permission={['employee.view', 'record.view']}><EmployeeDetail /></RequirePermission>} />
           <Route path="asset-settings" element={<Navigate to="/settings/asset-lists" replace />} />
           <Route path="records" element={<RequirePermission permission="record.view"><Records /></RequirePermission>} />
