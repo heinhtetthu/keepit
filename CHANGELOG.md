@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.22.1 - 2026-12-31
+
+### Changed
+* **Landing page:** product screens no longer sit in a pretend browser window. They are shown as they are, on a card like the ones in the app, with a flat block of the brand colour behind it. The sign-in and sign-up pages lose the pretend window bar too.
+
 ## 3.22.0 - 2026-12-31
 
 Find assets and people by their history, say why an asset was written off, and put locations and regions in layers.

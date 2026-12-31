@@ -63,7 +63,6 @@ export function MomentsPanel() {
 
       {/* A real screen from the sample company, with the moments stacked over its lower edge. */}
       <div aria-hidden className="relative mt-8 overflow-hidden rounded-2xl border border-[#ffffff1f] bg-[#111827] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
-        <div className="flex items-center gap-1.5 border-b border-[#ffffff14] px-4 py-2.5"><span className="h-2 w-2 rounded-full bg-[#f87171]" /><span className="h-2 w-2 rounded-full bg-[#fbbf24]" /><span className="h-2 w-2 rounded-full bg-[#34d399]" /></div>
         <img src="/landing/dashboard.webp" alt="" className="block aspect-[16/9] w-full object-cover object-top opacity-80" />
       </div>
       <div className="relative -mt-28 h-[13rem]" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
@@ -118,9 +117,6 @@ export function WorkspacePreview({ company, name, step }: { company: string; nam
 
       {/* A miniature of the app with their names in it. */}
       <div className="mt-8 overflow-hidden rounded-2xl border border-[#ffffff1f] bg-[#ffffff0d] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)]">
-        <div className="flex items-center gap-1.5 border-b border-[#ffffff14] px-4 py-2.5">
-          <span className="h-2 w-2 rounded-full bg-[#f87171]" /><span className="h-2 w-2 rounded-full bg-[#fbbf24]" /><span className="h-2 w-2 rounded-full bg-[#34d399]" />
-        </div>
         <div className="grid grid-cols-[8.5rem_1fr]">
           <div className="space-y-1.5 border-r border-[#ffffff14] p-3">
             <div className="mb-3 flex items-center gap-2">

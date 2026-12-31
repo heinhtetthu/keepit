@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Boxes, ChevronLeft, ChevronRight, FileText, Inbox, Laptop, MapPin, MessagesSquare, Pause, PieChart, Play, RefreshCcw, UserMinus, UserRound, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SHOT, reducedMotion, useInView, useZoom } from './hooks'
-import { BrowserBar } from './kit'
+import { ScreenCard } from './kit'
 
 type Spot = { x: number; y: number; title: string; text: string }
 type Stop = { id: string; icon: typeof Boxes; title: string; headline: string; text: string; who: string[]; shot: string; label: string; spots: Spot[] }
@@ -169,12 +169,14 @@ export function Tour() {
       </div>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_22rem]">
-        <figure key={item.id} className="relative self-start rounded-2xl border bg-white shadow-pop animate-page-in">
-          <BrowserBar label={item.label} />
+        <figure key={item.id} className="self-start animate-page-in">
+          <ScreenCard>
           <div className="relative cursor-zoom-in" onClick={() => onOpen(SHOT(item.shot), `${item.title} in Keepit`)} title="Click to see it full size">
-            <img src={SHOT(item.shot)} alt={`${item.title} in Keepit`} loading="lazy" decoding="async" className="block aspect-[16/10] w-full rounded-b-2xl object-cover object-top" />
+            <img src={SHOT(item.shot)} alt={`${item.title} in Keepit`} loading="lazy" decoding="async" className="block aspect-[16/10] w-full rounded-t-[15px] object-cover object-top" />
             {item.spots.map((s, i) => <Hotspot key={s.title} spot={s} n={i + 1} active={i === spot} onPick={() => take(() => setSpot(i))} />)}
           </div>
+          <figcaption className="border-t px-4 py-2.5 text-xs text-gray-500">{item.label}</figcaption>
+          </ScreenCard>
         </figure>
 
         <div className="flex flex-col">

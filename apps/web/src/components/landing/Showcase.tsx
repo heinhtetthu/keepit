@@ -3,7 +3,7 @@ import { ArrowRight, Boxes, Check, Play } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/branding'
 import { cn } from '@/lib/utils'
 import { CLIP, SHOT, scrollToSection, useZoom } from './hooks'
-import { BrowserBar, Checks, Reveal, Screen, TelegramMessage } from './kit'
+import { Checks, Reveal, Screen, TelegramMessage } from './kit'
 
 export function Hero() {
   const zoom = useZoom()
@@ -26,8 +26,7 @@ export function Hero() {
           <p className="mt-5 text-sm text-gray-500">Free to start. No card needed. Upgrade to Pro when your team is ready.</p>
         </div>
         <div className="relative">
-          <div className="pointer-events-none absolute -inset-6 rounded-[2rem] bg-brand-gradient opacity-20 blur-2xl" />
-          <Screen className="relative" eager src={SHOT('dashboard')} alt="The Keepit dashboard" label="Dashboard" onOpen={() => zoom(SHOT('dashboard'), 'The Keepit dashboard')} />
+          <Screen className="relative" eager src={SHOT('dashboard')} alt="The Keepit dashboard" onOpen={() => zoom(SHOT('dashboard'), 'The Keepit dashboard')} />
           <TelegramMessage meta="7 days before" className="absolute -bottom-10 -left-6 hidden w-64 shadow-lift sm:block animate-pop-in">
             Microsoft 365 Business renews in 7 days (Jan 7). Renew it or turn on auto-renew.
           </TelegramMessage>
@@ -67,7 +66,7 @@ export function Spotlight({ id, clip, eyebrow, title, text, points, flip }: { id
           <p className="mt-4 text-base leading-relaxed text-gray-600">{text}</p>
           <Checks items={points} className="mt-6" />
         </Reveal>
-        <Reveal delay={100}><Screen src={CLIP(clip)} alt={title} label="Keepit" onOpen={() => zoom(CLIP(clip), title)} /></Reveal>
+        <Reveal delay={100}><Screen src={CLIP(clip)} alt={title} onOpen={() => zoom(CLIP(clip), title)} /></Reveal>
       </div>
     </section>
   )
@@ -127,8 +126,7 @@ export function Cta() {
           </div>
           <div className="relative hidden h-80 sm:block" aria-hidden>
             {FLOATING.map((f) => (
-              <div key={f.shot} className={cn('absolute overflow-hidden rounded-xl border border-[#ffffff26] bg-[#111827] shadow-pop motion-reduce:animate-none', f.className)}>
-                <BrowserBar label="Keepit" dark />
+              <div key={f.shot} className={cn('absolute overflow-hidden rounded-xl shadow-pop motion-reduce:animate-none', f.className)}>
                 <img src={SHOT(f.shot)} alt="" loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
               </div>
             ))}

@@ -39,25 +39,25 @@ export function Checks({ items, className, muted }: { items: string[]; className
   )
 }
 
-export function BrowserBar({ label, dark }: { label: string; dark?: boolean }) {
+/** A screen on one of the app's cards, with a flat block of the brand colour set off behind it. */
+export function ScreenCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex items-center gap-1.5 border-b px-4 py-2.5', dark ? 'border-[#ffffff1a] bg-[#ffffff0d]' : 'bg-gray-50')}>
-      <span className="h-2.5 w-2.5 rounded-full bg-red-300" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
-      <span className={cn('ml-3 truncate text-xs', dark ? 'text-[#ffffff80]' : 'text-gray-400')}>{label}</span>
+    <div className={cn('relative', className)}>
+      <div aria-hidden className="absolute inset-0 translate-x-2 translate-y-2 rounded-2xl bg-primary/20 sm:translate-x-4 sm:translate-y-4" />
+      <div className="relative rounded-2xl border bg-white shadow-soft">{children}</div>
     </div>
   )
 }
 
-/** A screen in a browser frame; click to see it full size. */
-export function Screen({ src, alt, label, onOpen, className, eager }: { src: string; alt: string; label: string; onOpen?: () => void; className?: string; eager?: boolean }) {
+/** A real product screen in a card; click to see it full size. */
+export function Screen({ src, alt, onOpen, className, eager }: { src: string; alt: string; onOpen?: () => void; className?: string; eager?: boolean }) {
   return (
-    <figure className={cn('overflow-hidden rounded-2xl border bg-white shadow-pop', className)}>
-      <BrowserBar label={label} />
-      <button type="button" onClick={onOpen} disabled={!onOpen} className="group relative block w-full cursor-zoom-in disabled:cursor-default" aria-label={onOpen ? `Enlarge: ${alt}` : undefined}>
+    <ScreenCard className={className}>
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[15px] disabled:cursor-default" aria-label={onOpen ? `Enlarge: ${alt}` : undefined}>
         <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
         {onOpen && <span className="absolute bottom-3 right-3 rounded-full bg-[#111827cc] px-2.5 py-1 text-[11px] font-medium text-[#ffffff] opacity-0 transition-opacity group-hover:opacity-100">Click to enlarge</span>}
       </button>
-    </figure>
+    </ScreenCard>
   )
 }
 
