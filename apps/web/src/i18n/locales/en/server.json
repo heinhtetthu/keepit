@@ -899,5 +899,9 @@
   "Some administrators did not get the file": "Some administrators did not get the file",
   "The file could not be built": "The file could not be built",
   "The file is over Telegram's 50 MB limit. Download it from Settings > Your data instead.": "The file is over Telegram's 50 MB limit. Download it from Settings > Your data instead.",
-  "Forbidden: bot was blocked by the user": "Forbidden: bot was blocked by the user"
+  "Forbidden: bot was blocked by the user": "Forbidden: bot was blocked by the user",
+  "Choose the Telegram bot that sends the file": "Choose the Telegram bot that sends the file",
+  "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.": "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.",
+  "Bad Request: chat not found": "Bad Request: chat not found",
+  "Forbidden: bot can't initiate conversation with a user": "Forbidden: bot can't initiate conversation with a user"
 }

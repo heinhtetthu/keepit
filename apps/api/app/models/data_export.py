@@ -47,5 +47,7 @@ class ExportSchedule(WorkspaceMixin, Base, TimestampMixin):
     monthday: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")  # 31 = the last day
     hour: Mapped[int] = mapped_column(Integer, nullable=False, default=8, server_default="8")  # in the workspace's timezone
     password: Mapped[str | None] = mapped_column(EncryptedText())
+    # The bot that sends it. Empty once that bot is removed: nothing is sent until the owner picks another.
+    bot_id: Mapped[int | None] = mapped_column(ForeignKey("telegram_bots.id", ondelete="SET NULL", name="fk_export_schedules_bot_id"))
     recipient_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

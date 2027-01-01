@@ -120,6 +120,11 @@ class SentCopy(BaseModel):
     deliveries: list[Delivery] = []
 
 
+class BotChoice(BaseModel):
+    id: int
+    name: str
+
+
 class ScheduleOut(BaseModel):
     enabled: bool
     every: str
@@ -127,6 +132,8 @@ class ScheduleOut(BaseModel):
     monthday: int
     hour: int
     has_password: bool
+    bot_id: int | None = None
+    bots: list[BotChoice]
     recipient_ids: list[int]
     next_run_at: datetime | None = None
     timezone: str
@@ -140,6 +147,7 @@ class ScheduleIn(BaseModel):
     weekday: int = Field(default=0, ge=0, le=6)
     monthday: int = Field(default=1, ge=1, le=31)
     hour: int = Field(default=8, ge=0, le=23)
+    bot_id: int | None = None
     recipient_ids: list[int] = Field(default_factory=list, max_length=50)
     # Empty keeps the saved one.
     file_password: str = Field(default="", max_length=128)

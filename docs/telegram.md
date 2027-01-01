@@ -14,7 +14,7 @@ Reminder Engine → Notification Service → Telegram Provider
 
 Telegram is only a notification channel. All record management happens through the web application.
 
-Besides reminders and the asset digest, a workspace's bots can send its owner-approved database copies to administrators: see [your-data.md](your-data.md#copies-on-telegram-pro).
+Besides reminders and the asset digest, the bot the owner chooses can send database copies to administrators: see [your-data.md](your-data.md#copies-on-telegram-pro).
 
 ## Who sees which bot
 

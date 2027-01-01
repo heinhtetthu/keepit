@@ -1,9 +1,8 @@
 """The SQL file on Telegram (Settings > Your data > Send to Telegram).
 
-The workspace owner picks how often, which admins and a password. At that time
+The workspace owner picks how often, which bot, which admins and a password. At that time
 the worker builds the SQL file (app/services/sql_export.py), locks it in an
-AES-256 ZIP with the password and sends it with the workspace's own bots, then
-deletes it: Keepit keeps no copy. Only administrators get it, in their private
+AES-256 ZIP with the password and sends it with that bot, then deletes it: Keepit keeps no copy. Only administrators get it, in their private
 chat, checked again each time it is sent.
 """
 import asyncio
@@ -24,7 +23,7 @@ from app.core.config import get_settings
 from app.core.exceptions import ConflictException, ValidationException
 from app.db.session import AsyncSessionLocal, use_workspace
 from app.models.data_export import DataExport, ExportSchedule
-from app.models.reminder import NotificationRecipient
+from app.models.reminder import NotificationRecipient, TelegramBot
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.services.clock import workspace_zone
@@ -38,6 +37,7 @@ KEEP_HISTORY = timedelta(days=60)  # the result of each sending, never the file
 RETRY_AFTER = (timedelta(minutes=5), timedelta(minutes=30), timedelta(hours=2))
 MIN_PASSWORD = 10
 NO_LONGER = N_("No longer an administrator with a working private Telegram chat")
+NO_BOT = N_("The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.")
 TOO_LARGE = N_("The file is over Telegram's 50 MB limit. Download it from Settings > Your data instead.")
 
 
@@ -57,13 +57,18 @@ def next_run(s: ExportSchedule, zone: str, now: datetime) -> datetime:
 
 
 async def admin_chats(db: AsyncSession) -> list[NotificationRecipient]:
-    """Private Telegram chats of this workspace's administrators that a working bot can write to.
-    Groups are left out: people who are not administrators may be in them."""
+    """Private Telegram chats of this workspace's administrators. A private chat has the same
+    number for every bot, so the chosen bot reaches them once they have pressed Start in it. Groups are left out: people who are not administrators may be in them."""
     rows = (await db.execute(select(NotificationRecipient).join(User, NotificationRecipient.user_id == User.id).where(
         NotificationRecipient.active.is_(True), User.is_superuser.is_(True), User.is_active.is_(True),
         User.invitation_pending.is_(False), User.support_for_id.is_(None), User.is_platform_admin.is_(False))
         .order_by(NotificationRecipient.display_name, NotificationRecipient.id))).scalars()
-    return [r for r in rows if r.telegram_chat_id.strip().isdigit() and any(b.active and b.bot_token for b in r.bots)]
+    return [r for r in rows if r.telegram_chat_id.strip().isdigit()]
+
+
+async def working_bots(db: AsyncSession) -> list[TelegramBot]:
+    return [b for b in (await db.execute(select(TelegramBot).where(TelegramBot.active.is_(True))
+                                         .order_by(TelegramBot.name))).scalars() if b.bot_token]
 
 
 async def get_schedule(db: AsyncSession, lock: bool = False) -> ExportSchedule | None:
@@ -80,6 +85,7 @@ async def schedule_out(db: AsyncSession, workspace_id: int) -> dict:
         "monthday": s.monthday if s else 1, "hour": s.hour if s else 8, "has_password": bool(s and s.password),
         "recipient_ids": s.recipient_ids if s else [], "next_run_at": s.next_run_at if s and s.enabled else None,
         "timezone": await workspace_zone(db),
+        "bot_id": s.bot_id if s else None, "bots": [{"id": b.id, "name": b.name} for b in await working_bots(db)],
         "admins": [{"id": r.id, "name": r.user.name, "chat": r.display_name} for r in await admin_chats(db)],
         "history": [{"id": e.id, "status": e.status, "error": e.error, "created_at": e.created_at, "finished_at": e.finished_at,
                      "size_bytes": e.size_bytes, "deliveries": e.deliveries or []} for e in history],
@@ -94,6 +100,8 @@ async def save_schedule(db: AsyncSession, user: User, data) -> None:
         db.add(s)
     if data.enabled:
         await ensure_feature(db, user.workspace_id, "reminders")
+        if data.bot_id not in {b.id for b in await working_bots(db)}:
+            raise ValidationException("Choose the Telegram bot that sends the file")
         allowed = {r.id for r in await admin_chats(db)}
         chosen = [i for i in dict.fromkeys(data.recipient_ids) if i in allowed]
         if not chosen:
@@ -104,6 +112,7 @@ async def save_schedule(db: AsyncSession, user: User, data) -> None:
             s.password = data.file_password
         if not s.password:
             raise ValidationException("Set a password for the file")
+        s.bot_id = data.bot_id
         s.every, s.weekday, s.monthday, s.hour, s.recipient_ids = data.every, data.weekday, data.monthday, data.hour, chosen
         s.next_run_at = next_run(s, await workspace_zone(db), datetime.now(timezone.utc))
     else:
@@ -181,12 +190,15 @@ async def send_copy(export_id: str, workspace_id: int, work: Path) -> tuple[str 
         if (s is None or not s.enabled or not s.password or ws.status != "active"
                 or not has_feature(effective_plan(ws), "reminders")):
             return N_("Sending to Telegram was switched off"), e.deliveries or [], None, False
+        bot = next((b for b in await working_bots(db) if b.id == s.bot_id), None)
+        if bot is None:
+            return NO_BOT, e.deliveries or [], None, False
+        token = bot.bot_token
         done = {d["recipient_id"]: d for d in e.deliveries or [] if d["ok"]}
         chats = {r.id: r for r in await admin_chats(db)}
         names = dict((await db.execute(select(NotificationRecipient.id, NotificationRecipient.display_name)
                                        .where(NotificationRecipient.id.in_(s.recipient_ids)))).all())
-        todo = [(i, names.get(i, "-"), chats[i].telegram_chat_id.strip() if i in chats else None,
-                 [b.bot_token for b in chats[i].bots if b.active and b.bot_token] if i in chats else [])
+        todo = [(i, names.get(i, "-"), chats[i].telegram_chat_id.strip() if i in chats else None)
                 for i in s.recipient_ids if i not in done]
         password, name = s.password, ws.name
         day = datetime.now(timezone.utc).astimezone(ZoneInfo(await workspace_zone(db))).strftime("%Y-%m-%d")
@@ -195,7 +207,7 @@ async def send_copy(export_id: str, workspace_id: int, work: Path) -> tuple[str 
         stem = f"keepit-{ws.slug}-{day}"
         await db.rollback()
     results, size = list(done.values()), None
-    if any(chat for _, _, chat, _ in todo):
+    if any(chat for _, _, chat in todo):
         plain, locked = work.with_suffix(".sql.tmp"), work.with_suffix(".locked.tmp")
         try:
             await write_sql(workspace_id, plain, f"{stem}.sql", 2 * 1024 ** 3)
@@ -204,14 +216,10 @@ async def send_copy(export_id: str, workspace_id: int, work: Path) -> tuple[str 
             size = locked.stat().st_size
             if size > TELEGRAM_MAX_FILE:
                 return TOO_LARGE, results, size, False
-            for rid, label, chat, tokens in todo:
+            for rid, label, chat in todo:
                 if chat is None:
                     continue
-                ok, error = False, None
-                for token in tokens:  # the first bot that reaches them
-                    ok, error = await TelegramNotificationProvider(token).send_document(chat, locked, f"{stem}.zip", caption)
-                    if ok:
-                        break
+                ok, error = await TelegramNotificationProvider(token).send_document(chat, locked, f"{stem}.zip", caption)
                 results.append({"recipient_id": rid, "name": label, "ok": ok, "error": error})
                 async with AsyncSessionLocal() as db, db.begin():  # a restart must not send it twice
                     await use_workspace(db, workspace_id)
@@ -220,7 +228,7 @@ async def send_copy(export_id: str, workspace_id: int, work: Path) -> tuple[str 
             plain.unlink(missing_ok=True)
             locked.unlink(missing_ok=True)
     retry = any(not r["ok"] for r in results)
-    results += [{"recipient_id": i, "name": label, "ok": False, "error": NO_LONGER} for i, label, chat, _ in todo if chat is None]
+    results += [{"recipient_id": i, "name": label, "ok": False, "error": NO_LONGER} for i, label, chat in todo if chat is None]
     failed = [r for r in results if not r["ok"]]
     return (N_("Some administrators did not get the file") if failed else None), results, size, retry
 

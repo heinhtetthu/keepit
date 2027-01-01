@@ -184,16 +184,23 @@ async def test_copies_go_to_chosen_admins_on_telegram(client, mail, files, teleg
     assert (await client.get(url, headers=more["other"])).status_code == 403
     shown = (await client.get(url, headers=h)).json()
     assert not shown["enabled"] and {a["id"] for a in shown["admins"]} == {boss, it}  # no viewers, no groups
-    body = {"enabled": True, "every": "week", "weekday": 2, "hour": 9, "recipient_ids": [boss, it, viewer, group],
+    # A bot nobody is connected to yet can be chosen; one that is switched off cannot.
+    backup = (await client.post("/api/v1/reminders/bots", headers=h, json={"name": "Backup bot", "bot_token": "777:BB-token"})).json()["id"]
+    off = (await client.post("/api/v1/reminders/bots", headers=h, json={"name": "Off bot", "bot_token": "888:CC-token", "active": False})).json()["id"]
+    assert [b["id"] for b in (await client.get(url, headers=h)).json()["bots"]].count(off) == 0
+    body = {"enabled": True, "every": "week", "weekday": 2, "hour": 9, "bot_id": backup, "recipient_ids": [boss, it, viewer, group],
             "file_password": FILE_PASSWORD, "password": OWNER_PASSWORD}
     assert (await client.put(url, headers=more["other"], json=body)).status_code == 403
     assert (await client.put(url, headers=h, json={**body, "password": "wrong"})).status_code == 403
     assert (await client.put(url, headers=h, json={**body, "file_password": ""})).status_code == 400
     assert (await client.put(url, headers=h, json={**body, "file_password": "short"})).status_code == 400
+    for wrong in (None, off, 999999):
+        assert (await client.put(url, headers=h, json={**body, "bot_id": wrong})).status_code == 400
     assert (await client.put(url, headers=h, json={**body, "recipient_ids": [viewer, group]})).status_code == 400
     r = await client.put(url, headers=h, json=body)
     assert r.status_code == 200, r.text
     saved = r.json()
+    assert saved["bot_id"] == backup and "777:BB" not in r.text
     assert saved["recipient_ids"] == [boss, it] and saved["has_password"] and FILE_PASSWORD not in r.text
     assert datetime.fromisoformat(saved["next_run_at"]) > datetime.now(timezone.utc)
     con = await asyncpg.connect(URL)
@@ -208,7 +215,7 @@ async def test_copies_go_to_chosen_admins_on_telegram(client, mail, files, teleg
     assert await queue_due() == 1 and await queue_due() == 0
     emails = len(mail)
     assert await process_data_export() is True
-    assert [s["chat"] for s in telegram["sent"]] == ["1001"] and telegram["sent"][0]["token"] == "123456:AA-token"
+    assert [s["chat"] for s in telegram["sent"]] == ["1001"] and telegram["sent"][0]["token"] == "777:BB-token"
     assert not list((files / "exports").iterdir())  # Keepit keeps no copy
     assert await process_data_export() is False  # the other admin is tried again later, not at once
 
@@ -246,6 +253,15 @@ async def test_copies_go_to_chosen_admins_on_telegram(client, mail, files, teleg
     assert await process_data_export() is True
     assert [s["chat"] for s in telegram["sent"]] == ["1001"]
 
+    # The bot is removed: nothing is sent with another one, and the owner is told.
+    assert (await client.delete(f"/api/v1/reminders/bots/{backup}", headers=h)).status_code == 204
+    assert (await client.post(f"{url}/send", headers=h)).status_code == 202
+    assert await process_data_export() is True and len(telegram["sent"]) == 1
+    shown = (await client.get(url, headers=h)).json()
+    assert shown["bot_id"] is None and shown["enabled"] and "Choose another" in shown["history"][0]["error"]
+    assert "Choose another" in mail[-1]["text"]
+    assert (await client.put(url, headers=h, json={**body, "bot_id": more["bot"], "recipient_ids": [boss]})).status_code == 200
+
     # Off: nothing is due, and a waiting copy is not sent.
     assert (await client.post(f"{url}/send", headers=h)).status_code == 202
     r = await client.put(url, headers=h, json={"enabled": False})
@@ -261,7 +277,7 @@ async def test_too_large_for_telegram_is_said_once(client, mail, files, telegram
     me = (await client.get("/api/v1/auth/me", headers=h)).json()["id"]
     chat = await _chat(client, h, more["bot"], "1001", me, "Phone")
     url = "/api/v1/workspace/export-schedule"
-    assert (await client.put(url, headers=h, json={"enabled": True, "every": "day", "recipient_ids": [chat], "file_password": FILE_PASSWORD,
+    assert (await client.put(url, headers=h, json={"enabled": True, "every": "day", "bot_id": more["bot"], "recipient_ids": [chat], "file_password": FILE_PASSWORD,
                                                    "password": OWNER_PASSWORD})).status_code == 200
     monkeypatch.setattr(scheduled_export, "TELEGRAM_MAX_FILE", 100)
     await client.post(f"{url}/send", headers=h)

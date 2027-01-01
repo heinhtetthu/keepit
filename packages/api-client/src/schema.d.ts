@@ -5679,6 +5679,13 @@ export interface components {
             /** Returned Date */
             returned_date?: string | null;
         };
+        /** BotChoice */
+        BotChoice: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** BrandingUpdate */
         BrandingUpdate: {
             /**
@@ -8085,6 +8092,8 @@ export interface components {
         };
         /** ScheduleIn */
         ScheduleIn: {
+            /** Bot Id */
+            bot_id?: number | null;
             /**
              * Code
              * @default
@@ -8130,6 +8139,10 @@ export interface components {
         ScheduleOut: {
             /** Admins */
             admins: components["schemas"]["AdminChat"][];
+            /** Bot Id */
+            bot_id?: number | null;
+            /** Bots */
+            bots: components["schemas"]["BotChoice"][];
             /** Enabled */
             enabled: boolean;
             /** Every */

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.32.0 - 2027-01-01
+
+Choose which Telegram bot sends the database copies.
+
+### Added
+* **Bot that sends it** in Settings > Your data > Send a copy to Telegram: pick any bot of the workspace, also one used only for these files. Administrators no longer need to be connected to it in Notifications, only to press Start in it once.
+
+### Changed
+* Only the chosen bot sends the file. If it is removed or switched off, nothing is sent and the owner gets an email. A schedule saved before keeps using the bot it used until now.
+* API: `/workspace/export-schedule` has `bot_id` and `bots`.
+
 ## 3.31.0 - 2027-01-01
 
 Editors manage their own Telegram bots, and see only the ones meant for them.

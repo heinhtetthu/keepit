@@ -1,4 +1,5 @@
 import os
+import tempfile
 import time
 
 # Run the tests in the app's timezone, so date.today() in a test is the same day
@@ -76,6 +77,8 @@ else:
     os.environ.setdefault('SECRET_KEY', secrets.token_urlsafe(48))  # fresh per run, never a fixed literal
     # Point the application at the test database before anything imports it.
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+    # Uploaded files go to a folder of this run, never to real documents.
+    os.environ["DOCUMENTS_DIR"] = tempfile.mkdtemp(prefix="keepit-test-documents-")
     # RECORDS_TEST_RLS=1 runs the whole suite as the limited keepit_app role with
     # row-level security enabled, exactly like the Docker deployment.
     RLS_MODE = os.getenv("RECORDS_TEST_RLS") == "1"

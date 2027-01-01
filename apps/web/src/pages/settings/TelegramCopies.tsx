@@ -21,7 +21,7 @@ interface Sent {
 }
 interface Schedule {
   enabled: boolean; every: 'day' | 'week' | 'month'; weekday: number; monthday: number; hour: number; has_password: boolean
-  recipient_ids: number[]; next_run_at: string | null; timezone: string
+  bot_id: number | null; bots: { id: number; name: string }[]; recipient_ids: number[]; next_run_at: string | null; timezone: string
   admins: { id: number; name: string; chat: string }[]; history: Sent[]
 }
 
@@ -66,15 +66,15 @@ export default function TelegramCopies() {
     queryFn: async () => (await api.get('/workspace/export-schedule')).data,
     refetchInterval: (q) => q.state.data?.history.some((e) => e.status === 'pending' || e.status === 'processing') ? 5000 : false,
   })
-  const [f, setF] = useState({ every: 'week' as Schedule['every'], weekday: 0, monthday: 1, hour: 8, recipient_ids: [] as number[] })
+  const [f, setF] = useState({ every: 'week' as Schedule['every'], weekday: 0, monthday: 1, hour: 8, bot_id: null as number | null, recipient_ids: [] as number[] })
   const [filePassword, setFilePassword] = useState('')
   const [confirming, setConfirming] = useState(false)
   // Only when what is saved changes: the list refreshes by itself while a copy is being sent.
-  const saved = data && JSON.stringify([data.every, data.weekday, data.monthday, data.hour, data.recipient_ids])
+  const saved = data && JSON.stringify([data.every, data.weekday, data.monthday, data.hour, data.bot_id, data.recipient_ids])
   useEffect(() => {
     if (!saved) return
-    const [every, weekday, monthday, hour, recipient_ids] = JSON.parse(saved)
-    setF({ every, weekday, monthday, hour, recipient_ids })
+    const [every, weekday, monthday, hour, bot_id, recipient_ids] = JSON.parse(saved)
+    setF({ every, weekday, monthday, hour, bot_id, recipient_ids })
   }, [saved])
   const off = useMutation({
     mutationFn: async () => (await api.put('/workspace/export-schedule', { enabled: false })).data,
@@ -97,7 +97,9 @@ export default function TelegramCopies() {
   const known = new Set(data.admins.map((a) => a.id))
   const chosen = f.recipient_ids.filter((i) => known.has(i))
   const missing = f.recipient_ids.length - chosen.length
-  const ready = chosen.length > 0 && (data.has_password ? !filePassword || filePassword.length >= 10 : filePassword.length >= 10)
+  const bot = data.bots.some((b) => b.id === f.bot_id) ? f.bot_id : null
+  const usable = data.bots.length > 0 && data.admins.length > 0
+  const ready = bot !== null && chosen.length > 0 && (data.has_password ? !filePassword || filePassword.length >= 10 : filePassword.length >= 10)
   const toggle = (id: number) => setF({ ...f, recipient_ids: f.recipient_ids.includes(id) ? f.recipient_ids.filter((i) => i !== id) : [...f.recipient_ids, id] })
   const waiting = data.history.some((e) => e.status === 'pending' || e.status === 'processing')
 
@@ -110,15 +112,16 @@ export default function TelegramCopies() {
   return (
     <Panel icon={Send} title={tx('settings:sendToTelegram')} description={tx('settings:sendToTelegramHint')}
       status={data.enabled && <StatusPill tone="ok">{tx('settings:sendingIsOn')}</StatusPill>}
-      actions={data.enabled && <Button size="sm" variant="outline" disabled={waiting} loading={send.isPending} onClick={() => send.mutate()}><Send className="mr-1.5 h-4 w-4" />{tx('settings:sendNow')}</Button>}
-      footer={data.admins.length > 0 && <>
+      actions={data.enabled && <Button size="sm" variant="outline" disabled={waiting || !data.bots.some((b) => b.id === data.bot_id)} loading={send.isPending} onClick={() => send.mutate()}><Send className="mr-1.5 h-4 w-4" />{tx('settings:sendNow')}</Button>}
+      footer={(usable || data.enabled) && <>
         {data.enabled && <Button variant="ghost" loading={off.isPending} onClick={() => off.mutate()}>{tx('settings:turnOffSending')}</Button>}
-        <Button disabled={!ready} onClick={() => setConfirming(true)}>{data.enabled ? tx('common:save') : tx('settings:turnOnSending')}</Button>
+        {usable && <Button disabled={!ready} onClick={() => setConfirming(true)}>{data.enabled ? tx('common:save') : tx('settings:turnOnSending')}</Button>}
       </>}>
       <div className="space-y-4">
         {data.enabled && data.next_run_at && <p className="text-sm font-medium text-gray-900">{tx('settings:nextCopy', { when: when(data.next_run_at) })}</p>}
-        {data.admins.length === 0 ? (
-          <Notice><Rich k="settings:noAdminChats" c={{ a: <Link to="/notifications" className="font-medium underline" /> }} /></Notice>
+        {data.enabled && bot === null && data.bots.length > 0 && <Notice>{tx('settings:botIsGone')}</Notice>}
+        {!usable ? (
+          <Notice><Rich k={data.bots.length === 0 ? 'settings:noBotYet' : 'settings:noAdminChats'} c={{ a: <Link to={`/notifications?section=${data.bots.length === 0 ? 'bots' : 'recipients'}`} className="font-medium underline" /> }} /></Notice>
         ) : <>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label={tx('settings:howOften')}>
@@ -143,6 +146,13 @@ export default function TelegramCopies() {
               <Select value={f.hour} onChange={(e) => setF({ ...f, hour: Number(e.target.value) })}>{HOURS.map((h, i) => <option key={i} value={i}>{h}</option>)}</Select>
             </Field>
           </div>
+          <Field label={tx('settings:botThatSendsIt')}>
+            <Select value={bot ?? ''} onChange={(e) => setF({ ...f, bot_id: Number(e.target.value) || null })}>
+              <option value="">{tx('settings:chooseABot')}</option>
+              {data.bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </Select>
+            <p className="mt-1 text-xs leading-relaxed text-gray-500"><Rich k="settings:botThatSendsItHint" c={{ a: <Link to="/notifications?section=bots" className="font-medium text-primary hover:underline" /> }} /></p>
+          </Field>
           <fieldset>
             <legend className="text-sm font-medium text-gray-900">{tx('settings:whoGetsIt')}</legend>
             <p className="mt-0.5 text-xs leading-relaxed text-gray-500">{tx('settings:whoGetsItHint')}</p>

@@ -505,7 +505,7 @@
   "timeInZone": "Time ({{zone}})",
   "whoGetsIt": "Who gets it",
   "whoGetsItHint": "System administrators with a private Telegram chat. Groups are not offered, because others can read them.",
-  "noAdminChats": "No system administrator has a working Telegram chat yet. <a>Add a bot and recipients</a> first.",
+  "noAdminChats": "No system administrator has a private Telegram chat in Keepit yet. <a>Add them as recipients</a> first.",
   "missingChats_one": "{{count}} person chosen before is no longer an administrator with a working chat. Save to remove them.",
   "missingChats_other": "{{count}} people chosen before are no longer administrators with a working chat. Save to remove them.",
   "filePassword": "File password",
@@ -525,5 +525,10 @@
   "tryingAgain": "Trying again soon",
   "sendingCopy": "Sending",
   "sendingIsPro": "Sending copies to Telegram is part of Keepit Pro. Exports you download yourself are on every plan.",
-  "telegramKeepsFiles": "Files stay in each chat until someone deletes them there. Telegram allows up to 50 MB; if the file grows larger, we email you instead."
+  "telegramKeepsFiles": "Files stay in each chat until someone deletes them there. Telegram allows up to 50 MB; if the file grows larger, we email you instead.",
+  "botThatSendsIt": "Bot that sends it",
+  "chooseABot": "Choose a bot",
+  "botThatSendsItHint": "Any bot of this workspace, also one you use only for these files. <a>Add another bot</a>. Each person below must open it in Telegram and press Start once.",
+  "botIsGone": "The bot chosen before was removed or switched off, so nothing is sent. Choose another and save.",
+  "noBotYet": "This workspace has no working Telegram bot yet. <a>Add a bot</a> first."
 }

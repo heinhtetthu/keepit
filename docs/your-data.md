@@ -50,9 +50,10 @@ psql -d keepit_copy -v ON_ERROR_STOP=1 -f keepit-<workspace>-<date>.sql
 
 **Send a copy to Telegram** sends the SQL file to chosen system administrators every day, week or month, at an hour in the workspace's timezone (`app/services/scheduled_export.py`, table `export_schedules`).
 
+* The owner picks the **bot** that sends it: any active bot of the workspace, so a bot used only for these files works too. Each person must press Start in that bot once. If the bot is removed or switched off, nothing is sent with another one: the owner is emailed and chooses again.
 * The owner picks the people and a **file password** (at least 10 characters), and confirms with their own password (`PUT /api/v1/workspace/export-schedule`). The password is stored encrypted and is never shown or sent; the owner tells it to the administrators.
 * The file goes as a ZIP with AES-256 encryption. Open it with 7-Zip, WinRAR or Keka; the unzip tools built into Windows and older Macs may refuse it.
-* Only **system administrators** with an active **private** chat and a working bot are offered, and this is checked again at each sending. Groups are not offered, because other people may be in them.
+* Only **system administrators** with an active **private** chat are offered, and this is checked again at each sending. Groups are not offered, because other people may be in them.
 * **Send now** sends one at once (at most five a day).
 * The worker builds the file, sends it and deletes it; Keepit keeps only the result of each sending, for 60 days. Someone who could not be reached is tried three more times (after 5 minutes, 30 minutes and 2 hours), without sending it twice to the others. Then the owner gets an email.
 * Telegram takes at most 50 MB from a bot. A larger file is not sent, and the owner is emailed.

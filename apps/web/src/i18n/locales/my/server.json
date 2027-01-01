@@ -899,5 +899,9 @@
   "Some administrators did not get the file": "Administrator အချို့ ဖိုင် မရရှိပါ",
   "The file could not be built": "ဖိုင်ကို ပြင်ဆင်၍ မရပါ",
   "The file is over Telegram's 50 MB limit. Download it from Settings > Your data instead.": "ဖိုင်သည် Telegram ၏ 50 MB ကန့်သတ်ချက်ထက် ကြီးနေသည်။ ဆက်တင်များ > သင့်အချက်အလက်များ မှ ဒေါင်းလုဒ်လုပ်ပါ။",
-  "Forbidden: bot was blocked by the user": "Bot ကို Telegram တွင် Block လုပ်ထားသည်"
+  "Forbidden: bot was blocked by the user": "Bot ကို Telegram တွင် Block လုပ်ထားသည်",
+  "Choose the Telegram bot that sends the file": "ဖိုင်ကို ပို့ပေးမည့် Telegram Bot ကို ရွေးပါ",
+  "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.": "Database မိတ္တူများအတွက် ရွေးထားသော Bot ကို ဖယ်ရှားထား သို့မဟုတ် ပိတ်ထားသည်။ ဆက်တင်များ > သင့်အချက်အလက်များ တွင် အခြား Bot ရွေးပါ။",
+  "Bad Request: chat not found": "ဤ Bot တွင် Start မနှိပ်ရသေးပါ",
+  "Forbidden: bot can't initiate conversation with a user": "ဤ Bot တွင် Start မနှိပ်ရသေးပါ"
 }

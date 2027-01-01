@@ -138,5 +138,6 @@
   "The file is over Telegram's 50 MB limit. Download it from Settings > Your data instead.": "ဖိုင်သည် Telegram ၏ 50 MB ကန့်သတ်ချက်ထက် ကြီးနေသည်။ ဆက်တင်များ > သင့်အချက်အလက်များ မှ ဒေါင်းလုဒ်လုပ်ပါ။",
   "A Keepit database copy was not sent": "Keepit Database မိတ္တူ ပို့၍ မရပါ",
   "A database copy of {workspace} could not be sent on Telegram: {problem}": "{workspace} ၏ Database မိတ္တူကို Telegram ဖြင့် ပို့၍ မရပါ- {problem}",
-  "Database copy of {workspace}, {day}. Open it with the file password the workspace owner set, using 7-Zip, WinRAR or Keka.": "{workspace} ၏ Database မိတ္တူ၊ {day}။ Workspace ပိုင်ရှင် သတ်မှတ်ထားသော ဖိုင်စကားဝှက်ဖြင့် 7-Zip၊ WinRAR သို့မဟုတ် Keka တွင် ဖွင့်ပါ။"
+  "Database copy of {workspace}, {day}. Open it with the file password the workspace owner set, using 7-Zip, WinRAR or Keka.": "{workspace} ၏ Database မိတ္တူ၊ {day}။ Workspace ပိုင်ရှင် သတ်မှတ်ထားသော ဖိုင်စကားဝှက်ဖြင့် 7-Zip၊ WinRAR သို့မဟုတ် Keka တွင် ဖွင့်ပါ။",
+  "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.": "Database မိတ္တူများအတွက် ရွေးထားသော Bot ကို ဖယ်ရှားထား သို့မဟုတ် ပိတ်ထားသည်။ ဆက်တင်များ > သင့်အချက်အလက်များ တွင် အခြား Bot ရွေးပါ။"
 }

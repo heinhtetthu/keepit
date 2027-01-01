@@ -1,8 +1,8 @@
 import Rich from '@/i18n/Rich'
 import { tx, said } from '@/i18n'
 import { useSessionState } from '@/lib/session-state'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { dropFrom, optimistic, patchRows, writeDate, writeDateTime } from '@workspace/core'
 import { AlertTriangle, Bot, CheckCircle2, Clock, Pencil, Plus, RefreshCw, Send, Trash2, XCircle, BellRing } from 'lucide-react'
@@ -76,6 +76,12 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
   const qc = useQueryClient()
   const { hasPermission, user } = useAuthStore()
   const [stored, setSection] = useSessionState<Section>(staff ? 'staff-alerts-section' : 'notifications-section', staff ? 'bots' : 'activity')
+  // A link can open a tab: /notifications?section=bots
+  const [sp, setSp] = useSearchParams()
+  const linked = sp.get('section')
+  useEffect(() => {
+    if (linked === 'bots' || linked === 'recipients') { setSection(linked); setSp({}, { replace: true }) }
+  }, [linked]) // eslint-disable-line react-hooks/exhaustive-deps
   const section: Section = staff && stored === 'activity' ? 'bots' : stored
   const [recipientForm, setRecipientForm] = useState<NotificationRecipient | 'new' | null>(null)
   const [botForm, setBotForm] = useState<TelegramBot | 'new' | null>(null)
