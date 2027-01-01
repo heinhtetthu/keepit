@@ -102,13 +102,19 @@ class TelegramBotBase(BaseModel):
 
 
 class TelegramBotCreate(TelegramBotBase):
-    pass
+    shared_with: list[int] = Field(default_factory=list, max_length=500)  # user ids; managers and administrators only
 
 
 class TelegramBotUpdate(BaseModel):
     name: str | None = None
     bot_token: str | None = Field(default=None, min_length=1, max_length=255)
     active: bool | None = None
+    shared_with: list[int] | None = Field(default=None, max_length=500)
+
+
+class TelegramBotPerson(BaseModel):
+    id: int
+    name: str
 
 
 class TelegramBotResponse(BaseModel):
@@ -116,6 +122,11 @@ class TelegramBotResponse(BaseModel):
     name: str
     bot_token: str
     active: bool
+    added_by: str | None = None
+    shared_with: list[TelegramBotPerson] = []  # empty unless the reader can share the bot
+    can_edit: bool = False
+    can_delete: bool = False
+    can_share: bool = False
     created_at: datetime
     updated_at: datetime
 

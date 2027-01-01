@@ -4,7 +4,7 @@ from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, St
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
-from app.db.tenant import WorkspaceMixin
+from app.db.tenant import CURRENT_WORKSPACE, WorkspaceMixin
 from app.db.encrypted import EncryptedText
 
 
@@ -55,6 +55,16 @@ recipient_bots = Table(
 )
 
 
+# Who a manager or administrator shared a bot with (app/services/reminder.py, bot_scope).
+telegram_bot_users = Table(
+    "telegram_bot_users",
+    Base.metadata,
+    Column("bot_id", ForeignKey("telegram_bots.id", ondelete="CASCADE"), primary_key=True),
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True),
+    Column("workspace_id", ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True, server_default=CURRENT_WORKSPACE),
+)
+
+
 class TelegramBot(WorkspaceMixin, Base, TimestampMixin):
     __tablename__ = "telegram_bots"
     __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_telegram_bots_name"),)
@@ -63,10 +73,14 @@ class TelegramBot(WorkspaceMixin, Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     bot_token: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Who added it; empty for bots from before 3.31.0.
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
 
     recipients: Mapped[list["NotificationRecipient"]] = relationship(
         secondary=recipient_bots, back_populates="bots", passive_deletes=True,
     )
+    creator: Mapped["User"] = relationship()
+    shared_with: Mapped[list["User"]] = relationship(secondary=telegram_bot_users, order_by="User.name", passive_deletes=True)
 
 
 class NotificationRecipient(WorkspaceMixin, Base, TimestampMixin):

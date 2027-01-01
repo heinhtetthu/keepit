@@ -5,6 +5,9 @@ The owner asks for an export; the worker builds a ZIP of CSV and JSON files
 uploaded document file, keeps it encrypted under /exports/workspace, and emails
 the owner a link to Settings > Your data, where it can be downloaded until it
 expires (EXPORT_DAYS). Only the owner may ask for or download an export.
+They can also ask for one SQL file instead (app/services/sql_export.py), or have
+it sent to admins on Telegram (app/services/scheduled_export.py); the same worker
+loop builds those.
 
 The file is encrypted in chunks (a 4-byte length, then a Fernet token), so a
 large workspace never has to fit in memory to be written or downloaded.
@@ -53,6 +56,10 @@ def artifact_path(export_id: str) -> Path:
     return ROOT / f"{export_id}.enc"
 
 
+def file_name(slug: str, kind: str, made: datetime) -> str:
+    return f"keepit-{slug}-{made.strftime('%Y-%m-%d')}.{kind}"
+
+
 def ensure_owner(user: User) -> None:
     """Exports and closing are for the workspace owner only (not other admins, not Keepit support)."""
     if not user.is_owner or user.support_for_id is not None:
@@ -60,38 +67,40 @@ def ensure_owner(user: User) -> None:
 
 
 def export_out(e: DataExport) -> dict:
-    return {"id": e.id, "status": e.status, "error": e.error, "requested_by_name": e.requested_by_name,
+    return {"id": e.id, "status": e.status, "error": e.error, "requested_by_name": e.requested_by_name, "kind": e.kind,
             "created_at": e.created_at, "finished_at": e.finished_at, "expires_at": e.expires_at, "size_bytes": e.size_bytes}
 
 
 # ------------------------------------------------------------------ request
-async def request_export(db: AsyncSession, user: User) -> DataExport:
+async def request_export(db: AsyncSession, user: User, kind: str = "zip") -> DataExport:
     ensure_owner(user)
     from app.services.throttle import limit
     await limit(db, f"data-export:{user.workspace_id}", maximum=5, seconds=86400)
     busy = (await db.execute(select(DataExport.id).where(DataExport.workspace_id == user.workspace_id,
+                                                         DataExport.destination == "download",
                                                          DataExport.status.in_(("pending", "processing"))))).first()
     if busy:
         raise ConflictException("An export is already being prepared. We will email you when it is ready.")
-    e = DataExport(id=token_urlsafe(24), requested_by_id=user.id, requested_by_name=user.name, status="pending",
+    e = DataExport(id=token_urlsafe(24), requested_by_id=user.id, requested_by_name=user.name, status="pending", kind=kind,
                    expires_at=datetime.now(timezone.utc) + timedelta(days=EXPORT_DAYS))
     db.add(e)
     await db.flush()
     from app.services.audit import log_audit
     await log_audit(db, "workspace.export_request", "workspace", user.workspace_id, None, user_id=user.id,
-                    details="Asked for an export of all workspace data")
+                    details="Asked for an SQL file of all workspace data" if kind == "sql" else "Asked for an export of all workspace data")
     return e
 
 
 async def list_exports(db: AsyncSession, workspace_id: int) -> list[DataExport]:
     return list((await db.execute(select(DataExport).where(DataExport.workspace_id == workspace_id,
+                                                           DataExport.destination == "download",
                                                            DataExport.expires_at > datetime.now(timezone.utc))
                                   .order_by(DataExport.created_at.desc()).limit(10))).scalars())
 
 
 async def get_ready(db: AsyncSession, workspace_id: int, export_id: str) -> DataExport:
     e = await db.get(DataExport, export_id)
-    if e is None or e.workspace_id != workspace_id:
+    if e is None or e.workspace_id != workspace_id or e.destination != "download":
         raise NotFoundException("Export not found")
     if e.expires_at <= datetime.now(timezone.utc):
         raise ValidationException("This export has expired. Ask for a new one.")
@@ -340,17 +349,31 @@ async def process_data_export() -> bool:
     now = datetime.now(timezone.utc)
     async with AsyncSessionLocal() as db, db.begin():
         e = (await db.execute(select(DataExport).where(DataExport.expires_at > now, or_(
-            DataExport.status == "pending", and_(DataExport.status == "processing", DataExport.leased_until < now)))
+            and_(DataExport.status == "pending", or_(DataExport.leased_until.is_(None), DataExport.leased_until <= now)),
+            and_(DataExport.status == "processing", DataExport.leased_until < now)))
             .order_by(DataExport.created_at).with_for_update(skip_locked=True).limit(1))).scalar_one_or_none()
         if e is None:
             return False
         e.status, e.claim_token, e.leased_until = "processing", token_urlsafe(24), now + LEASE
         export_id, claim, ws_id, by_id, by_name = e.id, e.claim_token, e.workspace_id, e.requested_by_id, e.requested_by_name
+        kind, destination, before = e.kind, e.destination, e.deliveries or []
+        e.attempts += 1
+        attempts = e.attempts
     ROOT.mkdir(parents=True, exist_ok=True)
+    if destination == "telegram":
+        await _send_to_telegram(export_id, claim, ws_id, attempts, before)
+        return True
     tmp_zip, tmp_enc = ROOT / f"{export_id}.{claim}.zip.tmp", ROOT / f"{export_id}.{claim}.enc.tmp"
     error, size, expires = None, None, None
     try:
-        await build_zip(ws_id, export_id, by_name, tmp_zip)
+        if kind == "sql":
+            from app.services.sql_export import write_sql
+            async with AsyncSessionLocal() as db:
+                await use_workspace(db, ws_id)
+                slug = (await db.get(Workspace, ws_id)).slug
+            await write_sql(ws_id, tmp_zip, file_name(slug, "sql", now), MAX_BYTES)
+        else:
+            await build_zip(ws_id, export_id, by_name, tmp_zip)
         size = tmp_zip.stat().st_size
         await asyncio.to_thread(_encrypt_file, tmp_zip, tmp_enc)
     except ValidationException as exc:
@@ -371,6 +394,33 @@ async def process_data_export() -> bool:
     tmp_enc.unlink(missing_ok=True)
     await _tell_owner(ws_id, by_id, error, expires)
     return True
+
+
+async def _send_to_telegram(export_id: str, claim: str, ws_id: int, attempts: int, before: list[dict]) -> None:
+    from app.services import scheduled_export as sched
+    try:
+        problem, deliveries, size, retry = await sched.send_copy(export_id, ws_id, ROOT / f"{export_id}.{claim}")
+    except ValidationException as exc:
+        problem, deliveries, size, retry = exc.detail["error"]["message"], before, None, False
+    except Exception:
+        logger.exception("Database copy %s failed", export_id)
+        problem, deliveries, size, retry = N_("The file could not be built"), None, None, True
+    now = datetime.now(timezone.utc)
+    async with AsyncSessionLocal() as db, db.begin():
+        e = (await db.execute(select(DataExport).where(DataExport.id == export_id).with_for_update())).scalar_one_or_none()
+        if e is None or e.claim_token != claim:
+            return
+        if deliveries is None:  # it broke part way: keep what was recorded after each sending
+            deliveries = e.deliveries or []
+        e.deliveries, e.error, e.size_bytes, e.claim_token, e.leased_until = deliveries, problem, size or e.size_bytes, None, None
+        again = bool(problem and retry and attempts <= len(sched.RETRY_AFTER))
+        if again:
+            e.status, e.leased_until = "pending", now + sched.RETRY_AFTER[attempts - 1]
+        else:
+            e.status, e.finished_at = ("failed" if problem else "ready"), now
+    await sched.record_sent(ws_id, before, deliveries)
+    if problem and not again:
+        await sched.tell_owner_it_failed(ws_id, problem, deliveries)
 
 
 async def _tell_owner(workspace_id: int, user_id: int | None, error: str | None, expires: datetime | None) -> None:
@@ -427,6 +477,8 @@ async def export_loop():
     while True:
         try:
             await cleanup_exports()
+            from app.services.scheduled_export import queue_due
+            await queue_due()
             while await asyncio.wait_for(process_data_export(), timeout=LEASE.total_seconds() - 60):
                 pass
         except Exception:

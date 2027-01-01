@@ -3258,7 +3258,7 @@ export interface paths {
         };
         /**
          * List Bots
-         * @description Bot names (tokens are masked). Also read by Settings for the asset digest bot.
+         * @description The bots this person may see (tokens are masked). Also read by Settings for the asset digest bot.
          */
         get: operations["list_bots_api_v1_reminders_bots_get"];
         put?: never;
@@ -4675,6 +4675,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspace/export-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Schedule */
+        get: operations["export_schedule_api_v1_workspace_export_schedule_get"];
+        /**
+         * Save Export Schedule
+         * @description Send the SQL file to admins on Telegram every day, week or month. Switching it on or changing it needs the owner's password.
+         */
+        put: operations["save_export_schedule_api_v1_workspace_export_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspace/export-schedule/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Copy Now
+         * @description Send a copy now, to the same people and with the same password as the schedule.
+         */
+        post: operations["send_copy_now_api_v1_workspace_export_schedule_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspace/exports": {
         parameters: {
             query?: never;
@@ -4687,7 +4728,7 @@ export interface paths {
         put?: never;
         /**
          * Request Export
-         * @description Queue a ZIP of all workspace data; the owner is emailed when it is ready.
+         * @description Queue a ZIP or an SQL file of all workspace data; the owner is emailed when it is ready.
          */
         post: operations["request_export_api_v1_workspace_exports_post"];
         delete?: never;
@@ -4706,7 +4747,11 @@ export interface paths {
         /** Download Export */
         get: operations["download_export_api_v1_workspace_exports__export_id__download_get"];
         put?: never;
-        post?: never;
+        /**
+         * Download Sql
+         * @description Download an export after confirming the password (and authenticator code). The SQL file can only be had this way.
+         */
+        post: operations["download_sql_api_v1_workspace_exports__export_id__download_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4840,6 +4885,15 @@ export interface components {
              * @default false
              */
             workspace_admin: boolean;
+        };
+        /** AdminChat */
+        AdminChat: {
+            /** Chat */
+            chat: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** AdminIn */
         AdminIn: {
@@ -6013,6 +6067,17 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** Delivery */
+        Delivery: {
+            /** Error */
+            error?: string | null;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Recipient Id */
+            recipient_id: number;
+        };
         /** DepartmentCreate */
         DepartmentCreate: {
             /** Name */
@@ -6378,6 +6443,15 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** ExportIn */
+        ExportIn: {
+            /**
+             * Kind
+             * @default zip
+             * @enum {string}
+             */
+            kind: "zip" | "sql";
+        };
         /** ExportOut */
         ExportOut: {
             /**
@@ -6396,6 +6470,8 @@ export interface components {
             finished_at?: string | null;
             /** Id */
             id: string;
+            /** Kind */
+            kind: string;
             /** Requested By Name */
             requested_by_name: string;
             /** Size Bytes */
@@ -8007,6 +8083,74 @@ export interface components {
             /** Visible Columns */
             visible_columns?: string[] | null;
         };
+        /** ScheduleIn */
+        ScheduleIn: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Every
+             * @default week
+             * @enum {string}
+             */
+            every: "day" | "week" | "month";
+            /**
+             * File Password
+             * @default
+             */
+            file_password: string;
+            /**
+             * Hour
+             * @default 8
+             */
+            hour: number;
+            /**
+             * Monthday
+             * @default 1
+             */
+            monthday: number;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+            /** Recipient Ids */
+            recipient_ids?: number[];
+            /**
+             * Weekday
+             * @default 0
+             */
+            weekday: number;
+        };
+        /** ScheduleOut */
+        ScheduleOut: {
+            /** Admins */
+            admins: components["schemas"]["AdminChat"][];
+            /** Enabled */
+            enabled: boolean;
+            /** Every */
+            every: string;
+            /** Has Password */
+            has_password: boolean;
+            /** History */
+            history: components["schemas"]["SentCopy"][];
+            /** Hour */
+            hour: number;
+            /** Monthday */
+            monthday: number;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Recipient Ids */
+            recipient_ids: number[];
+            /** Timezone */
+            timezone: string;
+            /** Weekday */
+            weekday: number;
+        };
         /** SeatOut */
         SeatOut: {
             /** Name */
@@ -8023,6 +8167,29 @@ export interface components {
             record_type_slug: string;
             /** Since */
             since: string | null;
+        };
+        /** SentCopy */
+        SentCopy: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Deliveries
+             * @default []
+             */
+            deliveries: components["schemas"]["Delivery"][];
+            /** Error */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Id */
+            id: string;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /** Status */
+            status: string;
         };
         /** SerialSettingResponse */
         SerialSettingResponse: {
@@ -8397,13 +8564,39 @@ export interface components {
             bot_token: string;
             /** Name */
             name: string;
+            /** Shared With */
+            shared_with?: number[];
+        };
+        /** TelegramBotPerson */
+        TelegramBotPerson: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** TelegramBotResponse */
         TelegramBotResponse: {
             /** Active */
             active: boolean;
+            /** Added By */
+            added_by?: string | null;
             /** Bot Token */
             bot_token: string;
+            /**
+             * Can Delete
+             * @default false
+             */
+            can_delete: boolean;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Can Share
+             * @default false
+             */
+            can_share: boolean;
             /**
              * Created At
              * Format: date-time
@@ -8413,6 +8606,11 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /**
+             * Shared With
+             * @default []
+             */
+            shared_with: components["schemas"]["TelegramBotPerson"][];
             /**
              * Updated At
              * Format: date-time
@@ -8427,6 +8625,8 @@ export interface components {
             bot_token?: string | null;
             /** Name */
             name?: string | null;
+            /** Shared With */
+            shared_with?: number[] | null;
         };
         /** TemplateUpsert */
         TemplateUpsert: {
@@ -18673,6 +18873,79 @@ export interface operations {
             };
         };
     };
+    export_schedule_api_v1_workspace_export_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+        };
+    };
+    save_export_schedule_api_v1_workspace_export_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_copy_now_api_v1_workspace_export_schedule_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     list_exports_api_v1_workspace_exports_get: {
         parameters: {
             query?: never;
@@ -18700,7 +18973,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExportIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
@@ -18709,6 +18986,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -18723,6 +19009,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_sql_api_v1_workspace_exports__export_id__download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Verify"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

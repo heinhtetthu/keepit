@@ -36,6 +36,8 @@ export default function RuleBuilder({ recordType, rules }: { recordType: RecordT
   const canEdit = hasPermission('reminder.edit')
   const canDelete = hasPermission('reminder.delete')
   const canSeeDelivery = hasPermission('notification.view')
+  // Others get only their own bots, so a count would be misleading.
+  const seesEveryBot = canSeeDelivery && (canEdit || hasPermission('settings.view'))
   const [dialog, setDialog] = useState<{ rule: ReminderRule | null } | null>(null)
   const [deleting, setDeleting] = useState<ReminderRule | null>(null)
   const t = useTableState({ key: 'reminder-rules', defaultSort: 'days_before', defaultOrder: 'desc', defaultColumns: ['name', 'message', 'active', 'updated_at'] })
@@ -160,7 +162,7 @@ export default function RuleBuilder({ recordType, rules }: { recordType: RecordT
 
           {/* Delivery */}
           <div className="grid gap-3 sm:grid-cols-3">
-            <Fact label={tx('renewals:channel')} value="Telegram" sub={pinnedBot ? tx('renewals:throughNameOnly', { name: pinnedBot.name }) : canSeeDelivery ? tx('renewals:countActiveBots', { count: activeBots }) : tx('renewals:botSettingsInNotifications')} />
+            <Fact label={tx('renewals:channel')} value="Telegram" sub={pinnedBot ? tx('renewals:throughNameOnly', { name: pinnedBot.name }) : seesEveryBot ? tx('renewals:countActiveBots', { count: activeBots }) : tx('renewals:botSettingsInNotifications')} />
             <Fact label={tx('renewals:recipients')} value={canSeeDelivery ? String(recipients?.filter((r) => r.active).length ?? '-') : tx('renewals:setByAdmins')}
               sub={tx('renewals:activeRecipientsWhoseUsersCanSee', { name: recordType.name })} warn={canSeeDelivery && recipients !== undefined && !recipients.some((r) => r.active)} />
             <Fact label={tx('common:autoRenew')} value={tx('renewals:skipsReminders')} sub={tx('renewals:recordsThatWillRenewThemselvesGet')} />

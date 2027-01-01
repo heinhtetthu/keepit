@@ -17,3 +17,4 @@ reportlab==5.2.0
 uharfbuzz==0.57.0
 email-validator==2.2.0
 webauthn==2.5.2
+pyzipper==0.4.0

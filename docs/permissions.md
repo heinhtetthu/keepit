@@ -27,10 +27,12 @@ The level sets the **most** a person may do. Each record type is then Hidden, Vi
 |---|---|---|
 | No access | Nothing; grants are ignored | Nothing |
 | Viewer | Read only | Read only |
-| Editor | Create, edit, renew, duplicate, import, reassign seats, export reports | Read only |
-| Manager | Editor, plus archive/delete, reminder rules, record-type fields | Read only |
+| Editor | Create, edit, renew, duplicate, import, reassign seats, export reports, add Telegram bots and manage their own | Read only |
+| Manager | Editor, plus archive/delete, reminder rules, record-type fields, every Telegram bot and who sees it | Read only |
 
 *Example:* a Records Editor with Licenses = Edit and Domains = View can renew licenses but can only look at domains.
+
+Which Telegram bots someone sees is in [telegram.md](telegram.md#who-sees-which-bot).
 
 ## Switches
 
@@ -54,4 +56,4 @@ There is no separate permission: whoever can open an item can read its discussio
 
 ## Permission strings
 
-`record.*`, `record_type.*`, `field.*`, `report.view|export`, `reminder.*`, `notification.view`, `user.*`, `settings.view|edit`, `employee.view|manage`, `asset.view|create|edit|delete`, `itlog.view|manage`, `document.view|upload|edit|delete`, `reference.manage`, `assistant.use`. Audit logs are restricted to system administrators.
+`record.*`, `record_type.*`, `field.*`, `report.view|export`, `reminder.*`, `notification.view`, `bot.create`, `user.*`, `settings.view|edit`, `employee.view|manage`, `asset.view|create|edit|delete`, `itlog.view|manage`, `document.view|upload|edit|delete`, `reference.manage`, `assistant.use`. Audit logs are restricted to system administrators.

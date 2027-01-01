@@ -156,7 +156,7 @@
   "canKeepitStaffSeeOurData": "Can Keepit staff see our data?",
   "onlyDuringASupportVisitOpened": "Only during a support visit, opened with a reason, for at most two hours. Every visit appears in your activity log.",
   "canWeTakeOurDataWith": "Can we take our data with us?",
-  "yesAnyTimeAndOnAny": "Yes, any time and on any plan. The workspace owner downloads everything (spreadsheets, JSON and every uploaded file) as one ZIP from Settings › Your data, and can close the workspace there. A closed workspace can be reopened for 30 days, then it is deleted for good.",
+  "yesAnyTimeAndOnAny": "Yes, any time and on any plan. The workspace owner downloads everything (spreadsheets, JSON and every uploaded file) as one ZIP, or the whole database as an SQL file, from Settings › Your data, and can close the workspace there. A closed workspace can be reopened for 30 days, then it is deleted for good.",
   "whoInOurTeamCanSee": "Who in our team can see what?",
   "eachPersonHasAnAssetsLevel": "Each person has an Assets level and a Records level, then Hidden, View or Edit for each record type. Admins see exactly what a level allows before giving it.",
   "howDoWePayForPro": "How do we pay for Pro?",

@@ -9,6 +9,10 @@ logging.getLogger('httpx').setLevel(logging.WARNING)
 logging.getLogger('httpcore').setLevel(logging.WARNING)
 
 
+# Telegram refuses larger files from a bot (50 MB); a little less leaves room for the request itself.
+TELEGRAM_MAX_FILE = 49 * 1024 * 1024
+
+
 class NotificationError(Exception):
     pass
 
@@ -49,6 +53,30 @@ class TelegramNotificationProvider(NotificationProvider):
             return False, "Telegram request timed out"
         except httpx.HTTPError as exc:
             logger.warning("Telegram delivery error (%s)", exc.__class__.__name__)
+            return False, f"Connection error: {exc.__class__.__name__}"
+
+
+    async def send_document(self, chat_id: str, path, filename: str, caption: str) -> tuple[bool, str | None]:
+        """Send a file (bots may send up to TELEGRAM_MAX_FILE). Returns (success, error_description)."""
+        if not self.token:
+            return False, "Telegram bot token is not configured for this bot"
+        try:
+            with open(path, "rb") as fh:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=30)) as client:
+                    resp = await client.post(f"{self.api_url}/bot{self.token}/sendDocument",
+                                             data={"chat_id": chat_id, "caption": caption},
+                                             files={"document": (filename, fh, "application/zip")})
+            try:
+                data = resp.json()
+            except ValueError:
+                data = {}
+            if resp.status_code == 200 and data.get("ok"):
+                return True, None
+            return False, data.get("description") or f"Telegram HTTP {resp.status_code}"
+        except httpx.TimeoutException:
+            return False, "Telegram request timed out"
+        except httpx.HTTPError as exc:
+            logger.warning("Telegram file delivery error (%s)", exc.__class__.__name__)
             return False, f"Connection error: {exc.__class__.__name__}"
 
 

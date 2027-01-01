@@ -1,13 +1,11 @@
 {
   "Hi {name},": "မင်္ဂလာပါ {name}၊",
   "Open Keepit": "Keepit ဖွင့်ရန်",
-
   "Confirm your {app} account": "သင့် {app} အကောင့်ကို အတည်ပြုပါ",
   "Confirm your email to create the {company} workspace on {app}:": "{app} တွင် {company} Workspace ကို ဖန်တီးရန် သင့်အီးမေးလ်ကို အတည်ပြုပေးပါ။",
   "Confirm my email": "အီးမေးလ် အတည်ပြုရန်",
   "The link expires in {hours} hours. If you did not sign up, ignore this email.": "ဤလင့်ခ်ကို {hours} နာရီအတွင်း အသုံးပြုနိုင်ပါသည်။ သင် အကောင့်မဖွင့်ခဲ့ပါက ဤအီးမေးလ်ကို လျစ်လျူရှုနိုင်ပါသည်။",
   "Confirm your email to create your {app} workspace: {link}\nThe link expires in {hours} hours.": "သင့် {app} Workspace ကို ဖန်တီးရန် အီးမေးလ်ကို အတည်ပြုပါ- {link}\nဤလင့်ခ်ကို {hours} နာရီအတွင်း အသုံးပြုနိုင်ပါသည်။",
-
   "{who} invited you to {company} on {app}": "{who} က သင့်ကို {app} ရှိ {company} သို့ ဖိတ်ကြားထားပါသည်",
   "{who} invited you to the {company} workspace on {app}.": "{who} က သင့်ကို {app} ရှိ {company} Workspace သို့ ဖိတ်ကြားထားပါသည်။",
   "Accept the invitation": "ဖိတ်ကြားချက်ကို လက်ခံရန်",
@@ -17,12 +15,10 @@
   "The link expires in {days} days. You will sign in with this email address.": "ဤလင့်ခ်ကို {days} ရက်အတွင်း အသုံးပြုနိုင်ပါသည်။ နောက်ပိုင်းတွင် ဤအီးမေးလ်လိပ်စာဖြင့် အကောင့်ဝင်ရပါမည်။",
   "{who} invited you to {company} on {app}. Accept with your usual password: {link}\nThe link expires in {days} days.": "{who} က သင့်ကို {app} ရှိ {company} သို့ ဖိတ်ကြားထားပါသည်။ သင် အသုံးပြုနေကျ စကားဝှက်ဖြင့် လက်ခံပါ- {link}\nဤလင့်ခ်ကို {days} ရက်အတွင်း အသုံးပြုနိုင်ပါသည်။",
   "{who} invited you to {company} on {app}. Accept and choose a password: {link}\nThe link expires in {days} days.": "{who} က သင့်ကို {app} ရှိ {company} သို့ ဖိတ်ကြားထားပါသည်။ လက်ခံပြီး စကားဝှက် သတ်မှတ်ပါ- {link}\nဤလင့်ခ်ကို {days} ရက်အတွင်း အသုံးပြုနိုင်ပါသည်။",
-
   "Reset your {app} password": "သင့် {app} စကားဝှက်ကို အသစ်ပြန်သတ်မှတ်ပါ",
   "Choose a new password": "စကားဝှက်အသစ် သတ်မှတ်ရန်",
   "The link expires in {minutes} minutes. If you did not ask for this, ignore this email.": "ဤလင့်ခ်ကို {minutes} မိနစ်အတွင်း အသုံးပြုနိုင်ပါသည်။ သင် မတောင်းဆိုခဲ့ပါက ဤအီးမေးလ်ကို လျစ်လျူရှုနိုင်ပါသည်။",
   "Reset your password: {link}\nThe link expires in {minutes} minutes.": "စကားဝှက်အသစ် သတ်မှတ်ရန်- {link}\nဤလင့်ခ်ကို {minutes} မိနစ်အတွင်း အသုံးပြုနိုင်ပါသည်။",
-
   "Keepit Pro is active": "Keepit Pro ကို စတင်အသုံးပြုနိုင်ပါပြီ",
   "Your payment of {amount} was approved (receipt {receipt}).": "သင်ပေးချေထားသော {amount} ကို အတည်ပြုပြီးပါပြီ (ငွေလက်ခံဖြတ်ပိုင်း {receipt})။",
   "{workspace} is on Keepit Pro until {day}.": "{workspace} သည် Keepit Pro ကို {day} အထိ အသုံးပြုနိုင်ပါသည်။",
@@ -40,7 +36,6 @@
   "Keepit Pro for {workspace} ended on {day} and was not renewed. Your workspace holds more than the Free plan allows, so it is archived: all your data is kept safely, but it cannot be used until you renew. Renewing restores everything at once.": "{workspace} ၏ Keepit Pro သက်တမ်းသည် {day} တွင် ကုန်ခဲ့ပြီး သက်တမ်း မတိုးရသေးပါ။ သင့် Workspace တွင် Free Plan ခွင့်ပြုသည်ထက် ပိုများနေသောကြောင့် သိမ်းဆည်းထားပါသည်။ အချက်အလက်အားလုံး လုံခြုံစွာ ရှိနေသော်လည်း သက်တမ်းမတိုးမချင်း အသုံးပြု၍ မရပါ။ သက်တမ်းတိုးလိုက်သည်နှင့် အားလုံး ချက်ချင်း ပြန်သုံးနိုင်ပါမည်။",
   "Your Keepit workspace is on the Free plan": "သင့် Keepit Workspace သည် Free Plan သို့ ပြောင်းသွားပါပြီ",
   "Keepit Pro for {workspace} ended on {day}. The workspace is now on the Free plan; renew any time to unlock everything.": "{workspace} ၏ Keepit Pro သက်တမ်းသည် {day} တွင် ကုန်သွားပါပြီ။ ယခု Free Plan ဖြင့် ဆက်သုံးနေပါသည်။ လုပ်ဆောင်ချက်အားလုံး ပြန်သုံးလိုပါက အချိန်မရွေး သက်တမ်းတိုးနိုင်ပါသည်။",
-
   "Your Keepit workspace is closed": "သင့် Keepit Workspace ကို ပိတ်လိုက်ပါပြီ",
   "{who} closed {workspace}. Nobody can use it now, and reminders have stopped. All its data will be deleted for good on {day}. Until then the owner can sign in and reopen it, or download an export of everything.": "{who} က {workspace} ကို ပိတ်လိုက်ပါပြီ။ ယခု မည်သူမျှ အသုံးပြု၍ မရတော့ဘဲ သတိပေးချက်များလည်း ရပ်ထားပါသည်။ အချက်အလက်အားလုံးကို {day} တွင် အပြီးဖျက်ပါမည်။ ထိုရက်မတိုင်မီ ပိုင်ရှင်က အကောင့်ဝင်၍ ပြန်ဖွင့်နိုင်သည်၊ သို့မဟုတ် အချက်အလက်အားလုံးကို Export ထုတ်၍ ဒေါင်းလုဒ်လုပ်နိုင်ပါသည်။",
   "Your Keepit workspace is open again": "သင့် Keepit Workspace ကို ပြန်ဖွင့်လိုက်ပါပြီ",
@@ -51,7 +46,6 @@
   "{workspace} was closed 30 days ago and has now been deleted for good, with all its data. Thank you for using Keepit.": "လွန်ခဲ့သော ရက် 30 က ပိတ်ခဲ့သော {workspace} နှင့် အချက်အလက်အားလုံးကို အပြီးဖျက်လိုက်ပါပြီ။ Keepit ကို အသုံးပြုခဲ့သည့်အတွက် ကျေးဇူးတင်ပါသည်။",
   "You are welcome back any time.": "အချိန်မရွေး ပြန်လည် အသုံးပြုနိုင်ပါသည်။",
   "Create a new workspace": "Workspace အသစ် ဖန်တီးရန်",
-
   "Your Keepit export is ready": "သင့် Keepit Export အသင့်ဖြစ်ပါပြီ",
   "The export of all {workspace} data is ready. Download it from Settings > Your data (sign in as the workspace owner). The link works until {until} UTC.": "{workspace} ၏ အချက်အလက်အားလုံးပါသော Export အသင့်ဖြစ်ပါပြီ။ Workspace ပိုင်ရှင်အကောင့်ဖြင့် ဝင်ပြီး ဆက်တင်များ > သင့်အချက်အလက်များ တွင် ဒေါင်းလုဒ်လုပ်ပါ။ ဤလင့်ခ်ကို {until} UTC အထိ အသုံးပြုနိုင်ပါသည်။",
   "Download your export": "Export ဒေါင်းလုဒ်လုပ်ရန်",
@@ -59,10 +53,8 @@
   "We could not build the export of {workspace}: {error}": "{workspace} ၏ Export ကို ပြင်ဆင်၍ မရပါ။ {error}",
   "The export could not be built. Please try again; if it keeps failing, contact Keepit support.": "ထပ်စမ်းကြည့်ပါ။ ဆက်ဖြစ်နေပါက Keepit အကူအညီအဖွဲ့ကို ဆက်သွယ်ပါ။",
   "Open Settings": "ဆက်တင်များ ဖွင့်ရန်",
-
   "{app} test email": "{app} စမ်းသပ်အီးမေးလ်",
   "This is a test from {app}. Email is working.": "ဤသည်မှာ {app} မှ စမ်းသပ်ပို့သော အီးမေးလ် ဖြစ်ပါသည်။ အီးမေးလ်ပို့ခြင်း အလုပ်လုပ်ပါသည်။",
-
   "🔔 <b>{record_type} renewal reminder</b>\n\n{record_name}\n\nRenewal date: {renewal_date}\nDays remaining: {days_remaining}": "🔔 <b>{record_type} သက်တမ်းတိုးရန် သတိပေးချက်</b>\n\n{record_name}\n\nသက်တမ်းကုန်ရက်: {renewal_date}\nကျန်ရှိသည့် ရက်: {days_remaining}",
   "View record: {record_url}": "Record ကြည့်ရန်: {record_url}",
   "Provider": "ဝန်ဆောင်မှုပေးသူ",
@@ -93,7 +85,6 @@
   "Report": "အစီရင်ခံစာ",
   "License": "License",
   "Other": "အခြား",
-
   "I can answer questions about your assets, people and renewals without any AI credits. Try:": "Asset၊ ဝန်ထမ်းနဲ့ သက်တမ်းတိုးရမယ့် Record တွေအကြောင်းကို AI Credit မသုံးဘဲ ဖြေပေးနိုင်ပါတယ်။ ဒီလို မေးကြည့်ပါ-",
   "How many assets do we have?": "Asset ဘယ်နှစ်ခု ရှိလဲ။",
   "Which warranties expire soon?": "မကြာခင် ကုန်တော့မယ့် Warranty တွေက ဘာတွေလဲ။",
@@ -139,5 +130,13 @@
   "Ends": "ကုန်ဆုံးရက်",
   "none yet": "မရှိသေးပါ",
   "You have **{total} assets** ({assigned} assigned, {unassigned} unassigned, {borrowed} borrowed).": "**Asset {total} ခု** ရှိပါတယ် (ထုတ်ပေးထားတာ {assigned} ခု၊ မထုတ်ပေးရသေးတာ {unassigned} ခု၊ ငှားထားတာ {borrowed} ခု)။",
-  "By type: {types}.": "အမျိုးအစားအလိုက်- {types}။"
+  "By type: {types}.": "အမျိုးအစားအလိုက်- {types}။",
+  "No longer an administrator with a working private Telegram chat": "ကိုယ်ပိုင် Telegram Chat အသုံးပြုနိုင်သော Administrator မဟုတ်တော့ပါ",
+  "Sending to Telegram was switched off": "Telegram သို့ ပို့ခြင်းကို ပိတ်ထားသည်",
+  "Some administrators did not get the file": "Administrator အချို့ ဖိုင် မရရှိပါ",
+  "The file could not be built": "ဖိုင်ကို ပြင်ဆင်၍ မရပါ",
+  "The file is over Telegram's 50 MB limit. Download it from Settings > Your data instead.": "ဖိုင်သည် Telegram ၏ 50 MB ကန့်သတ်ချက်ထက် ကြီးနေသည်။ ဆက်တင်များ > သင့်အချက်အလက်များ မှ ဒေါင်းလုဒ်လုပ်ပါ။",
+  "A Keepit database copy was not sent": "Keepit Database မိတ္တူ ပို့၍ မရပါ",
+  "A database copy of {workspace} could not be sent on Telegram: {problem}": "{workspace} ၏ Database မိတ္တူကို Telegram ဖြင့် ပို့၍ မရပါ- {problem}",
+  "Database copy of {workspace}, {day}. Open it with the file password the workspace owner set, using 7-Zip, WinRAR or Keka.": "{workspace} ၏ Database မိတ္တူ၊ {day}။ Workspace ပိုင်ရှင် သတ်မှတ်ထားသော ဖိုင်စကားဝှက်ဖြင့် 7-Zip၊ WinRAR သို့မဟုတ် Keka တွင် ဖွင့်ပါ။"
 }

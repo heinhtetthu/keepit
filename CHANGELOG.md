@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.31.0 - 2027-01-01
+
+Editors manage their own Telegram bots, and see only the ones meant for them.
+
+### Added
+* **Editors can add Telegram bots** and edit or remove the ones they added.
+* **Who else sees this bot** in Edit bot: managers and administrators share a bot with the people they choose. The list shows who added each bot and who it is shared with.
+
+### Changed
+* Viewers and Editors no longer see every bot: only the ones they added, the ones shared with them, and the ones connected to their own Telegram account. Managers, workspace admins and system administrators still see all of them. Bots that exist already have no "added by", so share them with the Editors who need them.
+* API: `/reminders/bots` returns `added_by`, `shared_with`, `can_edit`, `can_delete` and `can_share`, and takes `shared_with`; new permission `bot.create`.
+
+### Fixed
+* **Send test** showed every recipient's button as sending. Only the one you clicked does now. The message always went to that one person only.
+
+## 3.30.0 - 2027-01-01
+
+The workspace owner can take the whole workspace as an SQL file, and have it sent to administrators on Telegram.
+
+### Added
+* **SQL file** in Settings > Your data: the whole workspace, ready to load into an empty PostgreSQL database. It includes the activity log, Trash and the values of Secret fields, so downloading it asks for your password. The ZIP is still there.
+* **Send a copy to Telegram** (Pro): the SQL file goes to the system administrators you choose every day, week or month, in a ZIP locked with a password you set. **Send now** sends one at once. If a copy can't be sent, the owner gets an email.
+
+### Changed
+* A download that is refused now says why, instead of a general error.
+* API: `POST /workspace/exports` takes `kind` (`zip` or `sql`); new `POST /workspace/exports/{id}/download`, `GET` and `PUT /workspace/export-schedule` and `POST /workspace/export-schedule/send`.
+
 ## 3.29.0 - 2027-01-01
 
 The front page is in Burmese too, and a language choice stays with one person on one device.
@@ -11,7 +38,6 @@ The front page is in Burmese too, and a language choice stays with one person on
 ### Changed
 * The front page menu shows which section you are in, on computers and phones. Smaller laptops and tablets use the menu button, so the longer Burmese labels fit.
 * **The language is only for you, on the device you are using.** It no longer follows your account to other devices, and the next person on the same device does not get it. Everyone starts in English, and signing out brings the screen back to English. If you chose Burmese before, choose it once more on each device.
-* The front page menu shows which section you are in, and the bar fits Burmese labels.
 * A new workspace always starts in English, whatever language its owner signed up in. Admins can change it in Settings > General.
 * Links in emails no longer change the language of the page they open.
 * API: the guide and the assistant answer in the language of the `X-Language` header, English without it. `POST /auth/signup/confirm` no longer takes `language`.

@@ -4,22 +4,24 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertTriangle, Boxes, Check, ChevronDown, Clock, Download, FileArchive, FileSpreadsheet, FileText, FolderTree, KeyRound, Loader2,
+  AlertTriangle, Boxes, Check, ChevronDown, Clock, Database, Download, FileArchive, FileSpreadsheet, FileText, FolderTree, KeyRound, Loader2,
   Lock, RotateCcw, ShieldOff, Trash2, Users, XCircle,
 } from 'lucide-react'
 import { errorMessage, writeDate, writeDateTime } from '@workspace/core'
 import api from '@/lib/api'
-import { saveFile } from '@/lib/billing'
+import { saveBlob, saveFile } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Modal from '@/components/ui/modal'
 import { toast } from '@/components/ui/toaster'
+import ConfirmItsYou, { type Proof } from '@/components/settings/ConfirmItsYou'
 import { Notice, Panel } from '@/components/settings/kit'
+import TelegramCopies from './TelegramCopies'
 import { usePlan } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 
 export interface DataExport {
-  id: string; status: 'pending' | 'processing' | 'ready' | 'failed'; error: string | null; requested_by_name: string
+  id: string; kind: 'zip' | 'sql'; status: 'pending' | 'processing' | 'ready' | 'failed'; error: string | null; requested_by_name: string
   created_at: string; finished_at: string | null; expires_at: string; size_bytes: number | null
 }
 export interface Closure {
@@ -76,7 +78,7 @@ function Holdings({ usage, name }: { usage: Record<string, number>; name: string
 
 /* ---------------------------------------------------------------- export */
 
-const STEPS = [tx('settings:requested'), tx('settings:buildingTheZIP'), tx('settings:readyToDownload')] as const
+const STEPS = [tx('settings:requested'), tx('settings:buildingTheFile'), tx('settings:readyToDownload')] as const
 
 function Progress({ e }: { e: DataExport }) {
   const at = e.status === 'pending' ? 0 : e.status === 'processing' ? 1 : 2
@@ -106,11 +108,12 @@ const INCLUDED = [
   { icon: FileText, title: tx('settings:exactDataJSON'), text: tx('settings:theSameListsWithExactValues') },
   { icon: FileArchive, title: tx('settings:uploadedFiles'), text: tx('settings:everyDocumentFileNamedByIts') },
   { icon: Boxes, title: tx('settings:assetHistory'), text: tx('settings:assignmentsRepairsMaintenanceChecksAndBorrows') },
+  { icon: Database, title: tx('settings:sqlFileDatabase'), text: tx('settings:sqlFileHolds') },
 ]
 const LEFT_OUT = [
   { icon: Lock, title: tx('settings:passwordsAndPasskeys'), text: tx('settings:nobodyCanSignInWithAn') },
   { icon: KeyRound, title: tx('settings:apiTokensAndBotTokens'), text: tx('settings:createNewOnesInTheSystem') },
-  { icon: ShieldOff, title: tx('settings:secretFieldValues'), text: tx('settings:revealThemInKeepitWhenYou') },
+  { icon: ShieldOff, title: tx('settings:secretFieldValues'), text: tx('settings:secretValuesOnlyInSql') },
 ]
 
 function Inside() {
@@ -138,34 +141,42 @@ function Inside() {
   )
 }
 
-/** Export everything: queue a ZIP, follow it being built, download a ready one. Owner only. */
+/** Export everything: queue a ZIP or an SQL file, follow it being built, download a ready one. Owner only. */
 export function ExportPanel({ slug }: { slug: string }) {
   const qc = useQueryClient()
   const { data: exports = [], isLoading } = useExports()
   const [busy, setBusy] = useState<string | null>(null)
   const [showOlder, setShowOlder] = useState(false)
+  const [confirming, setConfirming] = useState<DataExport | null>(null)
   const start = useMutation({
-    mutationFn: () => api.post('/workspace/exports'),
+    mutationFn: (kind: DataExport['kind']) => api.post('/workspace/exports', { kind }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['data-exports'] }); toast.success(tx('settings:exportStartedWellEmailYouWhen')) },
     onError: (e) => toast.error(errorMessage(e)),
   })
   const latest = exports[0]
   const older = exports.slice(1)
   const working = exports.some((e) => e.status === 'pending' || e.status === 'processing')
+  const fileName = (e: DataExport) => `keepit-${slug}-${e.created_at.slice(0, 10)}.${e.kind}`
+  const downloadSql = async (e: DataExport, proof: Proof) => saveBlob((await api.post(`/workspace/exports/${e.id}/download`, proof, { responseType: 'blob' })).data, fileName(e))
   const download = async (e: DataExport) => {
+    if (e.kind === 'sql') { setConfirming(e); return }
     setBusy(e.id)
-    try { await saveFile(`/workspace/exports/${e.id}/download`, `keepit-${slug}-${e.created_at.slice(0, 10)}.zip`) }
+    try { await saveFile(`/workspace/exports/${e.id}/download`, fileName(e)) }
     catch (err) { toast.error(errorMessage(err)) }
     finally { setBusy(null) }
   }
-  const exportButton = (
-    <Button size="sm" variant={latest?.status === 'ready' ? 'outline' : 'default'} onClick={() => start.mutate()} loading={start.isPending} disabled={working}>
-      <FileArchive className="mr-1.5 h-4 w-4" />{working ? tx('common:preparing') : latest ? tx('settings:newExport') : tx('settings:exportAllData')}
+  const kindName = (e: DataExport) => e.kind === 'sql' ? tx('settings:sqlFile') : 'ZIP'
+  const exportButtons = <>
+    <Button size="sm" variant="outline" onClick={() => start.mutate('sql')} loading={start.isPending && start.variables === 'sql'} disabled={working || start.isPending}>
+      <Database className="mr-1.5 h-4 w-4" />{tx('settings:sqlFile')}
     </Button>
-  )
+    <Button size="sm" variant={latest?.status === 'ready' ? 'outline' : 'default'} onClick={() => start.mutate('zip')} loading={start.isPending && start.variables === 'zip'} disabled={working || start.isPending}>
+      <FileArchive className="mr-1.5 h-4 w-4" />{tx('settings:everythingAsZip')}
+    </Button>
+  </>
   return (
-    <Panel icon={FileArchive} title={tx('settings:exportAllData')} actions={exportButton}
-      description={tx('settings:oneZIPWithEveryAssetEmployee')}>
+    <Panel icon={FileArchive} title={tx('settings:exportAllData')} actions={exportButtons}
+      description={tx('settings:exportPanelHint')}>
       <div className="space-y-3">
         {isLoading ? <div className="h-24 animate-pulse rounded-lg bg-gray-100" /> : !latest ? (
           <div className="flex flex-col items-center rounded-lg border border-dashed px-4 py-6 text-center">
@@ -178,15 +189,15 @@ export function ExportPanel({ slug }: { slug: string }) {
             <Progress e={latest} />
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1 max-sm:basis-[70%]">
-                <p className="text-sm font-medium text-gray-900">{latest.requested_by_name ? tx('settings:askedForWhenByRequestedBy', { when: when(latest.created_at), requested_by_name: latest.requested_by_name }) : tx('settings:askedForWhen', { when: when(latest.created_at) })}</p>
+                <p className="text-sm font-medium text-gray-900">{kindName(latest)} · {latest.requested_by_name ? tx('settings:askedForWhenByRequestedBy', { when: when(latest.created_at), requested_by_name: latest.requested_by_name }) : tx('settings:askedForWhen', { when: when(latest.created_at) })}</p>
                 <p className="text-xs text-gray-500">
                   {latest.status === 'ready' ? tx('settings:sizeDownloadableForCountMoreDays', { count: daysLeft(latest.expires_at), size: size(latest.size_bytes) }) : latest.status === 'failed' ? said(latest.error) : tx('settings:youCanLeaveThisPageIt')}
                 </p>
               </div>
               {latest.status === 'ready' && (
-                <Button size="sm" onClick={() => download(latest)} loading={busy === latest.id}><Download className="mr-1.5 h-4 w-4" />{tx('settings:downloadZIP')}</Button>
+                <Button size="sm" onClick={() => download(latest)} loading={busy === latest.id}><Download className="mr-1.5 h-4 w-4" />{latest.kind === 'sql' ? tx('settings:downloadSql') : tx('settings:downloadZIP')}</Button>
               )}
-              {latest.status === 'failed' && <Button size="sm" variant="outline" onClick={() => start.mutate()} loading={start.isPending}><RotateCcw className="mr-1.5 h-4 w-4" />{tx('settings:tryAgain')}</Button>}
+              {latest.status === 'failed' && <Button size="sm" variant="outline" onClick={() => start.mutate(latest.kind)} loading={start.isPending}><RotateCcw className="mr-1.5 h-4 w-4" />{tx('settings:tryAgain')}</Button>}
             </div>
             {latest.status === 'ready' && (
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-green-100" title={tx('settings:timeLeftToDownload')}>
@@ -206,7 +217,7 @@ export function ExportPanel({ slug }: { slug: string }) {
                 {older.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                     <span className="min-w-0 flex-1 max-sm:basis-[70%]">
-                      <span className="block text-gray-900">{when(e.created_at)}</span>
+                      <span className="block text-gray-900">{kindName(e)} · {when(e.created_at)}</span>
                       <span className="text-xs text-gray-500">{e.status === 'ready' ? tx('settings:sizeUntilWhen', { size: size(e.size_bytes), when: when(e.expires_at) }) : e.status === 'failed' ? tx('common:failed') : tx('common:preparing')}</span>
                     </span>
                     {e.status === 'ready' && <Button size="sm" variant="ghost" onClick={() => download(e)} loading={busy === e.id}><Download className="h-4 w-4" /><span className="sr-only">{tx('common:download')}</span></Button>}
@@ -217,6 +228,7 @@ export function ExportPanel({ slug }: { slug: string }) {
           </div>
         )}
       </div>
+      {confirming && <ConfirmItsYou action={tx('settings:downloadSql')} onConfirm={(proof) => downloadSql(confirming, proof)} onClose={() => setConfirming(null)}>{tx('settings:sqlHoldsSecrets')}</ConfirmItsYou>}
     </Panel>
   )
 }
@@ -288,6 +300,7 @@ export default function YourDataSettings() {
     <div className="space-y-4">
       <Holdings usage={plan.usage} name={plan.workspace.name} />
       <ExportPanel slug={plan.workspace.slug} />
+      <TelegramCopies />
       <Panel icon={Trash2} title={tx('settings:dangerZoneCloseWorkspace')} className="border-red-200"
         description={tx('settings:closesNameForEveryoneAtOnce', { name: plan.workspace.name })}
         actions={plan.is_demo ? undefined : <Button size="sm" variant="destructive" onClick={() => setConfirming(true)}>{tx('settings:closeWorkspace')}</Button>}>

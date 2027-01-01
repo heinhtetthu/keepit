@@ -1,16 +1,16 @@
 import { tx } from '@/i18n'
 import { useState } from 'react'
-import { Check, Pencil, Plus, Search, Trash2, UsersRound } from 'lucide-react'
-import { dropFrom, errorMessage, useCollabMutation, useMentionDirectory, useTeams, type Team } from '@workspace/core'
+import { Pencil, Plus, Trash2, UsersRound } from 'lucide-react'
+import { dropFrom, errorMessage, useCollabMutation, useTeams, type Team } from '@workspace/core'
 import Modal from '@/components/ui/modal'
 import RowMenu from '@/components/ui/menu'
 import Avatar from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toaster'
+import PeopleChecklist from '@/components/collab/PeopleChecklist'
 import { Panel } from '@/components/settings/kit'
 import { EmptyState, Field, useCan, useConfirm } from '@/components/assets/shared'
-import { cn } from '@/lib/utils'
 
 /** Settings > Teams: groups of users to mention or give tasks to. A team never changes what its members can see. */
 export default function TeamsSettings() {
@@ -50,20 +50,14 @@ export default function TeamsSettings() {
 }
 
 function TeamDialog({ team, onClose }: { team: Team | null; onClose: () => void }) {
-  const { data } = useMentionDirectory()
   const [name, setName] = useState(team?.name ?? '')
   const [description, setDescription] = useState(team?.description ?? '')
   const [ids, setIds] = useState<number[]>(() => (team?.members ?? []).map((m) => m.id))
-  const [q, setQ] = useState('')
   const [error, setError] = useState('')
   const save = useCollabMutation((api, _: void) => {
     const body = { name: name.trim(), description: description.trim() || null, member_ids: ids }
     return team ? api.teams.update(team.id, body) : api.teams.create(body)
   })
-  // Members who have not accepted their invite yet are not in the directory: keep them visible here.
-  const everyone = [...(data?.people ?? []), ...(team?.members ?? []).filter((m) => !data?.people.some((p) => p.id === m.id))]
-  const people = everyone.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
-  const toggle = (id: number) => setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
   return (
     <Modal title={team ? tx('users:editTeam') : tx('users:addTeam')} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>{tx('common:cancel')}</Button>
@@ -75,18 +69,7 @@ function TeamDialog({ team, onClose }: { team: Team | null; onClose: () => void 
         <Field label={tx('users:whatItIsFor')}><Input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} /></Field>
         <div className="space-y-2">
           <p className="text-xs font-medium text-gray-600">{tx('users:peopleCount', { count: ids.length })}</p>
-          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><Input aria-label={tx('users:searchPeople')} className="pl-9" placeholder={tx('users:searchPeople2')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <ul className="max-h-60 divide-y overflow-auto rounded-lg border">
-            {people.map((p) => {
-              const on = ids.includes(p.id)
-              return (
-                <li key={p.id}><button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(p.id)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-gray-50">
-                  <span className={cn('flex h-4 w-4 shrink-0 items-center justify-center rounded border', on ? 'border-primary bg-primary text-primary-foreground' : 'border-gray-300')}>{on && <Check className="h-3 w-3" />}</span>
-                  <Avatar name={p.name} size="sm" /><span className="truncate text-gray-900">{p.name}</span></button></li>
-              )
-            })}
-            {!people.length && <li className="px-3 py-6 text-center text-sm text-gray-400">{tx('users:nobodyMatchesInvitePeopleInUsers')}</li>}
-          </ul>
+          <PeopleChecklist ids={ids} onChange={setIds} known={team?.members ?? []} />
         </div>
       </div>
     </Modal>

@@ -14,6 +14,7 @@ import Modal from '@/components/ui/modal'
 import RowMenu from '@/components/ui/menu'
 import Avatar from '@/components/ui/avatar'
 import Combobox from '@/components/ui/combobox'
+import PeopleChecklist from '@/components/collab/PeopleChecklist'
 import {
   DataTable, EmptyRows, TableTabs, TableToolbar, TitleCell, clientRows, csv, filterField, range, useTableState,
   type Column, type SortDef, type TableState,
@@ -78,9 +79,10 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
   const section: Section = staff && stored === 'activity' ? 'bots' : stored
   const [recipientForm, setRecipientForm] = useState<NotificationRecipient | 'new' | null>(null)
   const [botForm, setBotForm] = useState<TelegramBot | 'new' | null>(null)
-  const canManageBots = hasPermission('reminder.create')
-  const canEditBots = hasPermission('reminder.edit')
-  const canDeleteBots = hasPermission('reminder.delete')
+  const canAddBots = hasPermission('reminder.create') || hasPermission('bot.create')
+  // Managers and administrators choose who else sees a bot; the server decides which bots each person gets.
+  const canShareBots = !staff && hasPermission('reminder.edit')
+  const seesEveryBot = hasPermission('reminder.edit') || hasPermission('settings.view')
   const canManageRecipients = !!user?.is_superuser
   const deliveries = useTableState({ key: 'deliveries', defaultSort: 'scheduled_date', defaultOrder: 'desc', defaultColumns: ['status', 'timing', 'recipient', 'when'] })
 
@@ -108,11 +110,11 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
 
   const addButtons = (<>
     {section === 'recipients' && canManageRecipients && <Button size="sm" onClick={() => setRecipientForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('activity:addRecipient')}</span></Button>}
-    {section === 'bots' && canManageBots && <Button size="sm" onClick={() => setBotForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('activity:addBot')}</span></Button>}
+    {section === 'bots' && canAddBots && <Button size="sm" onClick={() => setBotForm('new')}><Plus className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:sr-only">{tx('activity:addBot')}</span></Button>}
   </>)
   const dialogs = (<>
     {recipientForm && <RecipientDialog recipient={recipientForm === 'new' ? null : recipientForm} bots={bots} onClose={() => setRecipientForm(null)} />}
-    {botForm && <BotDialog bot={botForm === 'new' ? null : botForm} onClose={() => setBotForm(null)} />}
+    {botForm && <BotDialog bot={botForm === 'new' ? null : botForm} canShare={canShareBots} onClose={() => setBotForm(null)} />}
   </>)
 
   if (staff) return (
@@ -124,7 +126,7 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
         <div className="ml-auto flex items-center gap-2">{addButtons}</div>
       </div>
       {section === 'recipients' && <Recipients recipients={recipients} bots={bots} canManage={canManageRecipients} onEdit={(r) => setRecipientForm(r)} />}
-      {section === 'bots' && <Bots bots={bots} recipients={recipients} canEdit={canEditBots} canDelete={canDeleteBots} onEdit={(b) => setBotForm(b)} />}
+      {section === 'bots' && <Bots bots={bots} recipients={recipients} showSharing={canShareBots} seesEvery={seesEveryBot} onEdit={(b) => setBotForm(b)} />}
       {dialogs}
     </div>
   )
@@ -175,7 +177,7 @@ export default function Notifications({ staff = false }: { staff?: boolean } = {
 
       {section === 'activity' && <Deliveries t={deliveries} recipients={recipients} />}
       {section === 'recipients' && <Recipients recipients={recipients} bots={bots} canManage={canManageRecipients} onEdit={(r) => setRecipientForm(r)} />}
-      {section === 'bots' && <Bots bots={bots} recipients={recipients} canEdit={canEditBots} canDelete={canDeleteBots} onEdit={(b) => setBotForm(b)} />}
+      {section === 'bots' && <Bots bots={bots} recipients={recipients} showSharing={canShareBots} seesEvery={seesEveryBot} onEdit={(b) => setBotForm(b)} />}
 
       {dialogs}
     </div>
@@ -241,8 +243,12 @@ const ACTIVE_CHOICES = [{ value: 'active', label: tx('common:active') }, { value
 function Recipients({ recipients, bots, canManage, onEdit }: { recipients: NotificationRecipient[]; bots: TelegramBot[]; canManage: boolean; onEdit: (r: NotificationRecipient) => void }) {
   const qc = useQueryClient()
   const t = useTableState({ key: 'recipients', defaultSort: 'display_name', defaultColumns: ['telegram', 'user', 'bots', 'status'] })
+  // Whose test is on its way: only their button shows it, also when several are sent at once.
+  const [sending, setSending] = useState<number[]>([])
   const test = useMutation({
     mutationFn: async (id: number) => (await api.post(`/reminders/recipients/${id}/test`)).data,
+    onMutate: (id) => setSending((x) => [...x, id]),
+    onSettled: (_data, _err, id) => setSending((x) => x.filter((y) => y !== id)),
     onSuccess: (data: any) => (data.success ? toast.success(tx('activity:testMessageDelivered')) : toast.error(said(data.error) || tx('common:testFailed'))),
     onError: (err) => toast.error(apiError(err, tx('common:testFailed'))),
   })
@@ -282,8 +288,8 @@ function Recipients({ recipients, bots, canManage, onEdit }: { recipients: Notif
         onRowClick={canManage ? onEdit : undefined} rowClassName={(r) => !r.active && 'opacity-60'}
         actions={canManage ? (r) => (
           <div className="flex items-center justify-end gap-1">
-            <Button variant="outline" size="sm" className="h-7" disabled={test.isPending && test.variables === r.id} loading={test.isPending} onClick={() => test.mutate(r.id)}>
-              <Send className="h-3 w-3 sm:mr-1" /><span className="max-sm:sr-only">{test.isPending && test.variables === r.id ? tx('common:sending') : tx('common:sendTest')}</span>
+            <Button variant="outline" size="sm" className="h-7" loading={sending.includes(r.id)} onClick={() => test.mutate(r.id)}>
+              <Send className="h-3 w-3 sm:mr-1" /><span className="max-sm:sr-only">{sending.includes(r.id) ? tx('common:sending') : tx('common:sendTest')}</span>
             </Button>
             <RowMenu items={[
               { label: tx('common:edit'), icon: <Pencil />, onSelect: () => onEdit(r) },
@@ -303,9 +309,9 @@ function Recipients({ recipients, bots, canManage, onEdit }: { recipients: Notif
 
 const BOT_SORTS: SortDef[] = [{ id: 'name', label: tx('common:name') }, { id: 'status', label: tx('common:status') }, { id: 'recipients', label: tx('activity:recipients'), kind: 'number' }, { id: 'created_at', label: tx('common:added'), kind: 'date' }]
 
-function Bots({ bots, recipients, canEdit, canDelete, onEdit }: { bots: TelegramBot[]; recipients: NotificationRecipient[]; canEdit: boolean; canDelete: boolean; onEdit: (b: TelegramBot) => void }) {
+function Bots({ bots, recipients, showSharing, seesEvery, onEdit }: { bots: TelegramBot[]; recipients: NotificationRecipient[]; showSharing: boolean; seesEvery: boolean; onEdit: (b: TelegramBot) => void }) {
   const qc = useQueryClient()
-  const t = useTableState({ key: 'bots', defaultSort: 'name', defaultColumns: ['token', 'recipients', 'status'] })
+  const t = useTableState({ key: 'bots', defaultSort: 'name', defaultColumns: ['token', 'added_by', 'shared_with', 'recipients', 'status'] })
   const remove = useMutation({
     mutationFn: async (id: number) => api.delete(`/reminders/bots/${id}`),
     ...optimistic<number>(qc, dropFrom((id) => id, 'telegram-bots'), (err) => toast.error(apiError(err, tx('activity:couldNotRemoveBot')))),
@@ -319,6 +325,9 @@ function Bots({ bots, recipients, canEdit, canDelete, onEdit }: { bots: Telegram
     { id: 'name', label: tx('common:name'), sort: 'name', locked: true, render: (b) => (
       <div className="flex items-center gap-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600"><Bot className="h-4 w-4" /></span><TitleCell title={b.name} /></div>) },
     { id: 'token', label: tx('activity:token'), render: (b) => <span className="font-mono text-xs text-gray-500">{b.bot_token ? `••••${b.bot_token.slice(-4)}` : tx('activity:noToken')}</span> },
+    { id: 'added_by', label: tx('activity:addedBy'), render: (b) => b.added_by || dash },
+    ...(showSharing ? [{ id: 'shared_with', label: tx('activity:sharedWith'), nowrap: false, className: 'max-w-[18rem]',
+      render: (b: TelegramBot) => b.shared_with.length ? <span className="line-clamp-2">{b.shared_with.map((p) => p.name).join(', ')}</span> : dash }] : []),
     { id: 'recipients', label: tx('activity:recipients'), sort: 'recipients', align: 'right', render: (b) => users(b) },
     { id: 'status', label: tx('common:status'), sort: 'status', render: (b) => <ActivePill active={b.active} off={tx('common:off')} /> },
     { id: 'created_at', label: tx('common:added'), sort: 'created_at', render: (b) => <span className="tabular-nums">{writeDate(new Date(b.created_at))}</span> },
@@ -327,16 +336,16 @@ function Bots({ bots, recipients, canEdit, canDelete, onEdit }: { bots: Telegram
     <>
       <TableToolbar state={t} searchPlaceholder={tx('activity:botName')} filterFields={fields} sorts={BOT_SORTS} columns={columns} />
       <DataTable rows={view.rows} rowKey={(b) => b.id} columns={columns} visible={t.columns} sort={t.sort} order={t.order} onSort={t.toggleSort}
-        onRowClick={canEdit ? onEdit : undefined} rowClassName={(b) => !b.active && 'opacity-60'}
-        actions={canEdit || canDelete ? (b) => (
+        onRowClick={bots.some((b) => b.can_edit) ? (b) => { if (b.can_edit) onEdit(b) } : undefined} rowClassName={(b) => !b.active && 'opacity-60'}
+        actions={bots.some((b) => b.can_edit || b.can_delete) ? (b) => (b.can_edit || b.can_delete) && (
           <RowMenu items={[
-            { label: tx('common:edit'), icon: <Pencil />, hidden: !canEdit, onSelect: () => onEdit(b) },
-            { label: tx('common:remove'), icon: <Trash2 />, danger: true, hidden: !canDelete, onSelect: () => { if (confirm(tx('activity:removeBotNameRecipientsAndRecord', { name: b.name }))) remove.mutate(b.id) } },
+            { label: tx('common:edit'), icon: <Pencil />, hidden: !b.can_edit, onSelect: () => onEdit(b) },
+            { label: tx('common:remove'), icon: <Trash2 />, danger: true, hidden: !b.can_delete, onSelect: () => { if (confirm(tx('activity:removeBotNameRecipientsAndRecord', { name: b.name }))) remove.mutate(b.id) } },
           ]} />
         ) : undefined}
         empty={bots.length ? <EmptyRows icon={<Bot className="h-9 w-9" />} title={tx('activity:noBotsMatch')} /> : (
           <EmptyRows icon={<Bot className="h-9 w-9" />} title={tx('activity:noBotsYet')}
-            hint={<><Rich k="activity:createABotWithBotFatherThen" c={{ a: <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="text-primary hover:underline" /> }} /></>} />
+            hint={<><Rich k={seesEvery ? 'activity:createABotWithBotFatherThen' : 'activity:noBotsForYouYet'} c={{ a: <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="text-primary hover:underline" /> }} /></>} />
         )}
         pager={{ page: t.page, pages: view.pages, total: view.total, pageSize: t.pageSize, onPage: t.setPage, onPageSize: t.setPageSize, noun: tx('activity:bots2') }} />
     </>
@@ -412,13 +421,14 @@ function RecipientDialog({ recipient, bots, onClose }: { recipient: Notification
   )
 }
 
-function BotDialog({ bot, onClose }: { bot: TelegramBot | null; onClose: () => void }) {
+function BotDialog({ bot, canShare, onClose }: { bot: TelegramBot | null; canShare: boolean; onClose: () => void }) {
   const qc = useQueryClient()
   const [form, setForm] = useState({ name: bot?.name || '', bot_token: bot?.bot_token || '', active: bot?.active ?? true })
+  const [people, setPeople] = useState<number[]>(() => (bot?.shared_with ?? []).map((p) => p.id))
   const [error, setError] = useState('')
   const save = useMutation({
     mutationFn: async () => {
-      const payload = { name: form.name.trim(), bot_token: form.bot_token.trim(), active: form.active }
+      const payload = { name: form.name.trim(), bot_token: form.bot_token.trim(), active: form.active, ...(canShare && { shared_with: people }) }
       return bot ? api.put(`/reminders/bots/${bot.id}`, payload) : api.post('/reminders/bots', payload)
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['telegram-bots'] }); toast.success(bot ? tx('activity:botSaved') : tx('activity:botAdded')); onClose() },
@@ -432,6 +442,13 @@ function BotDialog({ bot, onClose }: { bot: TelegramBot | null; onClose: () => v
         <label className="block space-y-1"><span className="text-sm font-medium">{tx('common:name')}</span><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={tx('activity:eGRenewalsBot')} /></label>
         <label className="block space-y-1"><span className="text-sm font-medium">{tx('activity:token')}</span><Input value={form.bot_token} onChange={(e) => setForm({ ...form, bot_token: e.target.value })} placeholder={tx('activity:n123456789AA')} autoComplete="off" /></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />{tx('common:active')}</label>
+        {canShare && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{tx('activity:whoSeesThisBot')}</p>
+            <p className="text-xs text-gray-500">{tx('activity:whoSeesThisBotHint')}</p>
+            <PeopleChecklist ids={people} onChange={setPeople} known={bot?.shared_with ?? []} />
+          </div>
+        )}
       </div>
     </Modal>
   )

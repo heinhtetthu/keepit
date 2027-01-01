@@ -159,8 +159,8 @@ async def list_logs(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1,
 
 
 @router.get("/recipients", response_model=list[NotificationRecipientResponse])
-async def list_recipients(active_only: bool = True, db: AsyncSession = Depends(get_db, scope="function"), _=Depends(require_permission("notification.view"))):
-    return await reminder_service.get_recipients(db, active_only)
+async def list_recipients(active_only: bool = True, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("notification.view"))):
+    return await reminder_service.get_recipients(db, user, active_only)
 
 
 @router.post("/recipients", response_model=NotificationRecipientResponse, status_code=201)
@@ -186,24 +186,24 @@ async def send_test(recipient_id: int, db: AsyncSession = Depends(get_db, scope=
 
 @router.get("/bots", response_model=list[TelegramBotResponse])
 async def list_bots(active_only: bool = False, db: AsyncSession = Depends(get_db, scope="function"),
-                    _=Depends(require_any_permission("notification.view", "settings.view"))):
-    """Bot names (tokens are masked). Also read by Settings for the asset digest bot."""
-    return await reminder_service.get_bots(db, active_only)
+                    user=Depends(require_any_permission("notification.view", "settings.view"))):
+    """The bots this person may see (tokens are masked). Also read by Settings for the asset digest bot."""
+    return await reminder_service.get_bots(db, user, active_only)
 
 
 @router.post("/bots", response_model=TelegramBotResponse, status_code=201, dependencies=[Depends(require_feature("reminders"))])
-async def create_bot(data: TelegramBotCreate, db: AsyncSession = Depends(get_db, scope="function"), _=Depends(require_permission("reminder.create"))):
-    return await reminder_service.create_bot(db, data)
+async def create_bot(data: TelegramBotCreate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_any_permission("reminder.create", "bot.create"))):
+    return await reminder_service.create_bot(db, data, user)
 
 
 @router.put("/bots/{bot_id}", response_model=TelegramBotResponse)
-async def update_bot(bot_id: int, data: TelegramBotUpdate, db: AsyncSession = Depends(get_db, scope="function"), _=Depends(require_permission("reminder.edit"))):
-    return await reminder_service.update_bot(db, bot_id, data)
+async def update_bot(bot_id: int, data: TelegramBotUpdate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_any_permission("reminder.edit", "bot.create"))):
+    return await reminder_service.update_bot(db, bot_id, data, user)
 
 
 @router.delete("/bots/{bot_id}", status_code=204)
-async def delete_bot(bot_id: int, db: AsyncSession = Depends(get_db, scope="function"), _=Depends(require_permission("reminder.delete"))):
-    await reminder_service.delete_bot(db, bot_id)
+async def delete_bot(bot_id: int, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_any_permission("reminder.delete", "bot.create"))):
+    await reminder_service.delete_bot(db, bot_id, user)
 
 
 @router.get("/upcoming")

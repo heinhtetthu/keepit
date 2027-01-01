@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 from app.db.session import AsyncSessionLocal
 from app.models.reminder import TelegramBot
+from app.models.data_export import ExportSchedule
 from app.models.delivery import ReminderDelivery
 from app.models.record import RecordValue
 from app.models.user import User
@@ -12,7 +13,7 @@ from app.services.encryption import cipher, PREFIX
 
 async def main():
     crypt = cipher()
-    for model, attribute in ((TelegramBot, 'bot_token'), (ReminderDelivery, 'message')):
+    for model, attribute in ((TelegramBot, 'bot_token'), (ReminderDelivery, 'message'), (ExportSchedule, 'password')):
         cursor = 0; count = 0
         while True:
             async with AsyncSessionLocal() as db:

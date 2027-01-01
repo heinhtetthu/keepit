@@ -1,14 +1,14 @@
-# Your data: export and closing a workspace
+# Your data: exports, copies on Telegram and closing a workspace
 
 **Settings › Your data** lets the workspace **owner** (the person who signed the company up) take everything out of Keepit, or close the workspace, without writing to support. Other admins and Keepit support visits don't see this section, and the API refuses them (`403`).
 
-The section opens with what the workspace holds (assets, records, record types, documents and users, each linking to its list), then the export panel and a danger zone that shows the three steps of closing (closed today, reopen or export for 30 days, deleted on day 30).
+The section opens with what the workspace holds (assets, records, record types, documents and users, each linking to its list), then the export panel, copies on Telegram and a danger zone that shows the three steps of closing (closed today, reopen or export for 30 days, deleted on day 30).
 
 ## Export all data
 
-The latest export shows its progress (Requested, Building the ZIP, Ready to download), its size and how many days are left to download it; earlier exports fold away under **Earlier exports**. **What's inside / Left out on purpose** lists what the ZIP holds and what it never holds.
+The latest export shows its progress (Requested, Building the file, Ready to download), its size and how many days are left to download it; earlier exports fold away under **Earlier exports**. **What's inside / Left out on purpose** lists what the files hold and what they never hold. There are two kinds: **ZIP of everything**, described here, and the [SQL file](#sql-file).
 
-1. **Export all data** queues a job (`POST /api/v1/workspace/exports`). One export at a time per workspace, and at most five a day.
+1. **ZIP of everything** queues a job (`POST /api/v1/workspace/exports`, `{"kind": "zip"}`). One export at a time per workspace, and at most five a day.
 2. The worker (`export_loop` in `app/services/data_export.py`, started by `app/workers/scheduler.py`) builds one ZIP inside the workspace:
 
    | File | What |
@@ -27,6 +27,39 @@ The latest export shows its progress (Requested, Building the ZIP, Ready to down
 4. The owner downloads it there (`GET /api/v1/workspace/exports/{id}/download`, streamed and decrypted chunk by chunk). Exports expire after **7 days**; the worker deletes the row and the file.
 
 Requests and downloads are in the activity log (`workspace.export_request`, `workspace.export_download`). Exports larger than 4 GB fail with a message to contact Keepit support.
+
+## SQL file
+
+**SQL file** (`{"kind": "sql"}`) writes the whole workspace as plain SQL (`app/services/sql_export.py`) that loads into a new, empty PostgreSQL database, version 15 or later:
+
+```bash
+createdb keepit_copy
+```
+
+```bash
+psql -d keepit_copy -v ON_ERROR_STOP=1 -f keepit-<workspace>-<date>.sql
+```
+
+* It is not `pg_dump`: that would hold every company in the database, and values encrypted with the server's keys. The file holds **this workspace only**, from one moment (a single snapshot), with its tables, keys, indexes and number sequences, including Trash and the activity log.
+* **Secret field values are in it, readable.** That is why downloading it needs the owner's password, and authenticator code if they have one (`POST /api/v1/workspace/exports/{id}/download`; the plain `GET` answers `403`), the same as revealing one in the app.
+* Left out: password hashes, authenticator and passkey secrets, sessions, API tokens, Telegram bot tokens, keys saved in Settings, and Keepit's own tables. The columns stay, empty. Uploaded files are only in the ZIP; the `documents` table has their details.
+* It is a copy for an audit, a backup or another system. Keepit has no button to load it back.
+* A new table is written by itself when it has a `workspace_id`. Name it in `LEFT_OUT` if it must not leave, and blank a secret column in `BLANK`; `tests/test_sql_export.py` fails until one of these is true, and loads a real file into an empty database.
+
+## Copies on Telegram (Pro)
+
+**Send a copy to Telegram** sends the SQL file to chosen system administrators every day, week or month, at an hour in the workspace's timezone (`app/services/scheduled_export.py`, table `export_schedules`).
+
+* The owner picks the people and a **file password** (at least 10 characters), and confirms with their own password (`PUT /api/v1/workspace/export-schedule`). The password is stored encrypted and is never shown or sent; the owner tells it to the administrators.
+* The file goes as a ZIP with AES-256 encryption. Open it with 7-Zip, WinRAR or Keka; the unzip tools built into Windows and older Macs may refuse it.
+* Only **system administrators** with an active **private** chat and a working bot are offered, and this is checked again at each sending. Groups are not offered, because other people may be in them.
+* **Send now** sends one at once (at most five a day).
+* The worker builds the file, sends it and deletes it; Keepit keeps only the result of each sending, for 60 days. Someone who could not be reached is tried three more times (after 5 minutes, 30 minutes and 2 hours), without sending it twice to the others. Then the owner gets an email.
+* Telegram takes at most 50 MB from a bot. A larger file is not sent, and the owner is emailed.
+* Nothing is sent while the workspace is closed, archived, suspended or on Free. If the worker was stopped, one copy is sent when it starts again, not one for each time missed.
+* Sent files stay in the Telegram chats until someone deletes them there.
+
+Changes and sendings are in the activity log (`workspace.export_schedule`, `workspace.export_sent`).
 
 ## Close a workspace
 

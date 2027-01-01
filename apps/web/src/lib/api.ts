@@ -39,6 +39,10 @@ api.interceptors.response.use(
     const status = error.response?.status
     markServer(!error.response ? error.code !== 'ERR_CANCELED' : status === 502 || status === 503 || status === 504)
     // FastAPI returns {"detail": {"error": {...}}} - normalize for the UI readers.
+    // A refused download answers with JSON too, but arrives as a file.
+    if (error.response?.data instanceof Blob && error.response.data.type.includes('json')) {
+      try { error.response.data = JSON.parse(await error.response.data.text()) } catch { /* shown as a general error */ }
+    }
     const body = error.response?.data
     if (body && typeof body === 'object' && body?.detail?.error?.message) {
       error.response.data = { error: { ...body.detail.error, message: said(body.detail.error.message) } }

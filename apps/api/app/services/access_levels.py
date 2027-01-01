@@ -14,7 +14,7 @@ ASSET_EDIT = ASSET_VIEW + ["asset.create", "asset.edit", "itlog.manage", "docume
 ASSET_MANAGE = ASSET_EDIT + ["asset.delete", "document.delete", "employee.manage", "reference.manage"]
 
 RECORD_VIEW = ["record.view", "record_type.view", "field.view", "reminder.view", "notification.view", "report.view", "employee.view"]
-RECORD_EDIT = RECORD_VIEW + ["record.create", "record.edit", "report.export"]
+RECORD_EDIT = RECORD_VIEW + ["record.create", "record.edit", "report.export", "bot.create"]
 RECORD_MANAGE = RECORD_EDIT + ["record.delete", "reminder.create", "reminder.edit", "reminder.delete",
                                "record_type.edit", "field.create", "field.edit", "field.delete"]
 
@@ -55,11 +55,13 @@ CATALOG = {
              "cannot": ["Create, edit, renew or reassign records (even in types granted with Edit)", "Export reports"]},
             {"key": "editor", "title": "Editor", "permissions": RECORD_EDIT,
              "description": "Works on records in types granted with Edit: create, edit, renew, reassign seats, duplicate and import. Types granted with View stay read-only.",
-             "can": ["Everything a Viewer can", "Create, edit, renew, duplicate and import records in Edit types", "Reassign or release license seats in Edit types", "Export reports"],
-             "cannot": ["Change anything in View-only types", "Archive or delete records", "Change reminder rules or record type fields"]},
+             "can": ["Everything a Viewer can", "Create, edit, renew, duplicate and import records in Edit types", "Reassign or release license seats in Edit types", "Export reports",
+                     "Add Telegram bots and manage the ones they added"],
+             "cannot": ["Change anything in View-only types", "Archive or delete records", "Change reminder rules or record type fields",
+                        "See Telegram bots that are not theirs or shared with them"]},
             {"key": "manager", "title": "Manager", "permissions": RECORD_MANAGE,
              "description": "Owns renewals in Edit types: everything an Editor can, plus archive and delete, reminder rules and record type fields.",
-             "can": ["Everything an Editor can", "Archive, restore and delete records in Edit types", "Create and edit reminder rules", "Configure fields of granted record types"],
+             "can": ["Everything an Editor can", "Archive, restore and delete records in Edit types", "Create and edit reminder rules", "Manage every Telegram bot and choose who sees it", "Configure fields of granted record types"],
              "cannot": ["Create brand-new record types or purge records (system admin)", "Change anything in View-only types"]},
         ],
     },

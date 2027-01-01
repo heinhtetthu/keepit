@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.core.exceptions import NotFoundException, ConflictException, ValidationException
-from app.models.reminder import ReminderRule, ReminderLog, NotificationRecipient, TelegramBot
+from app.core.exceptions import ForbiddenException, NotFoundException, ConflictException, ValidationException
+from app.models.reminder import ReminderRule, ReminderLog, NotificationRecipient, TelegramBot, recipient_bots, telegram_bot_users
 from app.models.record import Record
 from app.models.record_type import RecordType, RecordField
 from app.models.settings import SystemSetting
@@ -73,18 +73,21 @@ async def delete_rule(db: AsyncSession, rule_id: int) -> None:
     await db.delete(rule)
 
 
-async def get_recipients(db: AsyncSession, active_only: bool = True):
+async def get_recipients(db: AsyncSession, user: User, active_only: bool = True):
+    """Everyone who gets alerts. The bots named are only those ``user`` may see."""
     query = select(NotificationRecipient).options(
         selectinload(NotificationRecipient.bots), selectinload(NotificationRecipient.user)
     )
     if active_only:
         query = query.where(NotificationRecipient.active == True)
     result = await db.execute(query.order_by(NotificationRecipient.display_name))
-    return [_serialize_recipient(r) for r in result.scalars().all()]
+    scope = bot_scope(user)
+    seen = None if scope is None else set((await db.execute(select(TelegramBot.id).where(scope))).scalars())
+    return [_serialize_recipient(r, seen) for r in result.scalars().all()]
 
 
-def _serialize_recipient(recipient) -> dict:
-    bots = list(recipient.bots)
+def _serialize_recipient(recipient, seen: set[int] | None = None) -> dict:
+    bots = [b for b in recipient.bots if seen is None or b.id in seen]
     return {
         "id": recipient.id,
         "display_name": recipient.display_name,
@@ -172,54 +175,109 @@ async def delete_recipient(db: AsyncSession, recipient_id: int) -> None:
     await db.delete(recipient)
 
 
-async def get_bot(db: AsyncSession, bot_id: int) -> TelegramBot | None:
-    result = await db.execute(select(TelegramBot).where(TelegramBot.id == bot_id))
-    return result.scalar_one_or_none()
+def _can(user: User, permission: str) -> bool:
+    return user.is_superuser or permission in user.permissions
 
 
-async def get_bots(db: AsyncSession, active_only: bool = False):
-    query = select(TelegramBot)
+def bot_scope(user: User):
+    """Which Telegram bots someone sees: a condition on TelegramBot, or None for every bot.
+
+    Managers, workspace admins and system administrators see all of them. Everyone else sees
+    the bots they added, the ones shared with them, and the ones an administrator connected to
+    their own Telegram account."""
+    if _can(user, "reminder.edit") or _can(user, "settings.view"):
+        return None
+    return or_(
+        TelegramBot.created_by == user.id,
+        TelegramBot.id.in_(select(telegram_bot_users.c.bot_id).where(telegram_bot_users.c.user_id == user.id)),
+        TelegramBot.id.in_(select(recipient_bots.c.bot_id).join(
+            NotificationRecipient, NotificationRecipient.id == recipient_bots.c.recipient_id)
+            .where(NotificationRecipient.user_id == user.id)),
+    )
+
+
+def _may_change(user: User, bot: TelegramBot, permission: str) -> bool:
+    return _can(user, permission) or (bot.created_by == user.id and _can(user, "bot.create"))
+
+
+def _bot_query(user: User):
+    query = select(TelegramBot).options(selectinload(TelegramBot.creator), selectinload(TelegramBot.shared_with))
+    scope = bot_scope(user)
+    return query if scope is None else query.where(scope)
+
+
+async def _own_bot(db: AsyncSession, bot_id: int, user: User, permission: str) -> TelegramBot:
+    """A bot to change. One the person may not see answers like one that does not exist."""
+    bot = (await db.execute(_bot_query(user).where(TelegramBot.id == bot_id))).scalar_one_or_none()
+    if bot is None:
+        raise NotFoundException("Telegram bot not found")
+    if not _may_change(user, bot, permission):
+        raise ForbiddenException("Only a manager or the person who added this bot can change it")
+    return bot
+
+
+async def _people(db: AsyncSession, ids: list[int], user: User) -> list[User]:
+    if not _can(user, "reminder.edit"):
+        raise ForbiddenException("Only a manager or an administrator can choose who sees a bot")
+    wanted = set(ids)
+    found = list((await db.execute(select(User).where(User.id.in_(wanted), User.support_for_id.is_(None)))).scalars()) if wanted else []
+    if len(found) != len(wanted):
+        raise ValidationException("One or more people are not in this workspace")
+    return found
+
+
+async def get_bots(db: AsyncSession, user: User, active_only: bool = False):
+    query = _bot_query(user)
     if active_only:
         query = query.where(TelegramBot.active == True)
     result = await db.execute(query.order_by(TelegramBot.created_at))
-    return [_serialize_bot(bot) for bot in result.scalars().all()]
+    return [_serialize_bot(bot, user) for bot in result.scalars().all()]
 
 
 BOT_TOKEN_MASK = "•" * 8
 
 
-def _serialize_bot(bot) -> dict:
+def _serialize_bot(bot, user: User) -> dict:
     # Never hand the raw token to the API: callers only need to display it and
     # a masked value round-trips through update_bot as a "no change" marker.
     token = bot.bot_token
+    can_share = _can(user, "reminder.edit")
     return {
         "id": bot.id,
         "name": bot.name,
         "bot_token": f"{BOT_TOKEN_MASK}{token[-4:]}" if token else '',
         "active": bot.active,
+        "added_by": bot.creator.name if bot.creator else None,
+        "shared_with": [{"id": u.id, "name": u.name} for u in bot.shared_with] if can_share else [],
+        "can_edit": _may_change(user, bot, "reminder.edit"),
+        "can_delete": _may_change(user, bot, "reminder.delete"),
+        "can_share": can_share,
         "created_at": bot.created_at,
         "updated_at": bot.updated_at,
     }
 
 
-async def create_bot(db: AsyncSession, data: TelegramBotCreate) -> dict:
+async def create_bot(db: AsyncSession, data: TelegramBotCreate, user: User) -> dict:
     existing = await db.execute(select(TelegramBot).where(TelegramBot.name == data.name))
     if existing.scalar_one_or_none():
         raise ConflictException(f"A bot named '{data.name}' already exists")
-    bot = TelegramBot(name=data.name, bot_token=data.bot_token, active=data.active)
+    bot = TelegramBot(name=data.name, bot_token=data.bot_token, active=data.active, creator=user)
+    bot.shared_with = await _people(db, data.shared_with, user) if data.shared_with else []
     db.add(bot)
     await db.flush()
-    return _serialize_bot(bot)
+    await db.refresh(bot, ["updated_at", "created_at"])
+    return _serialize_bot(bot, user)
 
 
-async def update_bot(db: AsyncSession, bot_id: int, data: TelegramBotUpdate) -> dict:
-    bot = await get_bot(db, bot_id)
-    if not bot:
-        raise NotFoundException("Telegram bot not found")
+async def update_bot(db: AsyncSession, bot_id: int, data: TelegramBotUpdate, user: User) -> dict:
+    bot = await _own_bot(db, bot_id, user, "reminder.edit")
     updates = data.model_dump(exclude_unset=True)
     token = updates.get("bot_token")
     if token is None or token == "" or (isinstance(token, str) and token.startswith(BOT_TOKEN_MASK)):
         updates.pop("bot_token", None)
+    shared_with = updates.pop("shared_with", None)
+    if shared_with is not None:
+        bot.shared_with = await _people(db, shared_with, user)
     if "name" in updates and updates["name"] != bot.name:
         dup = await db.execute(select(TelegramBot).where(TelegramBot.name == updates["name"], TelegramBot.id != bot_id))
         if dup.scalar_one_or_none():
@@ -228,14 +286,12 @@ async def update_bot(db: AsyncSession, bot_id: int, data: TelegramBotUpdate) -> 
         setattr(bot, k, v)
     await db.flush()
     await db.refresh(bot, ["updated_at", "created_at"])
-    return _serialize_bot(bot)
+    return _serialize_bot(bot, user)
 
 
-async def delete_bot(db: AsyncSession, bot_id: int) -> None:
-    bot = await get_bot(db, bot_id)
-    if not bot:
-        raise NotFoundException("Telegram bot not found")
-    await db.delete(bot)
+async def delete_bot(db: AsyncSession, bot_id: int, user: User) -> None:
+    await db.delete(await _own_bot(db, bot_id, user, "reminder.delete"))
+
 
 async def send_test_message(db: AsyncSession, recipient_id: int) -> dict:
     """Send a test notification through every active bot linked to the recipient."""

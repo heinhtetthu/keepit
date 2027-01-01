@@ -24,7 +24,7 @@ PERMISSIONS = [
     "report.view", "report.export",
     "user.view", "user.create", "user.edit", "user.delete",
     "reminder.view", "reminder.create", "reminder.edit", "reminder.delete",
-    "notification.view", "audit.view", "settings.view", "settings.edit",
+    "notification.view", "bot.create", "audit.view", "settings.view", "settings.edit",
     "employee.manage",
     # Asset management (from AssetWise)
     "employee.view",

@@ -134,6 +134,8 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "workspace.reopen": ("Reopened the workspace", CHANGE),
     "workspace.export_request": ("Asked for an export of all data", OTHER),
     "workspace.export_download": ("Downloaded the export of all data", OTHER),
+    "workspace.export_schedule": ("Changed the Telegram database copies", CHANGE),
+    "workspace.export_sent": ("Sent a database copy on Telegram", OTHER),
     "billing.payment_submit": ("Sent a payment for Keepit Pro", CHANGE),
     "billing.payment_cancel": ("Cancelled a payment", CHANGE),
     "billing.payment_approve": ("Keepit approved a payment", CHANGE),

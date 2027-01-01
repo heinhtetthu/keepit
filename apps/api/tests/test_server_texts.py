@@ -13,7 +13,7 @@ TEXTS = set(json.loads((LOCALES / "server.json").read_text())) | set(json.loads(
 # English only: Keepit's own console, start-up checks, command-line tools and errors nobody sees in the app.
 NOT_SHOWN = ("api/v1/platform.py", "core/config.py", "db/", "sample_data.py", "seed.py", "tools/",
              "services/encryption.py", "services/documents/storage.py")
-INTERNAL = {"No JSON object in reply", "empty list"}
+INTERNAL = {"No JSON object in reply", "empty list", "Unknown schedule: x", "No SQL for x"}
 
 PLACE = re.compile(r"{{\w+}}")
 PATTERNS = [re.compile("(.+?)".join(re.escape(part) for part in PLACE.split(text)), re.DOTALL)

@@ -196,6 +196,29 @@
     "title": "AccessProfile",
     "type": "object"
    },
+   "AdminChat": {
+    "properties": {
+     "chat": {
+      "title": "Chat",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "chat"
+    ],
+    "title": "AdminChat",
+    "type": "object"
+   },
    "AdminIn": {
     "properties": {
      "email": {
@@ -4112,6 +4135,40 @@
     "title": "CurrentUser",
     "type": "object"
    },
+   "Delivery": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "recipient_id": {
+      "title": "Recipient Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "recipient_id",
+     "name",
+     "ok"
+    ],
+    "title": "Delivery",
+    "type": "object"
+   },
    "DepartmentCreate": {
     "properties": {
      "name": {
@@ -5313,6 +5370,21 @@
     "title": "EmployeeUpdate",
     "type": "object"
    },
+   "ExportIn": {
+    "properties": {
+     "kind": {
+      "default": "zip",
+      "enum": [
+       "zip",
+       "sql"
+      ],
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "title": "ExportIn",
+    "type": "object"
+   },
    "ExportOut": {
     "properties": {
      "created_at": {
@@ -5352,6 +5424,10 @@
       "title": "Id",
       "type": "string"
      },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
      "requested_by_name": {
       "title": "Requested By Name",
       "type": "string"
@@ -5374,6 +5450,7 @@
     },
     "required": [
      "id",
+     "kind",
      "status",
      "requested_by_name",
      "created_at",
@@ -10295,6 +10372,155 @@
     "title": "SavedViewUpdate",
     "type": "object"
    },
+   "ScheduleIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 128,
+      "title": "Code",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "every": {
+      "default": "week",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Every",
+      "type": "string"
+     },
+     "file_password": {
+      "default": "",
+      "maxLength": 128,
+      "title": "File Password",
+      "type": "string"
+     },
+     "hour": {
+      "default": 8,
+      "maximum": 23.0,
+      "minimum": 0.0,
+      "title": "Hour",
+      "type": "integer"
+     },
+     "monthday": {
+      "default": 1,
+      "maximum": 31.0,
+      "minimum": 1.0,
+      "title": "Monthday",
+      "type": "integer"
+     },
+     "password": {
+      "default": "",
+      "maxLength": 1024,
+      "title": "Password",
+      "type": "string"
+     },
+     "recipient_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 50,
+      "title": "Recipient Ids",
+      "type": "array"
+     },
+     "weekday": {
+      "default": 0,
+      "maximum": 6.0,
+      "minimum": 0.0,
+      "title": "Weekday",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "ScheduleIn",
+    "type": "object"
+   },
+   "ScheduleOut": {
+    "properties": {
+     "admins": {
+      "items": {
+       "$ref": "#/components/schemas/AdminChat"
+      },
+      "title": "Admins",
+      "type": "array"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "every": {
+      "title": "Every",
+      "type": "string"
+     },
+     "has_password": {
+      "title": "Has Password",
+      "type": "boolean"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/SentCopy"
+      },
+      "title": "History",
+      "type": "array"
+     },
+     "hour": {
+      "title": "Hour",
+      "type": "integer"
+     },
+     "monthday": {
+      "title": "Monthday",
+      "type": "integer"
+     },
+     "next_run_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Run At"
+     },
+     "recipient_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Recipient Ids",
+      "type": "array"
+     },
+     "timezone": {
+      "title": "Timezone",
+      "type": "string"
+     },
+     "weekday": {
+      "title": "Weekday",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled",
+     "every",
+     "weekday",
+     "monthday",
+     "hour",
+     "has_password",
+     "recipient_ids",
+     "timezone",
+     "admins",
+     "history"
+    ],
+    "title": "ScheduleOut",
+    "type": "object"
+   },
    "SeatOut": {
     "properties": {
      "name": {
@@ -10351,6 +10577,72 @@
      "since"
     ],
     "title": "SeatOut",
+    "type": "object"
+   },
+   "SentCopy": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "deliveries": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Delivery"
+      },
+      "title": "Deliveries",
+      "type": "array"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "created_at"
+    ],
+    "title": "SentCopy",
     "type": "object"
    },
    "SerialSettingResponse": {
@@ -11514,6 +11806,14 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "shared_with": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "title": "Shared With",
+      "type": "array"
      }
     },
     "required": [
@@ -11523,15 +11823,59 @@
     "title": "TelegramBotCreate",
     "type": "object"
    },
+   "TelegramBotPerson": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "TelegramBotPerson",
+    "type": "object"
+   },
    "TelegramBotResponse": {
     "properties": {
      "active": {
       "title": "Active",
       "type": "boolean"
      },
+     "added_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Added By"
+     },
      "bot_token": {
       "title": "Bot Token",
       "type": "string"
+     },
+     "can_delete": {
+      "default": false,
+      "title": "Can Delete",
+      "type": "boolean"
+     },
+     "can_edit": {
+      "default": false,
+      "title": "Can Edit",
+      "type": "boolean"
+     },
+     "can_share": {
+      "default": false,
+      "title": "Can Share",
+      "type": "boolean"
      },
      "created_at": {
       "format": "date-time",
@@ -11545,6 +11889,14 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "shared_with": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/TelegramBotPerson"
+      },
+      "title": "Shared With",
+      "type": "array"
      },
      "updated_at": {
       "format": "date-time",
@@ -11599,6 +11951,21 @@
        }
       ],
       "title": "Name"
+     },
+     "shared_with": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 500,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shared With"
      }
     },
     "title": "TelegramBotUpdate",
@@ -12244,7 +12611,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.29.0"
+  "version": "3.31.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -23766,7 +24133,7 @@
   },
   "/api/v1/reminders/bots": {
    "get": {
-    "description": "Bot names (tokens are masked). Also read by Settings for the asset digest bot.",
+    "description": "The bots this person may see (tokens are masked). Also read by Settings for the asset digest bot.",
     "operationId": "list_bots_api_v1_reminders_bots_get",
     "parameters": [
      {
@@ -29813,6 +30180,102 @@
     ]
    }
   },
+  "/api/v1/workspace/export-schedule": {
+   "get": {
+    "operationId": "export_schedule_api_v1_workspace_export_schedule_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Export Schedule",
+    "tags": [
+     "workspace-data"
+    ]
+   },
+   "put": {
+    "description": "Send the SQL file to admins on Telegram every day, week or month. Switching it on or changing it needs the owner's password.",
+    "operationId": "save_export_schedule_api_v1_workspace_export_schedule_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Save Export Schedule",
+    "tags": [
+     "workspace-data"
+    ]
+   }
+  },
+  "/api/v1/workspace/export-schedule/send": {
+   "post": {
+    "description": "Send a copy now, to the same people and with the same password as the schedule.",
+    "operationId": "send_copy_now_api_v1_workspace_export_schedule_send_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Send Copy Now",
+    "tags": [
+     "workspace-data"
+    ]
+   }
+  },
   "/api/v1/workspace/exports": {
    "get": {
     "operationId": "list_exports_api_v1_workspace_exports_get",
@@ -29843,8 +30306,25 @@
     ]
    },
    "post": {
-    "description": "Queue a ZIP of all workspace data; the owner is emailed when it is ready.",
+    "description": "Queue a ZIP or an SQL file of all workspace data; the owner is emailed when it is ready.",
     "operationId": "request_export_api_v1_workspace_exports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ExportIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Data"
+       }
+      }
+     }
+    },
     "responses": {
      "202": {
       "content": {
@@ -29855,6 +30335,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "security": [
@@ -29908,6 +30398,60 @@
      }
     ],
     "summary": "Download Export",
+    "tags": [
+     "workspace-data"
+    ]
+   },
+   "post": {
+    "description": "Download an export after confirming the password (and authenticator code). The SQL file can only be had this way.",
+    "operationId": "download_sql_api_v1_workspace_exports__export_id__download_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Verify"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download Sql",
     "tags": [
      "workspace-data"
     ]

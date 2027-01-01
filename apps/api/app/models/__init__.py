@@ -5,7 +5,7 @@ from app.models.user import User, Role, Permission, UserRecordTypeAccess, user_r
 from app.models.session import AuthSession
 from app.models.security import RateBucket
 from app.models.report_job import ReportJob
-from app.models.data_export import DataExport
+from app.models.data_export import DataExport, ExportSchedule
 from app.models.delivery import ReminderDelivery
 from app.models.record_type import RecordType, RecordField, RecordFieldOption
 from app.models.record import Record, RecordValue
@@ -17,7 +17,7 @@ from app.models.business_unit import BusinessUnit
 from app.models.department import Department
 from app.models.exchange_rate import ExchangeRate
 from app.models.inbox import UserNotification
-from app.models.reminder import ReminderRule, ReminderLog, NotificationRecipient, TelegramBot
+from app.models.reminder import ReminderRule, ReminderLog, NotificationRecipient, TelegramBot, telegram_bot_users
 from app.models.audit import AuditLog
 from app.models.settings import SavedView, SystemSetting
 from app.models.reference import ReferenceItem
@@ -29,7 +29,7 @@ from app.models.credentials import WebAuthnCredential, WebAuthnChallenge, Passwo
 __all__ = [
     "Workspace", "SignupRequest", "Payment", "PaymentMethod", "PlanPrice", "SupportAccess",
     "RateBucket",
-    "ReportJob", "DataExport",
+    "ReportJob", "DataExport", "ExportSchedule",
     "AuthSession",
     "ReminderDelivery",
     "User", "Role", "Permission", "UserRecordTypeAccess", "user_roles", "role_permissions",
@@ -38,7 +38,7 @@ __all__ = [
     "Employee", "SharedAccount", "shared_account_responsible", "RecordAssignment",
     "BusinessUnit",
     "Department", "ExchangeRate", "UserNotification",
-    "ReminderRule", "ReminderLog", "NotificationRecipient", "TelegramBot",
+    "ReminderRule", "ReminderLog", "NotificationRecipient", "TelegramBot", "telegram_bot_users",
     "AuditLog", "SavedView", "SystemSetting",
     "ReferenceItem",
     "Asset", "AssetAssignment", "AssetRepair", "AssetMaintenance", "AssetBorrow", "AssetTypeTemplate", "AssetSerialSetting",

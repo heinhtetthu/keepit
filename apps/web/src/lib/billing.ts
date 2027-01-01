@@ -54,8 +54,11 @@ export function useFileUrl(path: string | null) {
 }
 
 export async function saveFile(path: string, filename: string) {
-  const r = await api.get(path, { responseType: 'blob' })
-  const url = URL.createObjectURL(r.data)
+  saveBlob((await api.get(path, { responseType: 'blob' })).data, filename)
+}
+
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url; a.download = filename; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)

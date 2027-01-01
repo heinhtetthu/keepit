@@ -151,7 +151,7 @@ export function privacyPolicy(f: LegalFacts): LegalDoc {
         { list: [
           'our cloud hosting and file-storage provider, where the service, database, backups and documents live;',
           'an email delivery provider, for the emails above;',
-          'Telegram, for reminders, if your workspace turns them on;',
+          'Telegram, for reminders and for password-protected copies of your data, if your workspace turns them on;',
           'Microsoft, for sign-in with Microsoft, if your workspace sets it up;',
           'an AI provider, if your workspace connects one.',
         ] },
