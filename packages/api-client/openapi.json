@@ -4741,6 +4741,18 @@
       ],
       "title": "Business Units"
      },
+     "country": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Country"
+     },
      "department": {
       "anyOf": [
        {
@@ -12684,7 +12696,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.33.1"
+  "version": "3.34.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -18771,7 +18783,7 @@
     ]
    },
    "post": {
-    "description": "Bulk edit: set business units and/or active flag on many employees at once.",
+    "description": "Bulk edit: set business units, department, country and/or active flag on many employees at once.",
     "operationId": "bulk_update_employees_api_v1_employees_bulk_post",
     "requestBody": {
      "content": {

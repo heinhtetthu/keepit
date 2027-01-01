@@ -109,6 +109,7 @@ class EmployeeBulkUpdate(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=1000)
     business_units: list[str] | None = None
     department: str | None = Field(default=None, max_length=100)
+    country: str | None = Field(default=None, max_length=100)
     active: bool | None = None
 
 

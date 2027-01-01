@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Select } from '@/components/ui/select'
+import { COUNTRIES } from '@/lib/countries'
 import RowMenu from '@/components/ui/menu'
 import { toast } from '@/components/ui/toaster'
 import { useAuthStore } from '../store/auth'
@@ -160,6 +161,7 @@ function EmployeeDirectory() {
   const [talkOn, setTalkOn] = useState<Employee | null>(null)
   const canUpload = useAuthStore((st) => st.hasPermission('document.upload'))
   const [bulkDept, setBulkDept] = useState('')
+  const [bulkCountry, setBulkCountry] = useState('')
 
   const { data: employees, isLoading, isFetching, error } = useEmployeesAll()
   const { data: businessUnits = [] } = useBusinessUnitsAll()
@@ -171,6 +173,9 @@ function EmployeeDirectory() {
   const all = useMemo((): Row[] => (employees ?? []).map((e) => ({ ...e, stats: stats?.[e.id] })), [employees, stats])
   const columns = useMemo(() => COLUMNS.filter((c) => (['assets', 'assignments', 'same_type'].includes(c.id) ? seesAssets : c.id === 'seats' ? seesRecords : true)), [seesAssets, seesRecords])
   const sorts = useMemo(() => SORTS.filter((c) => (['assets', 'assignments', 'same_type'].includes(c.id) ? seesAssets : c.id === 'seats' ? seesRecords : true)), [seesAssets, seesRecords])
+
+  // Countries already in use come first, then all others.
+  const bulkCountries = useMemo(() => [...new Set([...distinct(all, (e) => e.country), ...COUNTRIES])], [all])
 
   const fields = useMemo(() => [
     filterField('department', tx('people:department'), 'select', [...new Set([...departments.map((d) => d.name), ...distinct(all, (e) => e.department)])]),
@@ -199,10 +204,10 @@ function EmployeeDirectory() {
   const remove = useMutation({ mutationFn: async (id: number) => api.delete(`/employees/${id}`), ...optimistic<number>(qc, dropFrom((id) => id, 'employees')), onSuccess: invalidate })
   const bulkDelete = useMutation({ mutationFn: async (ids: number[]) => (await api.delete('/employees/bulk', { data: { ids } })).data as { deleted: number }, ...optimistic<number[]>(qc, dropFrom((ids) => ids, 'employees')) })
   const bulkUpdate = useMutation({
-    mutationFn: async (arg: { ids: number[]; business_units?: string[]; department?: string; active?: boolean }) => (await api.post('/employees/bulk', arg)).data as { updated: number },
+    mutationFn: async (arg: { ids: number[]; business_units?: string[]; department?: string; country?: string; active?: boolean }) => (await api.post('/employees/bulk', arg)).data as { updated: number },
     ...optimistic<{ ids: number[]; business_units?: string[]; department?: string; active?: boolean }>(qc,
       [{ key: ['employees'], update: (old, { ids, ...change }) => patchRows(old, ids, (e) => ({ ...e, ...change })) }], (err) => toast.error(apiMsg(err, tx('people:bulkUpdateFailed')))),
-    onSuccess: (d) => { invalidate(); setSelected([]); setBulkBu(''); setBulkDept(''); toast.success(tx('people:updatedPlural', { plural: tx('people:countEmployees', { count: d.updated }) })) },
+    onSuccess: (d) => { invalidate(); setSelected([]); setBulkBu(''); setBulkDept(''); setBulkCountry(''); toast.success(tx('people:updatedPlural', { plural: tx('people:countEmployees', { count: d.updated }) })) },
   })
 
   const rowMenu = (e: Employee): ReactNode => (
@@ -242,21 +247,28 @@ function EmployeeDirectory() {
 
       {/* Bulk actions: floating bar while rows are selected */}
       {selected.length > 0 && canManage && (
-        <div className="fixed bottom-20 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-sheet-up flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur lg:bottom-4">
-          <span className="mr-1 text-sm font-semibold">{tx('common:countSelected', { count: selected.length })}</span>
-          <div className="flex items-center gap-1">
-            <Select className="h-8 max-w-[150px] text-xs" value={bulkBu} onChange={(e) => setBulkBu(e.target.value)} aria-label={tx('people:businessUnitToSet')}>
+        <div className="fixed bottom-20 left-1/2 z-[80] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-sheet-up flex-wrap items-center gap-2 rounded-xl border bg-white/95 px-3 py-2 shadow-xl backdrop-blur lg:bottom-4">
+          <span className="mr-1 text-sm font-semibold max-sm:basis-full">{tx('common:countSelected', { count: selected.length })}</span>
+          <div className="flex items-center gap-1 max-sm:basis-full">
+            <Select className="h-8 max-w-[150px] text-xs max-sm:max-w-none max-sm:flex-1" value={bulkBu} onChange={(e) => setBulkBu(e.target.value)} aria-label={tx('people:businessUnitToSet')}>
               <option value="">{tx('people:businessUnit')}</option>
               {businessUnits.map((b) => <option key={b.id} value={b.name}>{b.name}</option>)}
             </Select>
             <Button size="sm" variant="outline" disabled={!bulkBu || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, business_units: [bulkBu] })}>{tx('people:set')}</Button>
           </div>
-          <div className="flex items-center gap-1">
-            <Select className="h-8 max-w-[150px] text-xs" value={bulkDept} onChange={(e) => setBulkDept(e.target.value)} aria-label={tx('people:departmentToSet')}>
+          <div className="flex items-center gap-1 max-sm:basis-full">
+            <Select className="h-8 max-w-[150px] text-xs max-sm:max-w-none max-sm:flex-1" value={bulkDept} onChange={(e) => setBulkDept(e.target.value)} aria-label={tx('people:departmentToSet')}>
               <option value="">{tx('people:department2')}</option>
               {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
             </Select>
             <Button size="sm" variant="outline" disabled={!bulkDept || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, department: bulkDept })}>{tx('people:set')}</Button>
+          </div>
+          <div className="flex items-center gap-1 max-sm:basis-full">
+            <Select className="h-8 max-w-[150px] text-xs max-sm:max-w-none max-sm:flex-1" value={bulkCountry} onChange={(e) => setBulkCountry(e.target.value)} aria-label={tx('people:countryToSet')}>
+              <option value="">{tx('people:country2')}</option>
+              {bulkCountries.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+            <Button size="sm" variant="outline" disabled={!bulkCountry || bulkUpdate.isPending} loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, country: bulkCountry })}>{tx('people:set')}</Button>
           </div>
           <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: true })}>{tx('people:activate')}</Button>
           <Button size="sm" variant="outline" loading={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ ids: selected, active: false })}>{tx('people:deactivate')}</Button>

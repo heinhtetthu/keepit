@@ -50,6 +50,12 @@ async def test_bulk_department_and_csv_import(client):
     rows = (await client.get("/api/v1/employees", headers=h)).json()
     assert {e["name"]: e["department"] for e in rows} == {"Ko Ko": "Sales", "Ma Ma": "Sales"}
 
+    # The country too, and nothing else changes with it.
+    r = await client.post("/api/v1/employees/bulk", json={"ids": [a["id"], b["id"]], "country": " Myanmar "}, headers=h)
+    assert r.status_code == 200 and r.json()["updated"] == 2
+    rows = (await client.get("/api/v1/employees", headers=h)).json()
+    assert {(e["country"], e["department"]) for e in rows} == {("Myanmar", "Sales")}
+
     csv = b"Name,Business Unit,Department,Country\nZaw Zaw,HQ,Operations,Thailand\nKo Ko,HQ,,\n"
     files = {"file": ("people.csv", csv, "text/csv")}
     preview = (await client.post("/api/v1/employees/import-file?preview=true", files=files, headers=h)).json()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.34.0 - 2027-01-01
+
+### Added
+* **Country in the employees bulk edit:** tick several employees and set their country, next to business unit and department. Countries your employees already have come first in the list.
+
+### Changed
+* The bar for ticked employees uses the full width: one row on a computer, and one line for each choice on a phone.
+
 ## 3.33.1 - 2027-01-01
 
 ### Fixed

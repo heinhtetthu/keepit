@@ -1559,7 +1559,7 @@ export interface paths {
         put?: never;
         /**
          * Bulk Update Employees
-         * @description Bulk edit: set business units and/or active flag on many employees at once.
+         * @description Bulk edit: set business units, department, country and/or active flag on many employees at once.
          */
         post: operations["bulk_update_employees_api_v1_employees_bulk_post"];
         /**
@@ -6297,6 +6297,8 @@ export interface components {
             active?: boolean | null;
             /** Business Units */
             business_units?: string[] | null;
+            /** Country */
+            country?: string | null;
             /** Department */
             department?: string | null;
             /** Ids */

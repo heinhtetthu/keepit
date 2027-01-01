@@ -41,7 +41,7 @@ async def import_employees(data: EmployeeImportRequest, db: AsyncSession = Depen
 
 @router.post("/bulk", response_model=EmployeeBulkResponse)
 async def bulk_update_employees(data: EmployeeBulkUpdate, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(require_permission("employee.manage"))):
-    """Bulk edit: set business units and/or active flag on many employees at once."""
+    """Bulk edit: set business units, department, country and/or active flag on many employees at once."""
     return await employee_service.bulk_update_employees(db, data, user.id)
 
 

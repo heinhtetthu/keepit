@@ -199,6 +199,8 @@ async def bulk_update_employees(db: AsyncSession, data: EmployeeBulkUpdate, user
         updates["active"] = data.active
     if "department" in data.model_fields_set:
         updates["department"] = await _department_name(db, data.department)
+    if "country" in data.model_fields_set:
+        updates["country"] = _clean(data.country)
     for emp in rows:
         for k, v in updates.items():
             setattr(emp, k, v)
