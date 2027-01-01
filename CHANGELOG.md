@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.33.1 - 2027-01-01
+
+### Fixed
+- Settings > Lists: dragging a location or region could get stuck until the page was refreshed, when the browser did not report that the mouse was let go. The drag now always ends, and an unfinished one never blocks the next.
+
 ## 3.33.0 - 2027-01-01
 
 Drag locations and regions into place, and nothing covers the page buttons any more.

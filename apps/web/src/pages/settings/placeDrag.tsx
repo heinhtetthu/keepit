@@ -33,8 +33,10 @@ export function usePlaceDrag({ items, ids: together, isOpen, onDrop }: {
   }
 
   const start = (id: number, e: Press<HTMLButtonElement>) => {
-    if (e.button !== 0 || stop.current) return
-    const grip = e.currentTarget, from = { x: e.clientX, y: e.clientY }, ids = together(id), startDepth = depthOf(id) - 1
+    // Control-click on a Mac opens a menu, which would take the release with it.
+    if (e.button !== 0 || !e.isPrimary || e.ctrlKey) return
+    stop.current?.() // a drag that never got its end must not block the next one
+    const grip = e.currentTarget, pointer = e.pointerId, from = { x: e.clientX, y: e.clientY }, ids = together(id), startDepth = depthOf(id) - 1
     let box: HTMLElement | null = grip.parentElement
     while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement
     // Rows are found in their middle: the handle is at the edge, so going left leaves them.
@@ -60,6 +62,8 @@ export function usePlaceDrag({ items, ids: together, isOpen, onDrop }: {
       frame = requestAnimationFrame(scroll)
     }
     const move = (m: PointerEvent) => {
+      if (m.pointerId !== pointer) return
+      if (m.pointerType === 'mouse' && !(m.buttons & 1)) { finish(); return } // let go where the browser did not tell us
       at = { x: m.clientX, y: m.clientY }
       if (!moving) {
         if (Math.hypot(at.x - from.x, at.y - from.y) < 5) return
@@ -70,19 +74,31 @@ export function usePlaceDrag({ items, ids: together, isOpen, onDrop }: {
     }
     const end = () => {
       cancelAnimationFrame(frame)
-      grip.removeEventListener('pointermove', move)
-      grip.removeEventListener('pointerup', drop)
-      grip.removeEventListener('pointercancel', end)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', drop)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', end)
+      window.removeEventListener('contextmenu', noMenu, true)
+      grip.removeEventListener('lostpointercapture', hold)
       document.removeEventListener('keydown', escape, true)
       stop.current = null
       setDrag(null)
     }
-    const drop = () => { const to = moving ? spot : null; end(); if (to) now.current.onDrop(ids, to) }
+    const finish = () => { const to = moving ? spot : null; end(); if (to) now.current.onDrop(ids, to) }
+    const drop = (u: PointerEvent) => { if (u.pointerId === pointer) finish() }
+    const cancel = (c: PointerEvent) => { if (c.pointerId === pointer) end() }
+    const noMenu = (c: Event) => c.preventDefault()
+    // When the list is drawn again the row can move, and the browser lets go of its handle.
+    const hold = () => { try { if (grip.isConnected) grip.setPointerCapture(pointer) } catch { /* already released */ } }
     const escape = (k: globalThis.KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end() } }
-    grip.setPointerCapture(e.pointerId)
-    grip.addEventListener('pointermove', move)
-    grip.addEventListener('pointerup', drop)
-    grip.addEventListener('pointercancel', end)
+    hold()
+    // On the window, not the handle: the release must arrive even when the handle is gone.
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', drop)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', end)
+    window.addEventListener('contextmenu', noMenu, true)
+    grip.addEventListener('lostpointercapture', hold)
     document.addEventListener('keydown', escape, true)
     stop.current = end
   }
