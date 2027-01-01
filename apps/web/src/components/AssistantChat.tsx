@@ -8,7 +8,6 @@ import api from '@/lib/api'
 import { useAuthStore } from '../store/auth'
 import AssistantAnswer, { type AnswerTable } from './AssistantAnswer'
 import { shuffledQuestions } from '@/lib/assistant-suggestions'
-import { cn } from '@/lib/utils'
 
 type Message = { role: 'user' | 'assistant'; content: string; source?: 'guide' | 'records' | 'builtin' | 'ai'; notice?: string; table?: AnswerTable }
 
@@ -24,12 +23,12 @@ const STARTERS = [
 
 const TOGGLE = 'keepit:ask'
 
-/** Phones and tablets open the chat from the top bar, so no button floats over tables and pagers. */
+/** Opens the chat from the top bar at every width, so no button floats over tables and their page buttons. */
 export function AskButton() {
   const brand = useBrandName()
   return (
     <button data-ask-toggle onClick={() => window.dispatchEvent(new Event(TOGGLE))} aria-label={tx('activity:askBrand', { brand })} title={tx('activity:askBrand', { brand })}
-      className="press rounded-lg p-2 text-primary hover:bg-gray-100 lg:hidden"><Sparkles className="h-[18px] w-[18px]" /></button>
+      className="press flex items-center gap-2 rounded-lg p-2 text-sm font-medium text-primary hover:bg-gray-100 xl:px-3"><Sparkles className="h-[18px] w-[18px] shrink-0" /><span className="whitespace-nowrap max-xl:sr-only">{tx('activity:askBrand', { brand })}</span></button>
   )
 }
 
@@ -98,10 +97,10 @@ export default function AssistantChat() {
   const reset = () => { controller.current?.abort(); setMessages([]); setFollowUps([]); setError(''); setDraft(''); setBusy(false) }
 
   return (
-    <div ref={container} data-testid="assistant-widget" className="fixed bottom-24 right-4 z-40 flex flex-col items-end lg:bottom-5 lg:right-5">
+    <div ref={container} data-testid="assistant-widget" className="fixed bottom-24 right-4 z-40 lg:bottom-auto lg:right-5 lg:top-[4.5rem]">
       {open && (
         <section role="dialog" aria-label={tx('activity:askBrand', { brand })}
-          className="flex h-[min(38rem,calc(100dvh-11rem))] w-[calc(100vw-2rem)] max-w-[25rem] origin-bottom-right animate-scale-in flex-col overflow-hidden rounded-3xl border bg-white shadow-pop lg:mb-3 lg:h-[min(38rem,calc(100dvh-7rem))]">
+          className="flex h-[min(38rem,calc(100dvh-11rem))] w-[calc(100vw-2rem)] max-w-[25rem] origin-bottom-right animate-scale-in lg:origin-top-right flex-col overflow-hidden rounded-3xl border bg-white shadow-pop lg:h-[min(38rem,calc(100dvh-6rem))]">
           <header className="flex items-center gap-3 px-4 py-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground"><Sparkles className="h-[18px] w-[18px]" /></span>
             <div className="min-w-0 flex-1">
@@ -176,13 +175,6 @@ export default function AssistantChat() {
           </form>
         </section>
       )}
-
-      <button onClick={() => setOpen(!open)} aria-label={open ? tx('activity:closeAskBrand', { brand }) : tx('activity:askBrand', { brand })} title={open ? tx('common:close') : tx('activity:askBrand', { brand })} aria-expanded={open}
-        className={cn('press hidden h-11 w-11 lg:flex items-center justify-center rounded-2xl border transition-all duration-200',
-          open ? 'border-transparent bg-primary text-primary-foreground shadow-lift'
-            : 'border-primary/20 bg-primary/[0.06] text-primary opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:border-transparent hover:bg-primary hover:text-primary-foreground hover:shadow-lift')}>
-        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
-      </button>
     </div>
   )
 }

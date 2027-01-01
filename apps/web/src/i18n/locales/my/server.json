@@ -903,5 +903,6 @@
   "Choose the Telegram bot that sends the file": "ဖိုင်ကို ပို့ပေးမည့် Telegram Bot ကို ရွေးပါ",
   "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.": "Database မိတ္တူများအတွက် ရွေးထားသော Bot ကို ဖယ်ရှားထား သို့မဟုတ် ပိတ်ထားသည်။ ဆက်တင်များ > သင့်အချက်အလက်များ တွင် အခြား Bot ရွေးပါ။",
   "Bad Request: chat not found": "ဤ Bot တွင် Start မနှိပ်ရသေးပါ",
-  "Forbidden: bot can't initiate conversation with a user": "ဤ Bot တွင် Start မနှိပ်ရသေးပါ"
+  "Forbidden: bot can't initiate conversation with a user": "ဤ Bot တွင် Start မနှိပ်ရသေးပါ",
+  "The list has changed. Reload and try again.": "စာရင်း ပြောင်းသွားပါပြီ။ စာမျက်နှာကို ပြန်ဖွင့်ပြီး ထပ်ကြိုးစားပါ။"
 }

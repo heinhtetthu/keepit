@@ -3190,6 +3190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reference/{kind}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplicate Item
+         * @description Copy a location or region, with everything inside it, right below itself. Assets and employees stay where they are.
+         */
+        post: operations["duplicate_item_api_v1_reference__kind__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reference/{kind}/move": {
         parameters: {
             query?: never;
@@ -3202,6 +3222,7 @@ export interface paths {
         /**
          * Move Items
          * @description Put locations or regions, with everything inside them, inside another one. What uses them follows.
+         *     With `before_id` they also go to that position, so the same call changes the order inside one place.
          */
         post: operations["move_items_api_v1_reference__kind__move_post"];
         delete?: never;
@@ -6227,6 +6248,11 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** DuplicateIn */
+        DuplicateIn: {
+            /** Id */
+            id: number;
+        };
         /** EmailSettingsIn */
         EmailSettingsIn: {
             /**
@@ -6924,6 +6950,11 @@ export interface components {
         };
         /** MoveIn */
         MoveIn: {
+            /**
+             * Before Id
+             * @description Put them right before this value of that place; null: at its end. Left out: keep the order of what is there already.
+             */
+            before_id?: number | null;
             /** Ids */
             ids: number[];
             /**
@@ -15368,6 +15399,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_item_api_v1_reference__kind__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

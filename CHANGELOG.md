@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.33.0 - 2027-01-01
+
+Drag locations and regions into place, and nothing covers the page buttons any more.
+
+### Added
+* **Drag locations and regions** in Settings > Lists by the handle on the left: drop one on another to put it inside, between two to change the order, or drag it left to take it out. Ticked ones move together. It works with a finger and with the arrow keys too. Assets and employees follow, as with Move to.
+* **Duplicate** in the menu of a location or region copies it with everything inside it and lets you type the new name. Assets and employees stay where they are. **Move out of** takes one out of the place it is in.
+* API: `POST /reference/{kind}/duplicate`, and `before_id` in `POST /reference/{kind}/move` for the position.
+
+### Changed
+* Settings > Lists: the list is chosen from a dropdown at the top, and the list itself uses the whole width.
+* **Ask Keepit** opens from the top bar on computers too, as it did on phones. The floating button in the corner covered the next-page button of tables.
+* On an employee's page, "Bought for" is now "Total purchase cost", of the assets the person holds now.
+
 ## 3.32.0 - 2027-01-01
 
 Choose which Telegram bot sends the database copies.

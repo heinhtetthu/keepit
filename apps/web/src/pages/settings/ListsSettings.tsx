@@ -1,10 +1,7 @@
 import { tx } from '@/i18n'
-import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Boxes, Factory, Globe2, MapPin, PackageX, Store, type LucideIcon } from 'lucide-react'
-import { useReference } from '@workspace/core'
-import { useActiveTabInView } from '@/components/data-table/Toolbar'
-import { cn } from '@/lib/utils'
+import Combobox from '@/components/ui/combobox'
 import ManagedList from './ManagedList'
 
 export interface ListInfo {
@@ -36,30 +33,16 @@ export const LISTS: ListInfo[] = [
     description: tx('settings:whatCanHappenToAnAsset') },
 ]
 
-/** Settings > Lists: pick a list on the left (on top on small screens), work on it on the right. */
+/** Settings > Lists: pick a list at the top, work on it below over the whole width. */
 export default function ListsSettings() {
   const [params, setParams] = useSearchParams()
   const list = LISTS.find((l) => l.kind === params.get('list')) ?? LISTS[0]
-  const { data } = useReference()
-  const counts = useMemo(() => Object.fromEntries(LISTS.map((l) => [l.kind, data?.[l.kind as keyof typeof data]?.length])), [data])
-  const row = useActiveTabInView(list.kind)
+  const options = LISTS.map((l) => ({ value: l.kind, label: l.title, leading: <l.icon className="h-4 w-4 shrink-0 text-primary" /> }))
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
-      <div ref={row} role="tablist" aria-label={tx('settings:lists')} className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-xl:-mx-1 max-xl:px-1 xl:sticky xl:top-2 xl:flex-col xl:gap-0.5 xl:rounded-xl xl:border xl:bg-white xl:p-1.5 xl:shadow-soft">
-        {LISTS.map((l) => {
-          const on = l.kind === list.kind
-          return (
-            <button key={l.kind} type="button" role="tab" aria-selected={on} data-active={on || undefined}
-              onClick={() => setParams((p) => { p.set('list', l.kind); return p }, { replace: true })}
-              className={cn('press flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm xl:whitespace-normal max-xl:border max-xl:bg-white',
-                on ? 'bg-primary-soft font-medium text-primary max-xl:border-primary/30 max-xl:bg-primary-soft' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900')}>
-              <l.icon className="h-4 w-4 shrink-0" /><span className="flex-1">{l.title}</span>
-              <span className={cn('text-xs tabular-nums', on ? 'text-primary' : 'text-gray-400')}>{counts[l.kind] ?? ''}</span>
-            </button>
-          )
-        })}
+    <ManagedList key={list.kind} list={list} picker={
+      <div role="group" aria-label={tx('settings:chooseAList')} className="w-full shrink-0 sm:w-72">
+        <Combobox hideSearch className="font-medium" options={options} value={list.kind} onChange={(kind) => kind && setParams((p) => { p.set('list', kind); return p }, { replace: true })} />
       </div>
-      <ManagedList key={list.kind} list={list} />
-    </div>
+    } />
   )
 }

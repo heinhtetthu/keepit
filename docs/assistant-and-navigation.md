@@ -2,7 +2,7 @@
 
 ## The assistant ("Ask Keepit")
 
-The **Ask Keepit** button sits in the bottom-right corner on a computer, and in the top bar on phones and tablets so it never covers a list. It opens a small chat:
+The **Ask Keepit** button sits in the top bar on every screen, so it never covers a list or its page buttons. It opens a small chat:
 
 * **Starter questions** are picked to match what you're allowed to see, for example *Overdue borrows*, *Warranties ending*, *Asset count* and *Renewals due*.
 * **Languages:** questions in Burmese are understood, with or without AI, and answered in Burmese; otherwise answers follow the language on the reader's screen. See [translation.md](translation.md#what-the-server-writes-itself).
@@ -34,4 +34,5 @@ Code: `apps/web/src/components/AssistantChat.tsx`, `apps/api/app/api/v1/help.py`
 * **Inbox** holds mentions of you and your teams, and tasks. See [collaboration.md](collaboration.md).
 * **Phones and tablets** have no sidebar: a bottom tab bar (Home, Assets, Create, Records, More) where More opens every page in a sheet from the bottom. The platform console has the same bar (Workspaces, Payments, Plans, More). On phones, notifications, recently viewed, the account menu, sort and column menus and row menus open as bottom sheets too; swipe down, tap outside or press Escape to close.
 * **Guide:** a two-pane topic reader with search and ← → keys.
+* **Lists** (Settings → Lists): choose a list from the dropdown at the top. Locations and regions can be dragged by their handle (onto another one: inside it; between two: the order; to the left: out of it), with a mouse, a finger or the arrow keys, and duplicated with everything inside. Assets and employees follow a moved place. Code: `pages/settings/ManagedList.tsx`, `placeDrag.tsx`, and the rules in `packages/core/src/places.ts`.
 * **Settings:** a grouped hub (Your account, Workspace, People, Assets) with a searchable overview.

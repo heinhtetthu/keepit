@@ -130,7 +130,7 @@
   "holdsNoAssets": "Holds no assets",
   "countTypes_one": "{{count}} type",
   "countTypes_other": "{{count}} types",
-  "boughtFor": "Bought for",
+  "totalPurchaseCost": "Total purchase cost",
   "warrantyEnding": "Warranty ending",
   "inTheNext60Days": "in the next 60 days",
   "alsoBorrowed": "Also borrowed",
@@ -282,5 +282,6 @@
   "over5Years": "5+ yrs",
   "assignAssetS": "Assign asset(s)",
   "transferAssetS": "Transfer asset(s)",
-  "unassignAssetS": "Unassign asset(s)"
+  "unassignAssetS": "Unassign asset(s)",
+  "ofTheAssetsHeldNow": "of the assets held now"
 }

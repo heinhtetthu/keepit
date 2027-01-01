@@ -1,9 +1,9 @@
 import { tx, said } from '@/i18n'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, CornerDownRight, FolderInput, Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react'
-import { errorMessage, keys, useApi, useInvalidateAssets, type ReferenceItem } from '@workspace/core'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, CornerDownRight, CornerLeftUp, FolderInput, Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react'
+import { errorMessage, keys, movePlaces, moveUsage, useApi, useInvalidateAssets, type ReferenceItem, type Spot } from '@workspace/core'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Combobox from '@/components/ui/combobox'
@@ -15,6 +15,7 @@ import { useConfirm } from '@/components/assets/shared'
 import { VENDOR_ROLES } from '@/lib/vendors'
 import { cn } from '@/lib/utils'
 import type { ListInfo } from './ListsSettings'
+import { step, usePlaceDrag } from './placeDrag'
 
 const TOP = '__top__'
 const usageText = (u: Record<string, number>) => Object.entries(u).filter(([, n]) => n)
@@ -22,10 +23,10 @@ const usageText = (u: Record<string, number>) => Object.entries(u).filter(([, n]
 
 /**
  * One list, on its own: add (or paste several), search, rename, delete, and for locations and
- * regions put values inside each other. Renaming or moving a place changes the assets and
+ * regions put values inside each other by dragging, and duplicate them. Renaming or moving a place changes the assets and
  * employees that use it; the server refuses to delete values in use and says where.
  */
-export default function ManagedList({ list }: { list: ListInfo }) {
+export default function ManagedList({ list, picker }: { list: ListInfo; picker: ReactNode }) {
   const { kind, noun, nouns, layers } = list
   const core = useApi()
   const qc = useQueryClient()
@@ -120,11 +121,50 @@ export default function ManagedList({ list }: { list: ListInfo }) {
     if (to.trim() && to.trim() !== i.name) void run(core.reference.update(kind, i.id, to.trim(), i.meta), tx('settings:renamed'))
   }
 
+  // ---- dragging: the list and the numbers change at once, the server follows (one move after the other)
+  type Move = { ids: number[]; spot: Spot }
+  const moves = useMutation({
+    mutationKey: ['reference-move', kind], scope: { id: `reference-move-${kind}` },
+    mutationFn: ({ ids, spot }: Move) => core.reference.move(kind, ids, spot.parent, spot.before),
+    onMutate: async ({ ids, spot }) => {
+      await Promise.all([qc.cancelQueries({ queryKey: keys.reference }), qc.cancelQueries({ queryKey: ['reference-usage', kind] })])
+      const lists = qc.getQueryData<Record<string, ReferenceItem[]>>(keys.reference)
+      if (!lists) return
+      const after = movePlaces(lists[kind], ids, spot)
+      qc.setQueryData(keys.reference, { ...lists, [kind]: after })
+      qc.setQueryData<Record<string, Record<string, number>>>(['reference-usage', kind], (u) => u && moveUsage(u, lists[kind], after))
+      if (spot.parent !== null) setOpen(spot.parent, true)
+    },
+    onSuccess: ({ moved }, { ids, spot }) => {
+      if (!moved) return  // only the order changed, which the list shows
+      const what = ids.length === 1 ? items.find((i) => i.id === ids[0])?.name ?? '' : tx('common:countSelected', { count: ids.length })
+      const into = items.find((i) => i.id === spot.parent)
+      toast.success(into ? tx('settings:whatIsNowInsidePlace', { what, place: into.path }) : tx('settings:whatIsNowAtTheTop', { what }))
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => { if (qc.isMutating({ mutationKey: ['reference-move', kind] }) === 1) void refresh() },
+  })
+  const place = (ids: number[], spot: Spot) => {
+    const after = movePlaces(items, ids, spot)
+    if (after.some((i, n) => i.id !== items[n].id || i.parent_id !== items[n].parent_id)) moves.mutate({ ids, spot })
+  }
+  const canDrag = !!layers && !needle && items.length > 1
+  const drag = usePlaceDrag({
+    items, isOpen, onDrop: place,
+    // What is inside a ticked place goes along with it.
+    ids: (id) => (picked.has(id) ? selected.filter((i) => !tree.above(i).some((a) => picked.has(a))).map((i) => i.id) : [id]),
+  })
+  const lifted = (i: ReferenceItem) => !!drag.moving && [i.id, ...tree.above(i)].some((id) => drag.moving!.includes(id))
+  const moveOut = (i: ReferenceItem) => { const spot = step(items, i, 'out'); if (spot) place([i.id], spot) }
+  const duplicate = (i: ReferenceItem) => void core.reference.duplicate(kind, i.id)
+    .then(async (made) => { toast.success(tx('settings:pathAdded', { path: made.path })); await refresh(); setRenaming(made.id) })
+    .catch((e) => toast.error(errorMessage(e)))
+
   return (
     <section className="min-w-0 rounded-xl border bg-white shadow-soft">
-      <header className="flex items-start gap-3 px-4 pb-3 pt-4 sm:px-5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><list.icon className="h-4 w-4" /></span>
-        <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-gray-900">{list.title}</h2><p className="mt-0.5 text-xs leading-relaxed text-gray-500">{list.description}</p></div>
+      <header className="flex flex-col gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:flex-row sm:items-center sm:px-5">
+        {picker}
+        <p className="min-w-0 flex-1 text-xs leading-relaxed text-gray-500">{list.description}</p>
       </header>
 
       <div className="space-y-3 border-b px-4 pb-4 sm:px-5">
@@ -132,7 +172,7 @@ export default function ManagedList({ list }: { list: ListInfo }) {
           <Input placeholder={tx('settings:addANounEGExample', { noun, example: list.example })} value={name} onChange={(e) => setName(e.target.value)} onPaste={pasted} aria-label={tx('settings:addANoun', { noun })} />
           <Button type="submit" disabled={!name.trim()}><Plus className="h-4 w-4 sm:mr-1" /><span className="max-sm:sr-only">{tx('common:add')}</span></Button>
         </form>
-        <p className="text-xs text-gray-500">{layers ? tx('settings:useToAddLayersInOne', { noun }) : tx('settings:toAddManyPasteAList', { noun })}</p>
+        <p className="text-xs text-gray-500">{layers ? tx('settings:useToAddLayersInOne', { noun }) : tx('settings:toAddManyPasteAList', { noun })}{canDrag && ` ${tx('settings:dragByTheHandleToMove', { noun })}`}</p>
       </div>
 
       {items.length > 0 && (
@@ -160,7 +200,9 @@ export default function ManagedList({ list }: { list: ListInfo }) {
           const uses = usageText(total(i))
           return (
             <li key={i.id}>
-              <div className={cn('group flex min-h-[48px] items-center gap-2 px-4 py-1.5 sm:px-5', picked.has(i.id) ? 'bg-primary-soft/60' : 'hover:bg-gray-50')}>
+              <div data-place={i.id} className={cn('group relative flex min-h-[48px] items-center gap-2 px-4 py-1.5 sm:px-5', picked.has(i.id) ? 'bg-primary-soft/60' : !drag.moving && 'hover:bg-gray-50', lifted(i) && 'opacity-40')}>
+                {drag.mark(i.id)}
+                {canDrag && drag.handle(i)}
                 <input type="checkbox" className="h-4 w-4 shrink-0 accent-primary" checked={picked.has(i.id)} onChange={() => toggle(i.id)} aria-label={tx('settings:selectPath', { path: i.path })} />
                 {hasLayers && (
                   <span className="flex shrink-0 items-center" style={{ paddingLeft: `${depth * 1.25}rem` }}>
@@ -189,8 +231,10 @@ export default function ManagedList({ list }: { list: ListInfo }) {
                 <RowMenu label={tx('common:actionsForName', { name: i.name })} items={[
                   { label: tx('settings:addInside'), icon: <CornerDownRight />, onSelect: () => { setAddingIn(i.id); setOpen(i.id, true) }, hidden: !layers },
                   { label: tx('settings:rename'), icon: <Pencil />, onSelect: () => setRenaming(i.id) },
+                  { label: tx('settings:duplicate'), icon: <Copy />, onSelect: () => duplicate(i), hidden: !layers },
                   { label: tx('settings:whatTheyDo'), icon: <Tag />, onSelect: () => setTagging(i.id), hidden: kind !== 'vendor' },
                   { label: tx('settings:moveTo'), icon: <FolderInput />, onSelect: () => setMoving([i]), hidden: !layers },
+                  { label: tx('settings:moveOutOfName', { name: items.find((p) => p.id === i.parent_id)?.name ?? '' }), icon: <CornerLeftUp />, onSelect: () => moveOut(i), hidden: !layers || i.parent_id === null },
                   { label: tx('common:delete'), icon: <Trash2 />, danger: true, divider: true, onSelect: () => askRemove([i]) },
                 ]} />
               </div>
@@ -216,6 +260,7 @@ export default function ManagedList({ list }: { list: ListInfo }) {
         </div>, document.body)}
       {moving && <MoveDialog moving={moving} items={items} inside={(id) => tree.inside(id)} noun={noun} nouns={nouns} onClose={() => setMoving(null)}
         onMove={(to) => { setMoving(null); if (to) setOpen(to, true); void run(core.reference.move(kind, moving.map((i) => i.id), to).then(() => setPicked(new Set())), tx('settings:moved')) }} />}
+      {drag.ghost}
       {dialog}
     </section>
   )

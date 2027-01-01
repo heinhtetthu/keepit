@@ -21,7 +21,7 @@ export function HeldAssets({ assets, history, borrows, onUnassign }: {
     <div className="animate-page-in space-y-4">
       <Summary items={[
         { label: tx('common:holdsNow'), value: assets.length, hint: tx('assets:countTypes', { count: new Set(assets.map((a) => a.asset_type)).size }) },
-        { label: tx('assets:boughtFor'), value: <span className="text-base">{totals(assets.map((a) => ({ cost: a.purchase_cost, currency: a.currency })))}</span> },
+        { label: tx('assets:totalPurchaseCost'), value: <span className="text-base">{totals(assets.map((a) => ({ cost: a.purchase_cost, currency: a.currency })))}</span>, hint: tx('assets:ofTheAssetsHeldNow') },
         { label: tx('assets:warrantyEnding'), value: ending, hint: tx('assets:inTheNext60Days') },
         { label: tx('assets:alsoBorrowed'), value: out, hint: out ? tx('assets:seeBorrows') : undefined },
       ]} />

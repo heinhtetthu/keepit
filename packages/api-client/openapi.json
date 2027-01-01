@@ -4613,6 +4613,19 @@
     "title": "DocumentUpdate",
     "type": "object"
    },
+   "DuplicateIn": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "DuplicateIn",
+    "type": "object"
+   },
    "EmailSettingsIn": {
     "properties": {
      "api_key": {
@@ -6744,6 +6757,18 @@
    },
    "MoveIn": {
     "properties": {
+     "before_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Put them right before this value of that place; null: at its end. Left out: keep the order of what is there already.",
+      "title": "Before Id"
+     },
      "ids": {
       "items": {
        "type": "integer"
@@ -12659,7 +12684,7 @@
  "info": {
   "description": "Generic Record Management & Renewal Platform API",
   "title": "Keepit",
-  "version": "3.32.0"
+  "version": "3.33.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -23957,9 +23982,65 @@
     ]
    }
   },
+  "/api/v1/reference/{kind}/duplicate": {
+   "post": {
+    "description": "Copy a location or region, with everything inside it, right below itself. Assets and employees stay where they are.",
+    "operationId": "duplicate_item_api_v1_reference__kind__duplicate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DuplicateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Duplicate Item",
+    "tags": [
+     "reference"
+    ]
+   }
+  },
   "/api/v1/reference/{kind}/move": {
    "post": {
-    "description": "Put locations or regions, with everything inside them, inside another one. What uses them follows.",
+    "description": "Put locations or regions, with everything inside them, inside another one. What uses them follows.\nWith `before_id` they also go to that position, so the same call changes the order inside one place.",
     "operationId": "move_items_api_v1_reference__kind__move_post",
     "parameters": [
      {

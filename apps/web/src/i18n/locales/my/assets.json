@@ -129,7 +129,7 @@
   "assetsAssignedToThisPersonShow": "ဤသူအား ထုတ်ပေးထားသော Asset များကို ဤနေရာတွင် ပြသပါသည်။",
   "holdsNoAssets": "ကိုင်ဆောင်ထားသော Asset မရှိပါ",
   "countTypes_other": "အမျိုးအစား {{count}} မျိုး",
-  "boughtFor": "စုစုပေါင်း ဝယ်ဈေး",
+  "totalPurchaseCost": "စုစုပေါင်း ဝယ်ဈေး",
   "warrantyEnding": "Warranty ကုန်တော့မည်",
   "inTheNext60Days": "လာမည့် ရက် 60 အတွင်း",
   "alsoBorrowed": "ငှားယူထားသည်",
@@ -280,5 +280,6 @@
   "over5Years": "5 နှစ်အထက်",
   "assignAssetS": "Asset ထုတ်ပေးရန်",
   "transferAssetS": "Asset လွှဲပြောင်းရန်",
-  "unassignAssetS": "Asset ပြန်သိမ်းရန်"
+  "unassignAssetS": "Asset ပြန်သိမ်းရန်",
+  "ofTheAssetsHeldNow": "ယခု ကိုင်ဆောင်ထားသော Asset များ"
 }

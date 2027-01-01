@@ -88,6 +88,53 @@ async def test_a_location_filter_finds_what_is_inside_and_renames_follow(client)
     assert not [p for p in await _paths(client, h, "location") if p.startswith("HQ (Yangon)")]
 
 
+async def test_places_are_dragged_to_a_position(client):
+    h = await _login(client)
+    await _ok(client, h, "POST", "/reference/location/bulk", json={"names": ["DragA > One", "DragA > Two", "DragA > Three", "DragB", "DragC"]})
+    items = {i["path"]: i["id"] for i in (await _ok(client, h, "GET", "/reference"))["location"]}
+    await _asset(client, h, "DRAG-1", location="DragA > Two")
+
+    async def move(ids, parent, status=(200,), **kw):
+        return await _ok(client, h, "POST", "/reference/location/move", status=status, json={"ids": [items[i] for i in ids], "parent_id": parent and items[parent], **kw})
+
+    async def order():
+        return [p for p in await _paths(client, h, "location") if p.startswith("Drag") or p == "Two"]
+
+    assert (await move(["DragA > Three"], "DragA", before_id=items["DragA > One"]))["moved"] == 0
+    assert await order() == ["DragA", "DragA > Three", "DragA > One", "DragA > Two", "DragB", "DragC"]
+    await move(["DragA > Two"], None, before_id=items["DragB"])  # out of it, right below
+    assert await order() == ["DragA", "DragA > Three", "DragA > One", "Two", "DragB", "DragC"]
+    assert await _found(client, h, location="Two") == {"DRAG-1"}
+    await move(["DragA"], None, before_id=None)
+    assert await order() == ["Two", "DragB", "DragC", "DragA", "DragA > Three", "DragA > One"]
+    await move(["DragC", "DragA > Three"], "DragB", before_id=None)  # several at once, in the order of the list
+    assert await order() == ["Two", "DragB", "DragB > DragC", "DragB > Three", "DragA", "DragA > One"]
+    await move(["DragA"], "DragB", status=(400,), before_id=items["Two"] if "Two" in items else items["DragA > Two"])  # not in DragB
+    await move(["DragA"], None, status=(400,), before_id=items["DragA"])
+
+
+async def test_a_place_is_duplicated_with_what_is_inside(client):
+    h = await _login(client)
+    await _ok(client, h, "POST", "/reference/location/bulk", json={"names": ["Dup > Cabinet > Drawer 1", "Dup > Cabinet > Drawer 3", "Dup > Shelf"]})
+    items = {i["path"]: i["id"] for i in (await _ok(client, h, "GET", "/reference"))["location"]}
+    await _asset(client, h, "DUP-1", location="Dup > Cabinet > Drawer 1")
+
+    async def copy(path, status=(201,)):
+        return await _ok(client, h, "POST", "/reference/location/duplicate", status=status, json={"id": items[path]})
+
+    assert (await copy("Dup > Cabinet > Drawer 1"))["name"] == "Drawer 2"
+    assert (await copy("Dup > Cabinet > Drawer 1"))["name"] == "Drawer 4"
+    assert (await copy("Dup > Cabinet"))["path"] == "Dup > Cabinet 2"
+    inside = [f"Drawer {n}" for n in (1, 4, 2, 3)]
+    assert [p for p in await _paths(client, h, "location") if p.startswith("Dup")] == [
+        "Dup", "Dup > Cabinet", *[f"Dup > Cabinet > {d}" for d in inside], "Dup > Cabinet 2", *[f"Dup > Cabinet 2 > {d}" for d in inside], "Dup > Shelf"]
+    assert await _found(client, h, location="Dup > Cabinet 2") == set()  # the assets stay where they are
+    assert await _found(client, h, location="Dup > Cabinet") == {"DUP-1"}
+    await _ok(client, h, "POST", "/reference/location/duplicate", status=(404,), json={"id": 999999})
+    brand = await _ok(client, h, "POST", "/reference/brand", json={"name": "Dup brand"})
+    await _ok(client, h, "POST", "/reference/brand/duplicate", status=(400,), json={"id": brand["id"]})
+
+
 async def test_employee_regions_follow_their_list(client):
     h = await _login(client)
     await _ok(client, h, "POST", "/reference/region/bulk", json={"names": ["India > Kolkata", "India > Delhi", "Myanmar"]})

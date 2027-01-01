@@ -72,7 +72,9 @@ export function createApi(t: Transport) {
       update: (kind: string, id: number, name: string, meta?: Record<string, unknown>) => put<T.ReferenceItem>(`/reference/${kind}/${id}`, { name, meta }),
       remove: (kind: string, id: number) => del(`/reference/${kind}/${id}`),
       bulkAdd: (kind: string, names: string[], parent_id?: number | null) => post<{ added: number }>(`/reference/${kind}/bulk`, { names, parent_id }),
-      move: (kind: string, ids: number[], parent_id: number | null) => post<{ moved: number }>(`/reference/${kind}/move`, { ids, parent_id }),
+      /** `before_id`: the value to put them in front of, null for the end; left out, the order there stays as it is. */
+      move: (kind: string, ids: number[], parent_id: number | null, before_id?: number | null) => post<{ moved: number }>(`/reference/${kind}/move`, { ids, parent_id, before_id }),
+      duplicate: (kind: string, id: number) => post<T.ReferenceItem>(`/reference/${kind}/duplicate`, { id }),
       /** How often each value is used, by lower-case path: {"head office": {assets: 3}}. */
       usage: (kind: string) => get<Record<string, Record<string, number>>>(`/reference/${kind}/usage`),
       removeMany: (kind: string, ids: number[]) => post<void>(`/reference/${kind}/bulk-delete`, { ids }),

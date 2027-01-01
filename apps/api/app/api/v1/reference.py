@@ -38,6 +38,11 @@ class BulkIn(BaseModel):
 class MoveIn(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=2000)
     parent_id: int | None = Field(default=None, description="None: to the top level")
+    before_id: int | None = Field(default=None, description="Put them right before this value of that place; null: at its end. Left out: keep the order of what is there already.")
+
+
+class DuplicateIn(BaseModel):
+    id: int
 
 
 class IdsIn(BaseModel):
@@ -127,6 +132,26 @@ class _Tree:
 
     def named(self, parent_id: int | None, name: str) -> ReferenceItem | None:
         return next((i for i in self.children.get(parent_id, []) if i.name.lower() == name.lower()), None)
+
+    def free_name(self, parent_id: int | None, name: str) -> str:
+        """The next free name beside it: "Drawer 1" gives "Drawer 2", "IT Cabinet" gives "IT Cabinet 2"."""
+        numbered = re.fullmatch(r"(.*\D)(\d{1,6})", name)
+        stem, n = (numbered[1], int(numbered[2])) if numbered else (f"{name} ", 1)
+        taken = {i.name.lower() for i in self.children.get(parent_id, [])}
+        while True:
+            n += 1
+            new = f"{stem[:200 - len(str(n))]}{n}"
+            if new.lower() not in taken:
+                return new
+
+    def place(self, items: list[ReferenceItem], parent_id: int | None, before_id: int | None) -> None:
+        """Put these values of one place, in this order, before another one there (None: at the end)."""
+        rest = [i for i in self.children.get(parent_id, []) if i not in items]
+        at = next((n for n, i in enumerate(rest) if i.id == before_id), len(rest))
+        self.children[parent_id] = [*rest[:at], *items, *rest[at:]]
+        for n, i in enumerate(self.children[parent_id]):
+            if i.sort_order != n:
+                i.sort_order = n
 
     def split(self, name: str) -> list[str]:
         """"Head Office > IT Cabinet" is two layers."""
@@ -304,7 +329,8 @@ async def add_many(kind: str, data: BulkIn, db: AsyncSession = DB, user=Depends(
 
 @router.post("/{kind}/move")
 async def move_items(kind: str, data: MoveIn, db: AsyncSession = DB, user=Depends(require_permission("reference.manage"))):
-    """Put locations or regions, with everything inside them, inside another one. What uses them follows."""
+    """Put locations or regions, with everything inside them, inside another one. What uses them follows.
+    With `before_id` they also go to that position, so the same call changes the order inside one place."""
     if _kind(kind) not in LAYERED_KINDS:
         raise ValidationException("This list has no layers")
     tree = await _Tree.load(db, kind)
@@ -318,10 +344,16 @@ async def move_items(kind: str, data: MoveIn, db: AsyncSession = DB, user=Depend
         raise NotFoundException("Nothing to move")
     if above & {i.id for i in chosen}:
         raise ValidationException("A place can't be moved inside itself")
+    ordering = "before_id" in data.model_fields_set
+    if data.before_id is not None and (data.before_id not in tree.items or tree.items[data.before_id].parent_id != data.parent_id):
+        raise ValidationException("The list has changed. Reload and try again.")
     inside = {x.id for i in chosen for x in tree.walk(i.id)}
+    chosen = [i for i in chosen if i.id not in inside]  # the rest goes along with the one it is inside
+    if ordering and data.before_id in {i.id for i in chosen}:
+        raise ValidationException("The list has changed. Reload and try again.")
     moved = []
     for item in chosen:
-        if item.id in inside or item.parent_id == data.parent_id:  # goes along with the one it is inside
+        if item.parent_id == data.parent_id:
             continue
         if tree.named(data.parent_id, item.name):
             raise ConflictException(f"'{item.name}' already exists there")
@@ -334,9 +366,44 @@ async def move_items(kind: str, data: MoveIn, db: AsyncSession = DB, user=Depend
             tree.check(x)
         await _follow(db, kind, old, tree.path(item))
         moved.append(item.name)
+    if ordering:
+        tree.place(chosen, data.parent_id, data.before_id)
     if moved:
         await log_audit(db, "reference.update", "settings", None, f"{kind}: {', '.join(moved)[:400]} moved to {tree.path(target) if target else 'the top level'}", user_id=user.id)
+    elif ordering:
+        await log_audit(db, "reference.update", "settings", None, f"{kind}: order changed in {tree.path(target) if target else 'the top level'}", user_id=user.id)
     return {"moved": len(moved)}
+
+
+@router.post("/{kind}/duplicate", status_code=201)
+async def duplicate_item(kind: str, data: DuplicateIn, db: AsyncSession = DB, user=Depends(require_permission("reference.manage"))):
+    """Copy a location or region, with everything inside it, right below itself. Assets and employees stay where they are."""
+    if _kind(kind) not in LAYERED_KINDS:
+        raise ValidationException("This list has no layers")
+    tree = await _Tree.load(db, kind)
+    source = tree.items.get(data.id)
+    if source is None:
+        raise NotFoundException("Item not found")
+    beside = tree.children[source.parent_id]
+    after = next((i.id for i in beside[beside.index(source) + 1:]), None)
+    copy = ReferenceItem(kind=kind, name=tree.free_name(source.parent_id, source.name), parent_id=source.parent_id, meta=dict(source.meta or {}), sort_order=0)
+    made, layer = [copy], [(source, copy)]
+    while layer:  # one layer at a time: the next one needs the numbers of this one
+        db.add_all([new for _, new in layer])
+        await db.flush()
+        layer = [(kid, ReferenceItem(kind=kind, name=kid.name, parent_id=new.id, meta=dict(kid.meta or {}), sort_order=kid.sort_order))
+                 for old, new in layer for kid in tree.children.get(old.id, [])]
+        made += [new for _, new in layer]
+    for new in made:
+        tree.items[new.id] = new
+        if new is not copy:
+            tree.children.setdefault(new.parent_id, []).append(new)
+    for new in made:
+        tree.check(new)
+    tree.place([copy], source.parent_id, after)
+    path = tree.path(copy)
+    await log_audit(db, "reference.create", "settings", copy.id, f"{kind}: {path} copied from {tree.path(source)}"[:500], user_id=user.id)
+    return _out(copy, path)
 
 
 @router.put("/{kind}/{item_id}")

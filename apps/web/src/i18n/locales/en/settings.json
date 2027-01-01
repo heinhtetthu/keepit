@@ -530,5 +530,14 @@
   "chooseABot": "Choose a bot",
   "botThatSendsItHint": "Any bot of this workspace, also one you use only for these files. <a>Add another bot</a>. Each person below must open it in Telegram and press Start once.",
   "botIsGone": "The bot chosen before was removed or switched off, so nothing is sent. Choose another and save.",
-  "noBotYet": "This workspace has no working Telegram bot yet. <a>Add a bot</a> first."
+  "noBotYet": "This workspace has no working Telegram bot yet. <a>Add a bot</a> first.",
+  "chooseAList": "Choose a list",
+  "dragName": "Move {{name}}",
+  "dragOrUseTheArrowKeys": "Drag to move, or use the arrow keys",
+  "insidePlace": "Inside {{name}}",
+  "whatIsNowInsidePlace": "{{what}} is now inside {{place}}",
+  "whatIsNowAtTheTop": "{{what}} is now at the top level",
+  "dragByTheHandleToMove": "Drag a {{noun}} by its handle to change the order, drop it on another to put it inside, or drag it left to take it out.",
+  "duplicate": "Duplicate",
+  "moveOutOfName": "Move out of {{name}}"
 }

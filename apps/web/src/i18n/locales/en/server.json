@@ -903,5 +903,6 @@
   "Choose the Telegram bot that sends the file": "Choose the Telegram bot that sends the file",
   "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.": "The bot chosen for database copies was removed or switched off. Choose another in Settings > Your data.",
   "Bad Request: chat not found": "Bad Request: chat not found",
-  "Forbidden: bot can't initiate conversation with a user": "Forbidden: bot can't initiate conversation with a user"
+  "Forbidden: bot can't initiate conversation with a user": "Forbidden: bot can't initiate conversation with a user",
+  "The list has changed. Reload and try again.": "The list has changed. Reload and try again."
 }
