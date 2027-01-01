@@ -282,7 +282,7 @@ async def test_light_dark_belongs_to_the_person_and_starts_light(client, mail):
     assert (await client.get("/api/v1/auth/me", headers=_h(r))).json()["theme"] == "dark"
 
 
-async def test_language_belongs_to_the_person_and_starts_in_english(client, mail):
+async def test_email_language_belongs_to_the_person_and_starts_in_english(client, mail):
     owner, _ = await _customer(client, mail, "owner@langco.example.com")
     assert (await client.get("/api/v1/auth/me", headers=owner)).json()["language"] == "en"
     r = await client.put("/api/v1/users/me/preferences", json={"language": "my"}, headers=owner)
@@ -425,23 +425,40 @@ async def test_admin_mfa_can_be_switched_off_per_workspace(client, mail, capsys,
 async def test_emails_use_the_persons_language_and_invitations_the_workspaces(client, mail):
     english = await client.post("/api/v1/auth/signup", json={"company_name": "Plain Co", "name": "Pat", "email": "pat@plain.example.com",
                                                              "password": "plain-co-password", "accept_terms": True})
-    assert english.status_code == 200 and mail[-1]["subject"].startswith("Confirm your") and "&lang=" not in mail[-1]["text"]
+    assert english.status_code == 200 and mail[-1]["subject"].startswith("Confirm your") and "lang=" not in mail[-1]["text"]
     r = await client.post("/api/v1/auth/signup", json={"company_name": "Shwe Trading", "name": "Aung Aung", "email": "aung@shwe.example.com",
                                                        "password": "shwe-co-password", "accept_terms": True, "language": "my"})
-    assert r.status_code == 200 and "အတည်ပြု" in mail[-1]["subject"] and mail[-1]["text"].count("&lang=my") == 1
+    assert r.status_code == 200 and "အတည်ပြု" in mail[-1]["subject"] and "lang=" not in mail[-1]["text"]
     token = re.search(r"token=([\w-]+)", mail[-1]["text"]).group(1)
-    owner = _h(await client.post("/api/v1/auth/signup/confirm", json={"token": token, "language": "my"}))
-    # A workspace created in Burmese starts in Burmese, and so do its invitations.
-    assert (await client.get("/api/v1/auth/me", headers=owner)).json()["language"] == "my"
-    assert (await client.get("/api/v1/settings", headers=owner)).json()["language"] == "my"
+    owner = _h(await client.post("/api/v1/auth/signup/confirm", json={"token": token}))
+    # Reading the sign-up page in Burmese decides nothing for the account or the workspace: both start in English.
+    assert (await client.get("/api/v1/auth/me", headers=owner)).json()["language"] == "en"
+    assert (await client.get("/api/v1/settings", headers=owner)).json()["language"] == "en"
+    assert (await client.put("/api/v1/settings", json={"language": "my"}, headers=owner)).json()["language"] == "my"
     ws = (await client.get("/api/v1/workspace/plan", headers=owner)).json()["workspace"]["id"]
     await _set_workspace(ws, plan="pro", plan_expires_at=datetime.now(timezone.utc) + timedelta(days=30))  # Free has one user
     invite = {"email": "su@shwe.example.com", "username": "susu", "name": "Su Su"}
     assert (await client.post("/api/v1/users", json=invite, headers=owner)).status_code == 201
-    assert "ဖိတ်ကြား" in mail[-1]["subject"] and "&lang=my" in mail[-1]["text"]
-    # Changing the workspace's language changes the next invitation, not the owner's screens.
+    assert "ဖိတ်ကြား" in mail[-1]["subject"] and "lang=" not in mail[-1]["text"]
+    # Changing the workspace's language changes the next invitation, not the owner's emails.
     assert (await client.put("/api/v1/settings", json={"language": "xx"}, headers=owner)).status_code == 422
     assert (await client.put("/api/v1/settings", json={"language": "en"}, headers=owner)).json()["language"] == "en"
     assert (await client.post("/api/v1/users", json={"email": "ko@shwe.example.com", "username": "koko", "name": "Ko Ko"}, headers=owner)).status_code == 201
-    assert "invited you" in mail[-1]["subject"] and "&lang=" not in mail[-1]["text"]
-    assert (await client.get("/api/v1/auth/me", headers=owner)).json()["language"] == "my"
+    assert "invited you" in mail[-1]["subject"]
+    assert (await client.get("/api/v1/auth/me", headers=owner)).json()["language"] == "en"
+
+
+async def test_screen_language_is_per_device_not_per_account(client, mail):
+    owner, _ = await _customer(client, mail, "owner@twodevices.example.com")
+    first = lambda r: r.json()[0]["title"]  # noqa: E731
+    english = first(await client.get("/api/v1/help/guide", headers=owner))
+    # One device in Burmese; the next request, from another device, is in English again.
+    assert first(await client.get("/api/v1/help/guide", headers={**owner, "X-Language": "my"})) != english
+    assert first(await client.get("/api/v1/help/guide", headers=owner)) == english
+    assert first(await client.get("/api/v1/help/guide", headers={**owner, "X-Language": "xx"})) == english
+    hello = {"messages": [{"role": "user", "content": "hello"}]}
+    burmese = (await client.post("/api/v1/help/chat", json=hello, headers={**owner, "X-Language": "my"})).text
+    assert burmese != (await client.post("/api/v1/help/chat", json=hello, headers=owner)).text
+    # Choosing Burmese emails does not turn any screen Burmese.
+    await client.put("/api/v1/users/me/preferences", json={"language": "my"}, headers=owner)
+    assert first(await client.get("/api/v1/help/guide", headers=owner)) == english

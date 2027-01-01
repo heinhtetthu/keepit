@@ -123,7 +123,7 @@ export function VerifyEmail() {
     if (started.current) return
     started.current = true
     if (!token) { setError(tx('account:thisLinkIsMissingItsToken')); return }
-    api.post('/auth/signup/confirm', { token, language: useLanguage.getState().language })
+    api.post('/auth/signup/confirm', { token })
       .then(async (r) => {
         localStorage.setItem('access_token', r.data.access_token)
         const me = await api.get('/auth/me')

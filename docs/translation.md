@@ -1,15 +1,25 @@
 # Languages and translation
 
-Each person picks the language they read Keepit in, under Settings > Appearance > Language or at the bottom of the sign-in page. It is saved on their account (`users.language`, `PUT /users/me/preferences`) and is the same in every workspace, like the theme. English (`en`) and Burmese (`my`) are available. A language appears in the choice once `ready` is `true` in `apps/web/src/i18n/languages.ts`; until then only in development.
+The language on screen belongs to one person on one device, and always starts in English. People change it with the globe icon at the top of the front page, at the bottom of the sign-in page, or under Settings > Appearance > Language. English (`en`) and Burmese (`my`) are available. A language appears in the choice once `ready` is `true` in `apps/web/src/i18n/languages.ts`; until then only in development.
 
-A language picked while signed out is kept in the browser and saved to the account at sign-in (`keepLanguage()` in `store/language.ts`; sign-up and new invited accounts do the same). Keepit staff always see English and have no language choice.
+The choice lives only in the browser (`store/language.ts`) and is never sent to the account:
+
+| Key | Holds |
+|---|---|
+| `language:<hash of the email>` | That person's choice on this device, for every workspace they belong to |
+| `language-visitor` | The choice made while signed out. Signing in or out clears it |
+| `language` | What is on screen now, read at startup while a session exists |
+
+* A language picked while signed out becomes the choice of the person who then signs in or signs up in that tab. Anyone else signing in on the device sees their own choice, or English.
+* Signing out, or a session that ends, brings the screen back to English. Links never set a language.
+* Keepit staff always see English and have no language choice.
 
 **In whose language:**
 
 | Text | Language |
 |---|---|
-| Screens, the bell, the guide, the assistant | The reader's (`users.language`). A question typed in Burmese is answered in Burmese |
-| Emails | The recipient's. Their links carry `&lang=my`, so the page opens in that language when nobody is signed in |
+| Screens, the bell, the guide, the assistant | The one on the reader's screen: the web sends it as `X-Language` (`screen_language` in `services/texts.py`), and without it the answer is in English. A question typed in Burmese is answered in Burmese |
+| Emails | The recipient's choice under Settings > Appearance > Emails to you (`users.language`, `PUT /users/me/preferences`), the same in every workspace, English by default. Only the sign-up confirmation follows the language of the page it was asked from |
 | Invitations | The person's own when they already use Keepit, otherwise the workspace's |
 | Telegram messages (standard renewal message, asset digest) | The workspace's: Settings > General, `system_settings` key `language`, English by default. Messages people wrote themselves are sent as written |
 
@@ -20,12 +30,12 @@ A language picked while signed out is kept in the browser and saved to the accou
 * **Translated:** actions, explanations, statuses and everyday words.
 * **Stays in English:** technical terms, listed in `apps/web/src/i18n/glossary.json`. Add a term there and the check below enforces it in every translation.
 * **Never changed:** anything people typed (names, record types, fields, notes).
-* Numbers stay 1, 2, 3 in every language. Import and export files keep English column headers, so a file can be imported again. The platform console, the front page and the legal pages stay in English; the last two call `useEnglishPage()`, so the browser and the Burmese text rules treat them as English. The front page's Languages section shows the dashboard in every ready language (`language-<code>.webp`).
+* Numbers stay 1, 2, 3 in every language. Import and export files keep English column headers, so a file can be imported again. The platform console and the legal pages stay in English; the legal pages call `useEnglishPage()`, so the browser and the Burmese text rules treat them as English. The front page's Languages section shows the dashboard in every ready language (`language-<code>.webp`), and its hero uses the reader's. The tour's screens and the clips are English captures, because the tour's numbered spots are placed on them.
 
 ## Adding text
 
 1. Put the English in `apps/web/src/i18n/locales/en/<area>.json` and the translation under the same key in `locales/my/<area>.json`. A new file is also added to `resources` in `i18n/index.ts`.
-2. In the code use `tx('area:key')` from `@/i18n`, with values as `tx('area:key', { name })`. It works outside components too: the language is loaded before the app's own code, and changing language saves the choice and reloads the page.
+2. In the code use `tx('area:key')` from `@/i18n`, with values as `tx('area:key', { name })`. It works outside components too: the language is loaded before the app's own code, and changing language keeps the choice in the browser and reloads the page.
 3. Never join pieces of a sentence: word order differs. Use placeholders, and `<Rich k="area:key" v={{ name }} c={{ a: <Link … /> }} />` (`i18n/Rich.tsx`) for a sentence with a link or bold words, written as `Held by <a>{{name}}</a>`. For counts use `key_one` / `key_other` in English; Burmese has one form, `key_other`.
 4. When all of a file's text has been moved, add it to `i18n/translated.json`, so new text cannot be written straight into it.
 
@@ -94,7 +104,7 @@ Burmese stands about 1.5 times its font size, against 0.9 for English, and its m
 1. **Web:** add it to `LANGUAGES` in `i18n/languages.ts` with `ready: false`, add `i18n/locales/<code>/` with every file and load it in `i18n/index.ts`. Teach `packages/core/src/format.ts` to write its dates if browsers do not.
 2. **Server:** add the code to `LANGUAGES` in `services/texts.py` and to the `Literal["en", "my"]` fields in `api/v1/{signup,users,settings}.py`. Add `app/locales/<code>.json`, a guide file in `TRANSLATIONS` (`services/guide.py`) and the assistant's instruction in `api/v1/help.py`, then run `pnpm gen:api`.
 3. **Letters:** if they are taller than English or missing from Inter and the PDF fonts, give them what Burmese has in `index.css` and `services/pdf_text.py`.
-4. **Front page:** save the showcase dashboard in that language as `public/landing/language-<code>.webp` (1440 × 900), and update the wording in `components/landing/Languages.tsx` and `Faq.tsx`.
+4. **Front page:** save the showcase dashboard in that language as `public/landing/language-<code>.webp` (1440 × 900), and translate `locales/<code>/landing.json` (its language texts and the FAQ answer name the languages).
 5. When a fluent reader has checked it, set `ready: true` and update the README and this page.
 
 ## PDFs

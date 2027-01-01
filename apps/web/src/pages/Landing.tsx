@@ -1,6 +1,6 @@
+import { tx } from '@/i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { PRODUCT_NAME } from '@/lib/branding'
-import { useEnglishPage } from '@/i18n/useEnglishPage'
 import { BackToTop, DotNav, Footer, Nav } from '@/components/landing/Chrome'
 import { Faq } from '@/components/landing/Faq'
 import { Features } from '@/components/landing/Features'
@@ -15,8 +15,7 @@ import { Tour } from '@/components/landing/Tour'
 /** The public front page (signed out at /): what Keepit is, what it costs, and how to start.
  *  Sections live in components/landing; their order and titles are SECTIONS in landing/hooks.ts. */
 export default function Landing() {
-  useEnglishPage()
-  useEffect(() => { document.title = `${PRODUCT_NAME}: IT assets and renewals for your company` }, [])
+  useEffect(() => { document.title = tx('landing:pageTitle', { app: PRODUCT_NAME }) }, [])
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null)
   const open = useCallback((src: string, alt: string) => setZoom({ src, alt }), [])
 
@@ -29,41 +28,41 @@ export default function Landing() {
           <Hero />
           <PainPoints />
 
-          <Section id="tour" eyebrow="Take the tour" title="See Keepit the way your team will use it"
-            intro="Real screens from a sample company. Follow the numbered spots, pick a screen, or use ← and → to move. Click a screen to see it full size.">
+          <Section id="tour" eyebrow={tx('landing:takeTheTour')} title={tx('landing:seeKeepitTheWayYourTeam')}
+            intro={tx('landing:realScreensFromASampleCompany')}>
             <Tour />
           </Section>
 
-          <Spotlight id="search" clip="search" eyebrow="Search" title="Find anything in a second"
-            text="Type a model, a serial number, a person or a domain. Keepit searches assets, records, people and documents at once, from any page."
-            points={['Press ⌘K (Ctrl K) anywhere', 'Results show who holds each asset', 'Jump straight to the page you need']} />
+          <Spotlight id="search" clip="search" eyebrow={tx('landing:search')} title={tx('landing:findAnythingInASecond')}
+            text={tx('landing:typeAModelASerialNumber')}
+            points={[tx('landing:pressKCtrlKAnywhere'), tx('landing:resultsShowWhoHoldsEachAsset'), tx('landing:jumpStraightToThePageYou')]} />
 
-          <Spotlight id="renewals" flip clip="renewals" eyebrow="Renewals" title="No renewal slips through"
-            text="Licenses, subscriptions, domains and contracts on one timeline, with what is overdue, due this week and due this month."
-            points={['Telegram reminders (Pro), as many days ahead as you like', 'Auto-renewing items are marked, so nobody chases them', 'Renew in one click; the history keeps every term']} />
+          <Spotlight id="renewals" flip clip="renewals" eyebrow={tx('landing:renewals')} title={tx('landing:noRenewalSlipsThrough')}
+            text={tx('landing:licensesSubscriptionsDomainsAndContractsOn')}
+            points={[tx('landing:telegramRemindersProAsManyDays'), tx('landing:autoRenewingItemsAreMarkedSo'), tx('landing:renewInOneClickTheHistory')]} />
 
           <Languages />
 
-          <Section tight id="features" eyebrow="Features" title="More than a list of things" className="bg-gray-50"
-            intro="Built for the IT, admin and finance people who look after a company’s things, instead of spreadsheets, sticky notes and calendar reminders.">
+          <Section tight id="features" eyebrow={tx('landing:features')} title={tx('landing:moreThanAListOfThings')} className="bg-gray-50"
+            intro={tx('landing:builtForTheITAdminAnd')}>
             <Features />
           </Section>
 
-          <Section tight id="clips" eyebrow="See it in action" title="A few seconds of Keepit at work" intro="Short clips of the real app. Click one to watch it larger.">
+          <Section tight id="clips" eyebrow={tx('landing:seeItInAction')} title={tx('landing:aFewSecondsOfKeepitAt')} intro={tx('landing:shortClipsOfTheRealApp')}>
             <Clips />
           </Section>
 
-          <Section tight id="how" eyebrow="How it works" title="Up and running this afternoon" className="bg-gray-50"
-            intro="Three steps from sign-up to never missing a renewal. Click a step to see it.">
+          <Section tight id="how" eyebrow={tx('landing:howItWorks')} title={tx('landing:upAndRunningThisAfternoon')} className="bg-gray-50"
+            intro={tx('landing:threeStepsFromSignUpTo')}>
             <HowItWorks />
           </Section>
 
-          <Section tight id="pricing" eyebrow="Pricing" title="Start free. Upgrade when your team does."
-            intro="One yearly price for your whole company. Move the sliders to see which plan fits.">
+          <Section tight id="pricing" eyebrow={tx('landing:pricing')} title={tx('landing:startFreeUpgradeWhenYourTeam')}
+            intro={tx('landing:oneYearlyPriceForYourWhole')}>
             <Pricing />
           </Section>
 
-          <Section tight id="faq" eyebrow="Questions" title="Good to know" className="bg-gray-50" intro="Pick a topic, or open any question.">
+          <Section tight id="faq" eyebrow={tx('landing:questions')} title={tx('landing:goodToKnow')} className="bg-gray-50" intro={tx('landing:pickATopicOrOpenAny')}>
             <Faq />
           </Section>
 

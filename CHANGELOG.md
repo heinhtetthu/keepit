@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.29.0 - 2027-01-01
+
+The front page is in Burmese too, and a language choice stays with one person on one device.
+
+### Added
+* **Language menu on the front page**, behind a globe icon at the top on computers, tablets and phones. The whole page is translated; the tour's screens, the clips and the legal pages stay in English.
+* **Emails to you** in Settings > Appearance: the language of the emails Keepit sends you, English unless you change it.
+
+### Changed
+* The front page menu shows which section you are in, on computers and phones. Smaller laptops and tablets use the menu button, so the longer Burmese labels fit.
+* **The language is only for you, on the device you are using.** It no longer follows your account to other devices, and the next person on the same device does not get it. Everyone starts in English, and signing out brings the screen back to English. If you chose Burmese before, choose it once more on each device.
+* The front page menu shows which section you are in, and the bar fits Burmese labels.
+* A new workspace always starts in English, whatever language its owner signed up in. Admins can change it in Settings > General.
+* Links in emails no longer change the language of the page they open.
+* API: the guide and the assistant answer in the language of the `X-Language` header, English without it. `POST /auth/signup/confirm` no longer takes `language`.
+
 ## 3.28.0 - 2027-01-01
 
 The front page shows Keepit's languages.

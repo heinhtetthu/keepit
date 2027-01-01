@@ -21,10 +21,11 @@ import reports from './locales/en/reports.json'
 import activity from './locales/en/activity.json'
 import billing from './locales/en/billing.json'
 import settings from './locales/en/settings.json'
+import landing from './locales/en/landing.json'
 import values from './locales/en/values.json'
 import type { Language } from './languages'
 
-export const resources = { nav, common, table, assets, logs, documents, people, records, renewals, collab, account, users, types, import: imports, reports, activity, billing, settings, values } as const
+export const resources = { nav, common, table, assets, logs, documents, people, records, renewals, collab, account, users, types, import: imports, reports, activity, billing, settings, landing, values } as const
 
 const files = import.meta.glob<{ default: Record<string, unknown> }>(['./locales/*/*.json', '!./locales/en/*.json'])
 

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import i18next from 'i18next'
 import { said } from '@/i18n'
 let refreshPromise: Promise<string> | null = null
 
@@ -19,6 +20,8 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // The guide and the assistant answer in the language on this screen.
+  config.headers['X-Language'] = i18next.language
   return config
 })
 

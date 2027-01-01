@@ -5,7 +5,7 @@
 The **Ask Keepit** button sits in the bottom-right corner on a computer, and in the top bar on phones and tablets so it never covers a list. It opens a small chat:
 
 * **Starter questions** are picked to match what you're allowed to see, for example *Overdue borrows*, *Warranties ending*, *Asset count* and *Renewals due*.
-* **Languages:** questions in Burmese are understood, with or without AI, and answered in Burmese; otherwise answers follow the reader's language. See [translation.md](translation.md#what-the-server-writes-itself).
+* **Languages:** questions in Burmese are understood, with or without AI, and answered in Burmese; otherwise answers follow the language on the reader's screen. See [translation.md](translation.md#what-the-server-writes-itself).
 * Answers appear as chat bubbles, with three follow-up suggestions underneath.
 * **New chat** (↺) clears the conversation. Nothing is stored after you close the tab.
 

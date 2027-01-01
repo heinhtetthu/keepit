@@ -28,7 +28,7 @@ from app.models.signup import SignupRequest
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.services.email import send_email
-from app.services.texts import SETTING, email_html, language_of, tr, workspace_language
+from app.services.texts import email_html, language_of, tr, workspace_language
 
 DISPOSABLE_FILE = Path(__file__).resolve().parent.parent / "data" / "disposable_domains.txt"
 
@@ -63,10 +63,8 @@ def _token() -> tuple[str, str]:
     return raw, sha256(raw.encode()).hexdigest()
 
 
-def _link(path: str, raw: str, language: str = "en") -> str:
-    """The page opens in the language of the email that holds the link."""
-    shown = "" if language == "en" else f"&lang={language}"
-    return f"{get_settings().FRONTEND_URL.rstrip('/')}{path}?token={raw}{shown}"
+def _link(path: str, raw: str) -> str:
+    return f"{get_settings().FRONTEND_URL.rstrip('/')}{path}?token={raw}"
 
 
 async def _email_free(db: AsyncSession, email: str) -> bool:
@@ -93,7 +91,7 @@ async def start_signup(db: AsyncSession, *, email: str, name: str, company_name:
                          token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(hours=s.SIGNUP_LINK_TTL_HOURS),
                          terms_version=terms_version, terms_accepted_at=datetime.now(timezone.utc) if terms_version else None))
     await db.flush()
-    link = _link("/verify-email", raw, language)
+    link = _link("/verify-email", raw)
     lang, app, hours = language, s.APP_NAME, s.SIGNUP_LINK_TTL_HOURS
     await send_email(
         email, tr(lang, "Confirm your {app} account", app=app),
@@ -125,7 +123,7 @@ def _username_from(email: str) -> str:
     return local or "admin"
 
 
-async def confirm_signup(db: AsyncSession, raw: str, language: str = "en") -> User:
+async def confirm_signup(db: AsyncSession, raw: str) -> User:
     """Create the workspace and its first admin. Runs in system context (before sign-in)."""
     row = (await db.execute(select(SignupRequest).where(SignupRequest.token_hash == sha256(raw.encode()).hexdigest())
                             .with_for_update())).scalar_one_or_none()
@@ -136,8 +134,7 @@ async def confirm_signup(db: AsyncSession, raw: str, language: str = "en") -> Us
     row.used_at = datetime.now(timezone.utc)
     user = await create_workspace(db, row.company_name, email=row.email, name=row.name, hashed_password=row.hashed_password,
                                   username=_username_from(row.email), details="Workspace created by self-service sign-up"
-                                  + (f"; accepted the terms and privacy policy of {row.terms_version}" if row.terms_version else ""),
-                                  language=language)
+                                  + (f"; accepted the terms and privacy policy of {row.terms_version}" if row.terms_version else ""))
     if row.terms_version:
         # Only system jobs may write workspaces (row-level security): step out of the new workspace and back.
         from app.db.session import use_workspace
@@ -150,10 +147,10 @@ async def confirm_signup(db: AsyncSession, raw: str, language: str = "en") -> Us
 
 
 async def create_workspace(db: AsyncSession, company_name: str, *, email: str, name: str, hashed_password: str,
-                           username: str, details: str, copy_from: User | None = None, language: str = "en") -> User:
+                           username: str, details: str, copy_from: User | None = None) -> User:
     """A new Free workspace with this person as its admin. Leaves the session scoped
-    to the new workspace. ``language``: theirs, which the workspace's messages start in too. ``copy_from``: the person's existing row, whose
-    authenticator app carries over (they are the same person)."""
+    to the new workspace. ``copy_from``: the person's existing row, whose theme, email language and
+    authenticator app carry over (they are the same person)."""
     from app.db.session import use_workspace
     from app.seed import provision_workspace
     await use_workspace(db, None)  # only system jobs create workspaces
@@ -162,12 +159,10 @@ async def create_workspace(db: AsyncSession, company_name: str, *, email: str, n
         "email": email, "username": username, "name": name, "hashed_password": hashed_password})
     if copy_from is not None:
         user.mfa_secret, user.mfa_recovery_hashes, user.mfa_last_step = copy_from.mfa_secret, copy_from.mfa_recovery_hashes, copy_from.mfa_last_step
-        user.theme, language = copy_from.theme, copy_from.language
-    user.language = language
+        user.theme, user.language = copy_from.theme, copy_from.language
     # The company name is also the workspace's display name in the app.
     from app.models.settings import SystemSetting
     db.add(SystemSetting(key="app_name", value=company_name, description="Workspace name"))
-    db.add(SystemSetting(key=SETTING, value=language, description="Language of Telegram messages and invitations"))
     from app.services.audit import log_audit
     await log_audit(db, "workspace.create", "workspace", user.workspace_id, company_name, user_id=user.id, details=details)
     await db.flush()
@@ -193,7 +188,7 @@ async def send_invitation(db: AsyncSession, user: User, inviter: User) -> None:
     # In their own language when they already use Keepit, else in the workspace's.
     known = next((r for r in await rows_for_email(db, user.email) if not r.invitation_pending and r.support_for_id is None), None)
     lang = language_of(known) if known else await workspace_language(db, user.workspace_id)
-    link = _link("/accept-invite", raw, lang)
+    link = _link("/accept-invite", raw)
     app, days, who = s.APP_NAME, s.INVITE_LINK_TTL_DAYS, inviter.name
     subject = tr(lang, "{who} invited you to {company} on {app}", who=who, company=company, app=app)
     hello = (f"<p>{tr(lang, 'Hi {name},', name=escape(user.name))}</p>"

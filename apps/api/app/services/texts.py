@@ -36,8 +36,15 @@ def tr(language: str, text: str, **values: Any) -> str:
 
 
 def language_of(user) -> str:
-    """The language to write to this person in. Keepit staff work in English."""
+    """The language to email this person in: English until they choose another. Keepit staff work in English."""
     return user.language if user.language in LANGUAGES and not user.is_platform_admin else "en"
+
+
+def screen_language(request, user) -> str:
+    """The language on the screen that asks (the web sends X-Language); it is chosen per device, so the
+    account does not know it. English for staff, API tokens and anything that does not say."""
+    code = request.headers.get("X-Language")
+    return code if code in LANGUAGES and not user.is_platform_admin else "en"
 
 
 async def workspace_language(db: AsyncSession, workspace_id: int | None = None) -> str:

@@ -10,8 +10,10 @@
   "useTyped": "Use “{{text}}”",
   "language": {
     "label": "Language",
-    "hint": "Your own preference, the same in every workspace. Technical terms and anything typed in Keepit stay as they are.",
-    "notSaved": "Could not save your language. Try again."
+    "hint": "Only for you, on this device. Other people and your other devices are not affected.",
+    "emails": "Emails to you",
+    "emailsHint": "The language of the emails Keepit sends you. English unless you change it.",
+    "emailsSaved": "Email language saved"
   },
   "theme": {
     "label": "Theme",

@@ -11,7 +11,7 @@ interface User {
   is_owner?: boolean
   /** The person's light/dark choice (same in every workspace). */
   theme?: 'light' | 'dark' | 'system'
-  /** The language they read Keepit in (same in every workspace). */
+  /** The language of the emails they get. Screens: store/language.ts, per device. */
   language?: string
   permissions: string[]
   must_change_password?: boolean

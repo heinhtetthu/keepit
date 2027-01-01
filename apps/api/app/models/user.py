@@ -75,7 +75,8 @@ class User(WorkspaceMixin, Base, TimestampMixin, LegacyMixin):
     is_platform_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # Light/dark: the person's own choice, the same in every workspace they belong to.
     theme: Mapped[str] = mapped_column(String(10), default="light", server_default="light", nullable=False)
-    # The language they read Keepit in (en, my), also the same in every workspace.
+    # The language of the emails they get (en, my), also the same in every workspace.
+    # Screens are not here: that choice stays in the browser, per person and device.
     language: Mapped[str] = mapped_column(String(10), default="en", server_default="en", nullable=False)
     # Invited by email and has not chosen a password yet (cannot sign in until then).
     invitation_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)

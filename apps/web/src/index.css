@@ -157,6 +157,11 @@
 /* After Tailwind's own classes, so it wins over `uppercase` and `italic`. */
 html:lang(my) .uppercase:not(input) { text-transform: none; }
 html:lang(my) .italic { font-style: normal; }
+/* Burmese words are wider and taller, so the front page's largest headings go down a size. */
+html:lang(my) :is(h1, h2) { text-wrap: balance; }
+html:lang(my) h1.lg\:text-6xl { font-size: 1.75rem; }
+@media (min-width: 640px) { html:lang(my) :is(h1.lg\:text-6xl, h2.sm\:text-5xl) { font-size: 2.25rem; } }
+@media (min-width: 1280px) { html:lang(my) h1.lg\:text-6xl { font-size: 2.5rem; } }
 /* 11px is too small to tell Burmese letters apart. */
 html:lang(my) :is(.text-\[10\.5px\], .text-\[11px\]) { font-size: 0.75rem; }
 /* Text cut with "…" is cut at the side only: Burmese names are taller than an English line,

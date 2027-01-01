@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import AuthLayout, { AuthHeading } from '@/components/AuthLayout'
 import { enterSession } from '@/lib/workspaces'
-import { keepLanguage } from '@/store/language'
 
 interface Invitation { email: string; name: string; workspace_name: string; existing_account: boolean; mfa: boolean }
 
@@ -38,7 +37,6 @@ export default function AcceptInvite() {
     setBusy(true)
     try {
       const r = await api.post('/auth/invitations/accept', { token, password, otp: otp || undefined })
-      if (!invite?.existing_account) keepLanguage()
       await enterSession(r.data.access_token)
     } catch (err: any) {
       setError(err?.response?.data?.error?.message || tx('account:couldNotAcceptTheInvitation'))

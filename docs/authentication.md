@@ -50,7 +50,7 @@ them out everywhere.
 
 A person has a user row in each workspace they belong to. Rows with the same email
 and password hash are one person (`app/services/identity.py`): the password, MFA,
-theme and language are shared, and `sync_identity` copies changes to every row. A row with a
+theme and email language are shared, and `sync_identity` copies changes to every row. A row with a
 different authenticator keeps it, and can only be opened by signing in to it. When one
 email belongs to several workspaces, sign-in asks which one to open; the account
 menu switches between them and can create a new workspace on the Free plan.

@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from '@/components/ui/toaster'
 import { Row } from '@/components/settings/kit'
 import { ThemeSegmented } from '@/components/ThemeToggle'
-import LanguageSelect from '@/components/LanguageSelect'
+import LanguageSelect, { LanguageChoice } from '@/components/LanguageSelect'
 import { offered } from '@/i18n/languages'
 import { BrandLogo, DEFAULT_PRIMARY, brandCss, useBranding } from '@/lib/branding'
 import { useAuthStore } from '@/store/auth'
@@ -36,9 +36,26 @@ export default function AppearanceSettings() {
             <LanguageSelect className="max-w-sm" />
           </Row>
         )}
+        {offered.length > 1 && !staff && <EmailLanguage />}
       </CardContent></Card>
       {canEdit ? <BrandingCard /> : <p className="text-sm text-gray-500">{tx('account:workspaceColourLogoAndFaviconAre')}</p>}
     </>
+  )
+}
+
+/** Emails have no screen to follow, so their language is a choice of its own, saved on the account. */
+function EmailLanguage() {
+  const { t } = useTranslation()
+  const { user, setUser } = useAuthStore()
+  const save = useMutation({
+    mutationFn: async (language: string) => (await api.put('/users/me/preferences', { language })).data,
+    onSuccess: (me) => { setUser(me); toast.success(t('language.emailsSaved')) },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <Row label={t('language.emails')} hint={t('language.emailsHint')}>
+      <LanguageChoice className="max-w-sm" label={t('language.emails')} value={save.isPending ? save.variables : user?.language ?? 'en'} onChange={(l) => save.mutate(l)} />
+    </Row>
   )
 }
 

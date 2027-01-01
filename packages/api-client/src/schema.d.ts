@@ -4415,7 +4415,7 @@ export interface paths {
         get?: never;
         /**
          * Update My Preferences
-         * @description Your own light/dark choice and language; they follow you into every workspace you belong to.
+         * @description Your own light/dark choice and the language of your emails, the same in every workspace you belong to.
          */
         put: operations["update_my_preferences_api_v1_users_me_preferences_put"];
         post?: never;
@@ -5896,12 +5896,6 @@ export interface components {
         };
         /** ConfirmIn */
         ConfirmIn: {
-            /**
-             * Language
-             * @default en
-             * @enum {string}
-             */
-            language: "en" | "my";
             /** Token */
             token: string;
         };

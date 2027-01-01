@@ -189,7 +189,7 @@ async def request_password_reset(data: ResetRequest, request: Request, db: Async
         db.add(PasswordResetToken(user_id=user.id, token_hash=sha256(raw.encode()).hexdigest(),
                                   expires_at=datetime.now(timezone.utc) + timedelta(minutes=s.PASSWORD_RESET_TTL_MINUTES)))
         lang, app, minutes = language_of(user), s.APP_NAME, s.PASSWORD_RESET_TTL_MINUTES
-        link = f"{s.FRONTEND_URL.rstrip('/')}/reset-password?token={raw}" + ("" if lang == "en" else f"&lang={lang}")
+        link = f"{s.FRONTEND_URL.rstrip('/')}/reset-password?token={raw}"
         # Always Keepit's own sender: through a workspace's Resend account its admins could read the link.
         await send_email(user.email, tr(lang, "Reset your {app} password", app=app),
                          email_html(lang, f"<p>{tr(lang, 'Hi {name},', name=escape(user.name))}</p>"

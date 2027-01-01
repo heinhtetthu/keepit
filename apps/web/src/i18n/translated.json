@@ -8,6 +8,7 @@
     "components/data-table/*.tsx",
     "components/documents/*.tsx",
     "components/history/*.tsx",
+    "components/landing/*.tsx",
     "components/renewals/*.tsx",
     "components/settings/*.tsx",
     "components/ui/*.tsx",

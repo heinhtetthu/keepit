@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { ReactNode, useEffect, useState } from 'react'
 import { BellRing, Boxes, Building2, Check, FileText, Fingerprint, KeyRound, ListPlus, LockKeyhole, MessagesSquare, PieChart, Plus, ScrollText, ShieldCheck, Sparkles, UserMinus, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -5,16 +6,16 @@ import { reducedMotion, useInView } from './hooks'
 import { Reveal, TelegramMessage } from './kit'
 
 const ASK = [
-  { q: 'How many assets do we have?', a: '427 assets: 260 assigned, 162 free and 3 in repair.' },
-  { q: 'Which borrowed items are overdue?', a: '11 borrows are overdue. The first on the list is a headset.' },
-  { q: 'Which warranties expire soon?', a: '12 warranties end in the next 60 days. The first is a MacBook Pro 14 on Jan 3.' },
-  { q: 'How do I offboard someone?', a: 'Open Quick actions › Offboarding and pick the person. Keepit returns their assets, closes borrows and releases license seats.' },
+  { q: tx('landing:howManyAssetsDoWeHave'), a: tx('landing:n427Assets260Assigned162Free') },
+  { q: tx('landing:whichBorrowedItemsAreOverdue'), a: tx('landing:n11BorrowsAreOverdueTheFirst') },
+  { q: tx('landing:whichWarrantiesExpireSoon'), a: tx('landing:n12WarrantiesEndInTheNext') },
+  { q: tx('landing:howDoIOffboardSomeone'), a: tx('landing:openQuickActionsOffboardingAndPick') },
 ]
 
 const REMINDERS = [
-  { t: 'Microsoft 365 Business renews in 7 days (Jan 7).', d: '7 days before' },
-  { t: 'northwind.example renews tomorrow.', d: '1 day before' },
-  { t: 'Adobe Acrobat for Lucas Reid ends today.', d: 'On the day' },
+  { t: tx('landing:microsoft365BusinessRenewsIn73'), d: tx('landing:n7DaysBefore') },
+  { t: tx('landing:northwindExampleRenewsTomorrow'), d: tx('landing:n1DayBefore') },
+  { t: tx('landing:adobeAcrobatForLucasReidEnds'), d: tx('landing:onTheDay') },
 ]
 
 function AskDemo() {
@@ -49,7 +50,7 @@ function AskDemo() {
 
 function OffboardDemo() {
   const [ref, seen] = useInView<HTMLDivElement>()
-  const steps = ['Return 3 assets', 'Close 1 open borrow', 'Release 2 license seats', 'Deactivate Chloe Turner']
+  const steps = [tx('landing:return3Assets'), tx('landing:close1OpenBorrow'), tx('landing:release2LicenseSeats'), tx('landing:deactivateChloeTurner')]
   const [done, setDone] = useState(0)
   useEffect(() => {
     if (!seen) { setDone(0); return }
@@ -95,43 +96,46 @@ function Card({ className, icon: Icon, title, text, children, tag }: { className
   )
 }
 
+/** Names from the sample company, the same in every language. */
+const DEMO = { reporter: 'Lucas Reid', helper: 'Priya Nair', team: '@IT support' }
+
 export function Features() {
   return (
     <div className="grid gap-5 lg:grid-cols-6">
-      <Reveal className="lg:col-span-4"><Card className="h-full" icon={Sparkles} title="Ask Keepit" text="Ask in plain words and get the answer from your own data. Everyday questions are answered without AI; connect an AI provider on Pro for anything else.">
+      <Reveal className="lg:col-span-4"><Card className="h-full" icon={Sparkles} title={tx('landing:askKeepit')} text={tx('landing:askInPlainWordsAndGet')}>
         <AskDemo />
       </Card></Reveal>
-      <Reveal className="lg:col-span-2" delay={80}><Card className="h-full" icon={BellRing} title="Telegram reminders" tag="Pro" text="The right people hear before anything expires, as many days ahead as you choose.">
+      <Reveal className="lg:col-span-2" delay={80}><Card className="h-full" icon={BellRing} title={tx('landing:telegramReminders')} tag="Pro" text={tx('landing:theRightPeopleHearBeforeAnything')}>
         <div className="mt-5 space-y-2">
           {REMINDERS.map((m, i) => <TelegramMessage key={m.t} meta={m.d} className="bg-gray-50 animate-pop-in" style={{ animationDelay: `${i * 120}ms` }}>{m.t}</TelegramMessage>)}
         </div>
       </Card></Reveal>
-      <Reveal className="lg:col-span-2"><Card className="h-full" icon={UserMinus} title="Offboarding in one step" text="When someone leaves, Keepit shows what to collect back and does the paperwork.">
+      <Reveal className="lg:col-span-2"><Card className="h-full" icon={UserMinus} title={tx('landing:offboardingInOneStep')} text={tx('landing:whenSomeoneLeavesKeepitShowsWhat')}>
         <OffboardDemo />
       </Card></Reveal>
-      <Reveal className="lg:col-span-2" delay={80}><Card className="h-full" icon={PieChart} title="Reports in a click" text="Inventory, who holds what, renewal forecasts, warranties, repairs and license costs.">
+      <Reveal className="lg:col-span-2" delay={80}><Card className="h-full" icon={PieChart} title={tx('landing:reportsInAClick')} text={tx('landing:inventoryWhoHoldsWhatRenewalForecasts')}>
         <BarsDemo />
-        <p className="mt-3 text-xs text-gray-500">On screen for everyone; CSV, Excel and PDF exports on Pro.</p>
+        <p className="mt-3 text-xs text-gray-500">{tx('landing:onScreenForEveryoneCSVExcel')}</p>
       </Card></Reveal>
-      <Reveal className="lg:col-span-2" delay={160}><Card className="h-full" icon={FileText} title="Documents where they belong" text="Upload invoices, warranties and contracts from the asset, person or renewal they belong to. Drop several at once, and link one invoice to every item it covers.">
+      <Reveal className="lg:col-span-2" delay={160}><Card className="h-full" icon={FileText} title={tx('landing:documentsWhereTheyBelong')} text={tx('landing:uploadInvoicesWarrantiesAndContractsFrom')}>
         <div className="mt-5 space-y-2">
-          {[{ f: 'Dell invoice.pdf', to: 'Dell Vostro 3520' }, { f: 'M365 agreement.pdf', to: 'Expires Jan 14' }, { f: 'Warranty card.jpg', to: 'HP LaserJet M404' }].map((d) => (
+          {[{ f: 'Dell invoice.pdf', to: 'Dell Vostro 3520' }, { f: 'M365 agreement.pdf', to: tx('landing:expiresJan14') }, { f: 'Warranty card.jpg', to: 'HP LaserJet M404' }].map((d) => (
             <div key={d.f} className="flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2 text-sm">
               <FileText className="h-4 w-4 text-gray-400" /><span className="truncate font-medium text-gray-800">{d.f}</span><span className="ml-auto shrink-0 text-xs text-gray-500">{d.to}</span>
             </div>
           ))}
         </div>
       </Card></Reveal>
-      <Reveal className="lg:col-span-3"><Card className="h-full" icon={MessagesSquare} title="Work it out together" text="Comment on any asset, person, renewal or document, mention a colleague or a whole team, and hand out tasks. It all lands in their Inbox.">
+      <Reveal className="lg:col-span-3"><Card className="h-full" icon={MessagesSquare} title={tx('landing:workItOutTogether')} text={tx('landing:commentOnAnyAssetPersonRenewal')}>
         <div className="mt-5 space-y-2 text-sm">
-          <div className="rounded-lg border bg-white px-3 py-2 text-gray-700"><b className="font-medium text-gray-900">Lucas Reid</b> The battery drains in two hours. <span className="rounded bg-primary/10 px-1 font-medium text-primary">@IT support</span> can someone check it?</div>
-          <div className="ml-6 rounded-lg border bg-white px-3 py-2 text-gray-700"><b className="font-medium text-gray-900">Priya Nair</b> Battery health is at 61%. I am asking for a replacement.</div>
-          <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">Add the purchase invoice: done by Sofia Marsh</span></div>
+          <div className="rounded-lg border bg-white px-3 py-2 text-gray-700"><b className="font-medium text-gray-900">{DEMO.reporter}</b> {tx('landing:theBatteryDrainsInTwoHours')} <span className="rounded bg-primary/10 px-1 font-medium text-primary">{DEMO.team}</span> {tx('landing:canSomeoneCheckIt')}</div>
+          <div className="ml-6 rounded-lg border bg-white px-3 py-2 text-gray-700"><b className="font-medium text-gray-900">{DEMO.helper}</b> {tx('landing:batteryHealthIsAt61I')}</div>
+          <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">{tx('landing:addThePurchaseInvoiceDoneBy')}</span></div>
         </div>
       </Card></Reveal>
-      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={ListPlus} title="A whole batch in one go" text="Bought ten licenses? Fill in what they share once, then pair each one with its holder: pick people or shared accounts such as hr@, or paste a list of names or emails.">
+      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={ListPlus} title={tx('landing:aWholeBatchInOneGo')} text={tx('landing:boughtTenLicensesFillInWhat')}>
         <div className="mt-5 space-y-2 text-sm">
-          <div className="rounded-lg bg-gray-50 px-3 py-2 text-gray-700">Microsoft 365 Business Standard · Yearly · Expires Jan 14</div>
+          <div className="rounded-lg bg-gray-50 px-3 py-2 text-gray-700">{tx('landing:microsoft365BusinessStandardYearlyExpires')}</div>
           {[['Chloe Turner', 'Summit'], ['Rafael Tan', 'Harbor'], ['Julia Sato', 'Northwind']].map(([n, u]) => (
             <div key={n} className="flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">{n[0]}</span><span className="truncate font-medium text-gray-800">{n}</span><span className="ml-auto shrink-0 text-xs text-gray-500">{u}</span>
@@ -139,19 +143,19 @@ export function Features() {
           ))}
         </div>
       </Card></Reveal>
-      <Reveal className="lg:col-span-3"><Card className="h-full" icon={ShieldCheck} title="Secure by default" text="Built so a company’s data stays its own, and every change can be traced.">
+      <Reveal className="lg:col-span-3"><Card className="h-full" icon={ShieldCheck} title={tx('landing:secureByDefault')} text={tx('landing:builtSoACompanysDataStays')}>
         <ul className="mt-5 grid gap-2 sm:grid-cols-2">
           {[
-            { i: LockKeyhole, t: 'Each company’s data kept apart by the database itself' },
-            { i: Fingerprint, t: 'Passkeys and authenticator apps' },
-            { i: KeyRound, t: 'Sign in with Microsoft 365 (Pro)' },
-            { i: Users, t: 'Access per person, down to each record type' },
-            { i: ScrollText, t: 'A tamper-evident activity log' },
-            { i: ShieldCheck, t: 'Support opens your workspace only with a reason, for 2 hours' },
+            { i: LockKeyhole, t: tx('landing:eachCompanysDataKeptApartBy') },
+            { i: Fingerprint, t: tx('landing:passkeysAndAuthenticatorApps') },
+            { i: KeyRound, t: tx('landing:signInWithMicrosoft365Pro') },
+            { i: Users, t: tx('landing:accessPerPersonDownToEach') },
+            { i: ScrollText, t: tx('landing:aTamperEvidentActivityLog') },
+            { i: ShieldCheck, t: tx('landing:supportOpensYourWorkspaceOnlyWith') },
           ].map((x) => <li key={x.t} className="flex gap-2.5 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700"><x.i className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{x.t}</li>)}
         </ul>
       </Card></Reveal>
-      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={Building2} title="One login, several companies" text="Run IT for a group of companies? Use one email in every workspace and switch in a click. Each person’s language and light or dark theme follow them.">
+      <Reveal className="lg:col-span-3" delay={80}><Card className="h-full" icon={Building2} title={tx('landing:oneLoginSeveralCompanies')} text={tx('landing:runITForAGroupOf')}>
         <div className="mt-5 rounded-xl border bg-white p-2 shadow-soft">
           {[{ n: 'Northwind Trading', p: 'Pro', on: true }, { n: 'Harbor Logistics', p: 'Free' }].map((w) => (
             <div key={w.n} className={cn('flex items-center gap-3 rounded-lg px-3 py-2', w.on && 'bg-primary/10')}>
@@ -160,7 +164,7 @@ export function Features() {
               <span className="ml-auto text-xs text-gray-500">{w.p}</span>{w.on && <Check className="h-4 w-4 text-primary" />}
             </div>
           ))}
-          <div className="mt-1 flex items-center gap-3 border-t px-3 pb-1 pt-2.5 text-sm text-gray-600"><Plus className="h-4 w-4" />Create a workspace</div>
+          <div className="mt-1 flex items-center gap-3 border-t px-3 pb-1 pt-2.5 text-sm text-gray-600"><Plus className="h-4 w-4" />{tx('landing:createAWorkspace')}</div>
         </div>
       </Card></Reveal>
     </div>

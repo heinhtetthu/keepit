@@ -1,7 +1,11 @@
+import { tx } from '@/i18n'
 import { CSSProperties, ReactNode, useEffect } from 'react'
 import { Check, X } from 'lucide-react'
+import { PRODUCT_NAME } from '@/lib/branding'
 import { cn } from '@/lib/utils'
 import { useInView } from './hooks'
+
+const BOT = `${PRODUCT_NAME} bot`
 
 /** Fades content up as it scrolls into view. */
 export function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
@@ -53,9 +57,9 @@ export function ScreenCard({ children, className }: { children: ReactNode; class
 export function Screen({ src, alt, onOpen, className, eager }: { src: string; alt: string; onOpen?: () => void; className?: string; eager?: boolean }) {
   return (
     <ScreenCard className={className}>
-      <button type="button" onClick={onOpen} disabled={!onOpen} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[15px] disabled:cursor-default" aria-label={onOpen ? `Enlarge: ${alt}` : undefined}>
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[15px] disabled:cursor-default" aria-label={onOpen ? tx('landing:enlarge', { title: alt }) : undefined}>
         <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
-        {onOpen && <span className="absolute bottom-3 right-3 rounded-full bg-[#111827cc] px-2.5 py-1 text-[11px] font-medium text-[#ffffff] opacity-0 transition-opacity group-hover:opacity-100">Click to enlarge</span>}
+        {onOpen && <span className="absolute bottom-3 right-3 rounded-full bg-[#111827cc] px-2.5 py-1 text-[11px] font-medium text-[#ffffff] opacity-0 transition-opacity group-hover:opacity-100">{tx('landing:clickToEnlarge')}</span>}
       </button>
     </ScreenCard>
   )
@@ -71,7 +75,7 @@ export function Lightbox({ src, alt, onClose }: { src: string; alt: string; onCl
   return (
     <div role="dialog" aria-modal="true" aria-label={alt} onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1020d9] p-4 backdrop-blur-sm animate-pop-in">
       <img src={src} alt={alt} className="max-h-[92vh] max-w-[96vw] rounded-xl shadow-pop" />
-      <button type="button" onClick={onClose} className="absolute right-5 top-5 rounded-full bg-[#ffffff1f] p-2 text-[#ffffff] hover:bg-[#ffffff33]" aria-label="Close"><X className="h-5 w-5" /></button>
+      <button type="button" onClick={onClose} className="absolute right-5 top-5 rounded-full bg-[#ffffff1f] p-2 text-[#ffffff] hover:bg-[#ffffff33]" aria-label={tx('landing:close')}><X className="h-5 w-5" /></button>
     </div>
   )
 }
@@ -90,7 +94,7 @@ export function TelegramIcon({ className }: { className?: string }) {
 export function TelegramMessage({ children, meta, className, style }: { children: ReactNode; meta?: string; className?: string; style?: CSSProperties }) {
   return (
     <div className={cn('rounded-xl border bg-white p-3', className)} style={style}>
-      <p className="flex items-center gap-2 text-xs font-medium text-gray-900"><TelegramIcon className="h-4 w-4" />Keepit bot{meta && <span className="font-normal text-gray-500">· {meta}</span>}</p>
+      <p className="flex items-center gap-2 text-xs font-medium text-gray-900"><TelegramIcon className="h-4 w-4" />{BOT}{meta && <span className="font-normal text-gray-500">· {meta}</span>}</p>
       <p className="mt-1.5 text-xs leading-relaxed text-gray-700">{children}</p>
     </div>
   )

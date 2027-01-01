@@ -1,9 +1,14 @@
+import i18next from 'i18next'
+import { tx, locale } from '@/i18n'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Boxes, Check, Play } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/branding'
 import { cn } from '@/lib/utils'
 import { CLIP, SHOT, scrollToSection, useZoom } from './hooks'
 import { Checks, Reveal, Screen, TelegramMessage } from './kit'
+
+/** The dashboard in the reader's language. */
+const DASHBOARD = SHOT(locale() ? `language-${i18next.language}` : 'dashboard')
 
 export function Hero() {
   const zoom = useZoom()
@@ -12,23 +17,23 @@ export function Hero() {
       <div className="pointer-events-none absolute left-1/2 top-0 h-[32rem] w-[64rem] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
         <div className="animate-page-in">
-          <p className="inline-flex items-center gap-2 rounded-full border bg-white px-3 py-1 text-xs font-medium text-gray-600"><Boxes className="h-3.5 w-3.5 text-primary" />IT assets and renewals, in one place</p>
+          <p className="inline-flex items-center gap-2 rounded-full border bg-white px-3 py-1 text-xs font-medium text-gray-600"><Boxes className="h-3.5 w-3.5 text-primary" />{tx('landing:itAssetsAndRenewalsInOne')}</p>
           <h1 className="mt-6 text-4xl font-semibold leading-display tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
-            Everything your company owns.<br /><span className="text-primary">Who has it. When it renews.</span>
+            {tx('landing:everythingYourCompanyOwns')}<br /><span className="text-primary">{tx('landing:whoHasItWhenItRenews')}</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-gray-600">
-            {PRODUCT_NAME} keeps track of your devices, licenses, subscriptions and contracts, tells the right people before anything expires, and makes onboarding and offboarding take minutes.
+            {tx('landing:heroText', { app: PRODUCT_NAME })}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/signup" className="press inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-medium text-primary-foreground shadow-lift hover:opacity-90">Create a free workspace<ArrowRight className="h-4 w-4" /></Link>
-            <button type="button" onClick={() => scrollToSection('tour')} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-base font-medium text-gray-700 hover:bg-gray-100"><Play className="h-4 w-4" />Take the tour</button>
+            <Link to="/signup" className="press inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-medium text-primary-foreground shadow-lift hover:opacity-90">{tx('landing:createAFreeWorkspace')}<ArrowRight className="h-4 w-4" /></Link>
+            <button type="button" onClick={() => scrollToSection('tour')} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-base font-medium text-gray-700 hover:bg-gray-100"><Play className="h-4 w-4" />{tx('landing:takeTheTour')}</button>
           </div>
-          <p className="mt-5 text-sm text-gray-500">Free to start. No card needed. Upgrade to Pro when your team is ready.</p>
+          <p className="mt-5 text-sm text-gray-500">{tx('landing:freeToStartNoCardNeeded')}</p>
         </div>
         <div className="relative">
-          <Screen className="relative" eager src={SHOT('dashboard')} alt="The Keepit dashboard" onOpen={() => zoom(SHOT('dashboard'), 'The Keepit dashboard')} />
-          <TelegramMessage meta="7 days before" className="absolute -bottom-10 -left-6 hidden w-64 shadow-lift sm:block animate-pop-in">
-            Microsoft 365 Business renews in 7 days (Jan 7). Renew it or turn on auto-renew.
+          <Screen className="relative" eager src={DASHBOARD} alt={tx('landing:theKeepitDashboard')} onOpen={() => zoom(DASHBOARD, tx('landing:theKeepitDashboard'))} />
+          <TelegramMessage meta={tx('landing:n7DaysBefore')} className="absolute -bottom-10 -left-6 hidden w-64 shadow-lift sm:block animate-pop-in">
+            {tx('landing:microsoft365BusinessRenewsIn7')}
           </TelegramMessage>
         </div>
       </div>
@@ -37,9 +42,9 @@ export function Hero() {
 }
 
 const PAINS = [
-  { t: 'No more spreadsheet hunts', d: 'One list of what you own and who has it, kept up to date as things change hands.' },
-  { t: 'No more surprise renewals', d: 'See every subscription and contract coming up, with its cost, weeks ahead.' },
-  { t: 'No more lost laptops', d: 'When someone leaves, Keepit shows exactly what to collect back.' },
+  { t: tx('landing:noMoreSpreadsheetHunts'), d: tx('landing:oneListOfWhatYouOwn') },
+  { t: tx('landing:noMoreSurpriseRenewals'), d: tx('landing:seeEverySubscriptionAndContractComing') },
+  { t: tx('landing:noMoreLostLaptops'), d: tx('landing:whenSomeoneLeavesKeepitShowsExactly') },
 ]
 
 export function PainPoints() {
@@ -73,10 +78,10 @@ export function Spotlight({ id, clip, eyebrow, title, text, points, flip }: { id
 }
 
 const CLIPS = [
-  { id: 'search', title: 'Find anything in a second', text: 'Search assets, records, people and documents from anywhere with ⌘K.' },
-  { id: 'renewals', title: 'See what renews next', text: 'The next 30 days as a timeline or a table, with auto-renewals marked.' },
-  { id: 'asset', title: 'Every asset’s story', text: 'Repairs, comments, tasks and every change on one page.' },
-  { id: 'theme', title: 'Light or dark', text: 'Each person picks their own; it follows them everywhere.' },
+  { id: 'search', title: tx('landing:findAnythingInASecond'), text: tx('landing:searchAssetsRecordsPeopleAndDocuments') },
+  { id: 'renewals', title: tx('landing:seeWhatRenewsNext'), text: tx('landing:theNext30DaysAsA') },
+  { id: 'asset', title: tx('landing:everyAssetsStory'), text: tx('landing:repairsCommentsTasksAndEveryChange') },
+  { id: 'theme', title: tx('landing:lightOrDark'), text: tx('landing:eachPersonPicksTheirOwnIt') },
 ]
 
 export function Clips() {
@@ -86,8 +91,8 @@ export function Clips() {
       {CLIPS.map((c, i) => (
         <Reveal key={c.id} delay={(i % 2) * 80}>
           <figure className="card-hover overflow-hidden rounded-2xl border bg-white">
-            <button type="button" onClick={() => zoom(CLIP(c.id), c.title)} className="block w-full cursor-zoom-in bg-gray-50" aria-label={`Play larger: ${c.title}`}>
-              <img src={CLIP(c.id)} alt={`${c.title}: a short clip of Keepit`} loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
+            <button type="button" onClick={() => zoom(CLIP(c.id), c.title)} className="block w-full cursor-zoom-in bg-gray-50" aria-label={tx('landing:playLarger', { title: c.title })}>
+              <img src={CLIP(c.id)} alt={tx('landing:clipOf', { title: c.title })} loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
             </button>
             <figcaption className="p-5">
               <p className="flex items-center gap-2 text-base font-semibold text-gray-900"><Play className="h-4 w-4 text-primary" />{c.title}</p>
@@ -114,20 +119,20 @@ export function Cta() {
         <div className="pointer-events-none absolute -bottom-32 right-10 h-80 w-80 rounded-full bg-[#8b5cf6] opacity-25 blur-[100px]" />
         <div className="relative grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
           <div>
-            <h2 className="text-3xl font-semibold tracking-tight text-[#ffffff] sm:text-5xl">Know what you own,<br />starting today.</h2>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-[#ffffffb3]">Create your workspace in a minute, bring your spreadsheet, and let Keepit remind you before anything expires.</p>
+            <h2 className="text-3xl font-semibold tracking-tight text-[#ffffff] sm:text-5xl">{tx('landing:knowWhatYouOwn')}<br />{tx('landing:startingToday')}</h2>
+            <p className="mt-5 max-w-md text-base leading-relaxed text-[#ffffffb3]">{tx('landing:createYourWorkspaceInAMinute')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/signup" className="press inline-flex items-center gap-2 rounded-xl bg-[#ffffff] px-6 py-3 text-base font-semibold text-[#111827] hover:opacity-95">Create a free workspace<ArrowRight className="h-4 w-4" /></Link>
-              <Link to="/login" className="rounded-xl border border-[#ffffff33] px-6 py-3 text-base font-medium text-[#ffffff] hover:bg-[#ffffff14]">Sign in</Link>
+              <Link to="/signup" className="press inline-flex items-center gap-2 rounded-xl bg-[#ffffff] px-6 py-3 text-base font-semibold text-[#111827] hover:opacity-95">{tx('landing:createAFreeWorkspace')}<ArrowRight className="h-4 w-4" /></Link>
+              <Link to="/login" className="rounded-xl border border-[#ffffff33] px-6 py-3 text-base font-medium text-[#ffffff] hover:bg-[#ffffff14]">{tx('landing:signIn')}</Link>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#ffffffb3]">
-              {['Ready in a minute', 'No card needed', 'Upgrade whenever you like'].map((t) => <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4 text-[#34d399]" />{t}</li>)}
+              {[tx('landing:readyInAMinute'), tx('landing:noCardNeeded'), tx('landing:upgradeWheneverYouLike')].map((t) => <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4 text-[#34d399]" />{t}</li>)}
             </ul>
           </div>
           <div className="relative hidden h-80 sm:block" aria-hidden>
             {FLOATING.map((f) => (
               <div key={f.shot} className={cn('absolute overflow-hidden rounded-xl shadow-pop motion-reduce:animate-none', f.className)}>
-                <img src={SHOT(f.shot)} alt="" loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
+                <img src={f.shot === 'dashboard' ? DASHBOARD : SHOT(f.shot)} alt="" loading="lazy" decoding="async" className="block aspect-[16/10] w-full object-cover object-top" />
               </div>
             ))}
           </div>

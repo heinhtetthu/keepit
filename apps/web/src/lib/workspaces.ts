@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { useAuthStore } from '@/store/auth'
+import { leavingPage } from '@/store/language'
 
 export interface Membership { workspace_id: number; name: string; slug: string; plan: 'free' | 'pro'; is_admin: boolean; current: boolean; status?: 'active' | 'archived' | 'suspended' | 'closed' }
 
@@ -19,6 +20,7 @@ export function useWorkspaces() {
 export async function enterSession(accessToken: string, to = '/dashboard') {
   localStorage.setItem('access_token', accessToken)
   const me = await api.get('/auth/me')
+  leavingPage()
   useAuthStore.getState().login(me.data, accessToken, '')
   window.location.assign(to)
 }

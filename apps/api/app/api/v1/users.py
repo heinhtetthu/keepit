@@ -40,7 +40,7 @@ class PreferencesIn(BaseModel):
 @router.put("/me/preferences", response_model=CurrentUser)
 async def update_my_preferences(data: PreferencesIn, db: AsyncSession = Depends(get_db, scope="function"),
                                 user: User = Depends(get_current_user)):
-    """Your own light/dark choice and language; they follow you into every workspace you belong to."""
+    """Your own light/dark choice and the language of your emails, the same in every workspace you belong to."""
     from app.services.identity import linked_rows
     changes = data.model_dump(exclude_none=True)
     for row in [user, *await linked_rows(db, user)]:

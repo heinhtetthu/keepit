@@ -1,3 +1,4 @@
+import { tx } from '@/i18n'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
@@ -17,20 +18,25 @@ export function usePlans() {
 
 /** Page sections, in order. Drives the top menu, the dot navigation and the footer. */
 export const SECTIONS = [
-  { id: 'top', label: 'Overview', menu: false },
-  { id: 'tour', label: 'Tour', menu: true },
-  { id: 'search', label: 'Search', menu: false },
-  { id: 'renewals', label: 'Renewals', menu: false },
-  { id: 'languages', label: 'Languages', menu: false },
-  { id: 'features', label: 'Features', menu: true },
-  { id: 'clips', label: 'In action', menu: false },
-  { id: 'how', label: 'How it works', menu: true },
-  { id: 'pricing', label: 'Pricing', menu: true },
-  { id: 'faq', label: 'FAQ', menu: true },
-  { id: 'start', label: 'Get started', menu: false },
+  { id: 'top', label: tx('landing:overview'), menu: false },
+  { id: 'tour', label: tx('landing:tour'), menu: true },
+  { id: 'search', label: tx('landing:search'), menu: false },
+  { id: 'renewals', label: tx('landing:renewals'), menu: false },
+  { id: 'languages', label: tx('landing:languages'), menu: false },
+  { id: 'features', label: tx('landing:features'), menu: true },
+  { id: 'clips', label: tx('landing:inAction'), menu: false },
+  { id: 'how', label: tx('landing:howItWorks'), menu: true },
+  { id: 'pricing', label: tx('landing:pricing'), menu: true },
+  { id: 'faq', label: tx('landing:faq'), menu: true },
+  { id: 'start', label: tx('landing:getStarted'), menu: false },
 ] as const
 export type SectionId = (typeof SECTIONS)[number]['id']
 export const MENU = SECTIONS.filter((s) => s.menu)
+
+/** Sections without their own menu item light up the one they belong to. */
+const MENU_PARENT: Record<string, SectionId> = { search: 'features', renewals: 'features', languages: 'features', clips: 'features' }
+/** The menu item to highlight while `section` is on screen; none for the intro and the closing banner. */
+export const menuFor = (section: string) => MENU_PARENT[section] ?? MENU.find((m) => m.id === section)?.id
 
 /** Real screens and clips from the made-up "Northwind Trading" showcase workspace (app/tools/showcase.py). */
 export const SHOT = (name: string) => `/landing/${name}.webp`

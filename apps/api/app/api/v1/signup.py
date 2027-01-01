@@ -26,13 +26,12 @@ class SignupIn(BaseModel):
     accept_terms: bool
     # The "Last updated" date of the terms shown on the form; stale tabs are asked to reload.
     terms_version: str | None = Field(default=None, max_length=20)
-    # The language the page is read in: the email is written in it.
+    # The language the page is read in: this one email is written in it. The account and workspace start in English.
     language: Literal["en", "my"] = "en"
 
 
 class ConfirmIn(BaseModel):
     token: str = Field(min_length=20, max_length=200)
-    language: Literal["en", "my"] = "en"
 
 
 @router.post("")
@@ -57,7 +56,7 @@ async def confirm(data: ConfirmIn, request: Request, response: Response, db: Asy
     """Open the emailed link: creates the workspace and signs its owner in."""
     _check_origin(request)
     await limit(db, f"signup-confirm-ip:{client_ip(request)}", maximum=30)
-    user = await signup_service.confirm_signup(db, data.token, data.language)
+    user = await signup_service.confirm_signup(db, data.token)
     tokens = await auth_service.start_session(db, user, "sign-up")
     _set_refresh_cookie(response, tokens["refresh_token"])
     if request.headers.get("x-renewly-client") == "browser":

@@ -1,40 +1,44 @@
+import { tx } from '@/i18n'
 import { MouseEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUp, Menu, X } from 'lucide-react'
 import { BrandLogo, PRODUCT_NAME } from '@/lib/branding'
 import { cn } from '@/lib/utils'
-import { MENU, SECTIONS, scrollToSection, useActiveSection, useScrolledPast } from './hooks'
+import { LanguageMenu } from '@/components/LanguageSelect'
+import { MENU, SECTIONS, menuFor, scrollToSection, useActiveSection, useScrolledPast } from './hooks'
 
 /** An in-page link that scrolls smoothly instead of jumping. */
-function SectionLink({ id, className, children, onClick }: { id: string; className?: string; children: React.ReactNode; onClick?: () => void }) {
+function SectionLink({ id, className, children, onClick, active }: { id: string; className?: string; children: React.ReactNode; onClick?: () => void; active?: boolean }) {
   const go = (e: MouseEvent) => { e.preventDefault(); onClick?.(); scrollToSection(id) }
-  return <a href={`#${id}`} onClick={go} className={className}>{children}</a>
+  return <a href={`#${id}`} onClick={go} className={className} aria-current={active ? 'location' : undefined}>{children}</a>
 }
 
 export function Nav() {
   const [open, setOpen] = useState(false)
   const scrolled = useScrolledPast(8)
+  const current = menuFor(useActiveSection(SECTION_IDS))
   return (
     <header className={cn('sticky top-0 z-40 transition-colors', scrolled || open ? 'border-b bg-white/90 backdrop-blur' : 'bg-transparent')}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
         <SectionLink id="top" className="flex items-center gap-2.5 font-semibold tracking-tight text-gray-900"><BrandLogo className="h-8 w-8" />{PRODUCT_NAME}</SectionLink>
-        <nav className="hidden items-center gap-6 text-sm text-gray-600 md:flex">
-          {MENU.map((n) => <SectionLink key={n.id} id={n.id} className="hover:text-gray-900">{n.label}</SectionLink>)}
+        <nav className="hidden items-center gap-1 text-sm text-gray-600 xl:flex">
+          {MENU.map((n) => <SectionLink key={n.id} id={n.id} active={n.id === current} className={cn('whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors', n.id === current ? 'bg-primary-soft font-medium text-primary' : 'hover:bg-gray-100 hover:text-gray-900')}>{n.label}</SectionLink>)}
         </nav>
-        <div className="ml-auto hidden items-center gap-2 md:flex">
-          <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Sign in</Link>
-          <Link to="/signup" className="press inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-soft hover:opacity-90">Start free<ArrowRight className="h-4 w-4" /></Link>
+        <LanguageMenu className="ml-auto shrink-0" />
+        <div className="hidden shrink-0 items-center gap-1 xl:flex">
+          <Link to="/login" className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">{tx('landing:signIn')}</Link>
+          <Link to="/signup" className="press inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-soft hover:opacity-90">{tx('landing:startFree')}<ArrowRight className="h-4 w-4" /></Link>
         </div>
-        <button type="button" className="ml-auto rounded-lg p-2 text-gray-700 md:hidden" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>
+        <button type="button" className="-mr-2 rounded-lg p-2 text-gray-700 xl:hidden" onClick={() => setOpen(!open)} aria-label={open ? tx('landing:closeMenu') : tx('landing:openMenu')} aria-expanded={open}>
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
       {open && (
-        <div className="space-y-1 border-t px-5 pb-5 pt-3 md:hidden animate-pop-in">
-          {MENU.map((n) => <SectionLink key={n.id} id={n.id} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-100">{n.label}</SectionLink>)}
+        <div className="space-y-1 border-t px-5 pb-5 pt-3 xl:hidden animate-pop-in">
+          {MENU.map((n) => <SectionLink key={n.id} id={n.id} active={n.id === current} onClick={() => setOpen(false)} className={cn('block rounded-lg px-3 py-2.5 text-sm', n.id === current ? 'bg-primary-soft font-medium text-primary' : 'text-gray-700 hover:bg-gray-100')}>{n.label}</SectionLink>)}
           <div className="grid grid-cols-2 gap-2 pt-2">
-            <Link to="/login" className="rounded-lg border px-3 py-2.5 text-center text-sm font-medium text-gray-800">Sign in</Link>
-            <Link to="/signup" className="rounded-lg bg-primary px-3 py-2.5 text-center text-sm font-medium text-primary-foreground">Start free</Link>
+            <Link to="/login" className="rounded-lg border px-3 py-2.5 text-center text-sm font-medium text-gray-800">{tx('landing:signIn')}</Link>
+            <Link to="/signup" className="rounded-lg bg-primary px-3 py-2.5 text-center text-sm font-medium text-primary-foreground">{tx('landing:startFree')}</Link>
           </div>
         </div>
       )}
@@ -58,7 +62,7 @@ export function DotNav() {
   const shown = hovered ?? flash
 
   return (
-    <nav aria-label="Page sections" className="fixed right-4 top-1/2 z-30 hidden -translate-y-1/2 lg:block" onMouseLeave={() => setHovered(null)}>
+    <nav aria-label={tx('landing:pageSections')} className="fixed right-4 top-1/2 z-30 hidden -translate-y-1/2 lg:block" onMouseLeave={() => setHovered(null)}>
       <ul className="flex flex-col items-center gap-0.5">
         {SECTIONS.map((s) => {
           const on = s.id === active
@@ -84,7 +88,7 @@ export function DotNav() {
 export function BackToTop() {
   const show = useScrolledPast(900)
   return (
-    <button type="button" onClick={() => scrollToSection('top')} aria-label="Back to top" tabIndex={show ? 0 : -1}
+    <button type="button" onClick={() => scrollToSection('top')} aria-label={tx('landing:backToTop')} tabIndex={show ? 0 : -1}
       className={cn('fixed bottom-5 right-5 z-30 flex h-10 w-10 items-center justify-center rounded-full border bg-white text-gray-700 shadow-lift transition-all duration-300 hover:text-primary',
         show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0')}>
       <ArrowUp className="h-4 w-4" />
@@ -94,17 +98,17 @@ export function BackToTop() {
 
 export function Footer() {
   const columns: { title: string; links: { label: string; section?: string; to?: string }[] }[] = [
-    { title: 'Product', links: [...MENU, SECTIONS.find((s) => s.id === 'clips')!].map((s) => ({ label: s.label, section: s.id })) },
-    { title: 'Get started', links: [{ label: 'Create a workspace', to: '/signup' }, { label: 'Sign in', to: '/login' }, { label: 'Forgot your password?', to: '/login' }, { label: 'Terms of Service', to: '/terms' }, { label: 'Privacy Policy', to: '/privacy' }] },
-    { title: 'Built for', links: ['IT teams', 'Admin & HR', 'Finance', 'Groups of companies'].map((label) => ({ label })) },
+    { title: tx('landing:product'), links: [...MENU, SECTIONS.find((s) => s.id === 'clips')!].map((s) => ({ label: s.label, section: s.id })) },
+    { title: tx('landing:getStarted'), links: [{ label: tx('landing:createAWorkspace'), to: '/signup' }, { label: tx('landing:signIn'), to: '/login' }, { label: tx('landing:forgotYourPassword'), to: '/login' }, { label: tx('landing:termsOfService'), to: '/terms' }, { label: tx('landing:privacyPolicy'), to: '/privacy' }] },
+    { title: tx('landing:builtFor'), links: [tx('landing:itTeams'), tx('landing:adminHR'), tx('landing:finance'), tx('landing:groupsOfCompanies')].map((label) => ({ label })) },
   ]
   return (
     <footer className="border-t bg-gray-50 px-5 pt-14 sm:px-8">
       <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div>
           <span className="flex items-center gap-2.5 text-lg font-semibold text-gray-900"><BrandLogo className="h-8 w-8" />{PRODUCT_NAME}</span>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-gray-600">Everything your company owns. Who has it. When it renews.</p>
-          <Link to="/signup" className="press mt-5 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-soft hover:opacity-90">Start free<ArrowRight className="h-4 w-4" /></Link>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-gray-600">{tx('landing:everythingYourCompanyOwnsWhoHas')}</p>
+          <Link to="/signup" className="press mt-5 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-soft hover:opacity-90">{tx('landing:startFree')}<ArrowRight className="h-4 w-4" /></Link>
         </div>
         {columns.map((c) => (
           <div key={c.title}>
@@ -121,7 +125,7 @@ export function Footer() {
           </div>
         ))}
       </div>
-      <p className="mx-auto mt-12 max-w-6xl border-t py-6 text-xs text-gray-500">© {new Date().getFullYear()} {PRODUCT_NAME}. Each company’s data stays in its own workspace.</p>
+      <p className="mx-auto mt-12 max-w-6xl border-t py-6 text-xs text-gray-500">© {new Date().getFullYear()} {PRODUCT_NAME}. {tx('landing:footerNote')}</p>
     </footer>
   )
 }

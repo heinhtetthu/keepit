@@ -4,7 +4,7 @@ import json
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
@@ -21,7 +21,7 @@ from app.services.record import get_records
 from app.services.assistant_answers import (reply, built_in_help, guide_answer, casual_answer, record_answer, asset_answer,
                                             sanitize_reply, strip_dashes)
 from app.services.burmese_questions import english_words, is_burmese
-from app.services.texts import language_of
+from app.services.texts import screen_language
 from app.services.ai import chat_completion, env_ai_config, get_ai_config
 
 router = APIRouter(prefix="/help", tags=["help"])
@@ -44,8 +44,8 @@ class ChatRequest(BaseModel):
 
 
 @router.get('/guide')
-async def guide(user=Depends(get_current_user)):
-    return visible_sections(user, language_of(user))
+async def guide(request: Request, user=Depends(get_current_user)):
+    return visible_sections(user, screen_language(request, user))
 
 
 def _can_use_ai(user) -> bool:
@@ -124,12 +124,12 @@ async def ask_openai(messages, context):
 
 
 @router.post('/chat')
-async def chat(data: ChatRequest, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(get_current_user)):
+async def chat(data: ChatRequest, request: Request, db: AsyncSession = Depends(get_db, scope="function"), user=Depends(get_current_user)):
     # Every answer (built-in, guide, records, assets and AI) leaves without em or en dashes.
-    return sanitize_reply(await _answer(data, db, user))
+    return sanitize_reply(await _answer(data, db, user, screen_language(request, user)))
 
 
-async def _answer(data: ChatRequest, db: AsyncSession, user):
+async def _answer(data: ChatRequest, db: AsyncSession, user, lang='en'):
     if data.messages[-1].role != 'user' or not data.messages[-1].content.strip():
         raise AppException('INVALID_MESSAGE', 'Finish with a non-empty question')
     if data.record_type_id is not None:
@@ -137,8 +137,8 @@ async def _answer(data: ChatRequest, db: AsyncSession, user):
             raise ForbiddenException('Record view permission is required for record context')
         await ensure_type_access(db, user, data.record_type_id)
     question = data.messages[-1].content.strip()
-    # Answer in the reader's language, or in Burmese to anyone who asks in Burmese.
-    lang = 'my' if is_burmese(question) else language_of(user)
+    # Answer in the language on the reader's screen, or in Burmese to anyone who asks in Burmese.
+    lang = 'my' if is_burmese(question) else lang
     question = english_words(question)
     local = guide_answer(question, user, lang) or casual_answer(question, user, lang)
     if local:
